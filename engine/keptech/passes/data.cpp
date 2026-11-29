@@ -4,17 +4,17 @@
 #include "keptech/components/camera.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/scene.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/mesh.hpp"
 
 namespace kt {
 
-  void DataPass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void DataPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addMappedBuffer("kt::camera", sizeof(kt::components::Camera::Uniforms));
     self.addMappedBuffer("kt::objects", 1000 * sizeof(Object));
   }
 
-  void DataPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void DataPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool) {
     camIndex = graph.getBufferIndex("kt::camera");
     objectsIndex = graph.getBufferIndex("kt::objects");
 
@@ -73,7 +73,7 @@ namespace kt {
     memcpy(objectBuffer.mapping(), gpuObjects.data(), objectBufferSize);
   }
 
-  void DataPass::addToGraph(RenderGraphBuilder& graph) {
+  void DataPass::addToGraph(RenderGraph& graph) {
     auto& pass = graph.addPass("kt::data", QueueType::Cpu);
     pass.setInterface(this);
   }

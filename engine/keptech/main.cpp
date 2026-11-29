@@ -5,7 +5,6 @@
 #include "keptech/core/gui.h"
 #include "keptech/core/layers/layerStack.hpp"
 #include "keptech/core/scene.hpp"
-#include "keptech/graph/builder.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/input.hpp"
 #include "keptech/physics/system.hpp"
@@ -43,17 +42,17 @@ int main() {
 
     kt::Buffers::get().init();
 
-    RenderGraphBuilder rgBuilder{};
+    RenderGraph rg{};
 
     auto& rhi = rhi::RHI::get();
 
-    rgBuilder.setRenderResolution(window.getDisplaySize());
-    rgBuilder.setSwapchainSize(rhi.getSwapchainSize());
-    rgBuilder.setSwapchainFormat(rhi.getSwapchainFormat());
+    rg.setRenderResolution(window.getDisplaySize());
+    rg.setSwapchainSize(rhi.getSwapchainSize());
+    rg.setSwapchainFormat(rhi.getSwapchainFormat());
 
     LayerStack layerStack{};
 
-    auto setupRes = setupAppLayers(layerStack, window, rgBuilder, rhi);
+    auto setupRes = setupAppLayers(layerStack, window, rg, rhi);
     if (!setupRes) {
       KT_CRITICAL("Failed to set up application layers: {}", setupRes.error());
       return -1;
@@ -63,11 +62,7 @@ int main() {
 
     ecs.sort<kt::components::Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
 
-    rgBuilder.bake();
-#ifndef NDEBUG
-    rgBuilder.log();
-#endif
-    auto rg = rgBuilder.build();
+    rg.build();
 
     rg.setActiveGraph(&rg);
 

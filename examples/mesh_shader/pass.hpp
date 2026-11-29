@@ -1,6 +1,6 @@
 #pragma once
 
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/graph/pass.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/passes/data.hpp"
@@ -18,7 +18,7 @@ class MeshPass : public kt::RenderPassInterface {
 public:
   MeshPass() = default;
 
-  void setupDependencies(kt::RenderPassBuilder& self, kt::RenderGraphBuilder& graph) override {
+  void setupDependencies(kt::RenderPass& self, kt::RenderGraph& graph) override {
     self.addColorOutput("color", {
                                      .sizeType = kt::AttachmentSize::SwapchainRelative,
                                      .format = kt::rhi::ImageFormat::R8G8B8A8_UNORM,
@@ -32,18 +32,20 @@ public:
     self.addStorageReadOnlyInput("kt::objects", sizeof(kt::Object));
   }
 
-  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout) override {
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::mesh)
-        .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
-        .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
-        .setName("Mesh");
+  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout, bool isFirstBuild) override {
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::mesh)
+          .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
+          .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
+          .setName("Mesh");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
 
     colorImageIndex = g.getImageIndex("color");
     depthImageIndex = g.getImageIndex("depth");

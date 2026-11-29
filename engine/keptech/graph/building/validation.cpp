@@ -1,4 +1,4 @@
-#include "../builder.hpp"
+#include "builder.hpp"
 
 #include <ranges>
 
@@ -16,147 +16,18 @@ template <> struct fmt::formatter<kt::QueueHandoff> : fmt::formatter<std::string
 };
 
 namespace kt {
-  void RenderGraphBuilder::log() const {
-    KT_DEBUG("Render Graph Log:");
-    KT_DEBUG("  Passes (Used/Total): {}/{}", passStack.size(), passes.size());
-    KT_DEBUG("  Resources (Phys/Virtual): {}/{}", physicalResourceInfos.size(), resources.size());
-    KT_DEBUG("  Backbuffer Source: {}", backbufferSource);
-    KT_DEBUG("");
-    KT_DEBUG("  Pass Execution Order:");
-    KT_DEBUG("    Idx: Name (Id)");
-    for (const auto& [idx, passPtr] : passStack | std::views::enumerate) {
-      const auto& pass = *passPtr;
-      KT_DEBUG("    {}: {}", idx, pass.getName());
-    }
-    KT_DEBUG("");
-
-#if KT_LOG_LEVEL <= SPDLOG_LEVEL_DEBUG
-#define VERBOSE(...) KT_DEBUG(__VA_ARGS__)
-    VERBOSE("  Requirements:");
-    for (const auto& [idx, passPtr] : passStack | std::views::enumerate) {
-      const auto& pass = *passPtr;
-      const auto& reqs = passRequirements[static_cast<size_t>(idx)];
-
-      VERBOSE("    {}: {}", idx, pass.getName());
-      VERBOSE("      Read Requirements: {}", reqs.invalidate.size());
-      for (const auto& req : reqs.invalidate) {
-        VERBOSE("        Resource: {}{}", physicalResourceInfos[req.resourceId].name, req.history ? " (History)" : "");
-        VERBOSE("          Layout: {}", req.layout);
-#ifdef KT_VULKAN
-        VERBOSE("          Access: {}", VkAccessFlags2Formatter(req.access));
-        VERBOSE("          Stages: {}", VkPipelineStageFlags2Formatter(req.stages));
-#endif
-      }
-      VERBOSE("");
-
-      VERBOSE("      Write Requirements: {}", reqs.flush.size());
-      for (const auto& req : reqs.flush) {
-        VERBOSE("        Resource: {}{}", physicalResourceInfos[req.resourceId].name, req.history ? " (History)" : "");
-        VERBOSE("          Layout: {}", req.layout);
-#ifdef KT_VULKAN
-        VERBOSE("          Access: {}", VkAccessFlags2Formatter(req.access));
-        VERBOSE("          Stages: {}", VkPipelineStageFlags2Formatter(req.stages));
-#endif
-      }
-      VERBOSE("");
-    }
-    VERBOSE("  Barriers:");
-
-    for (const auto& [idx, passPtr] : passStack | std::views::enumerate) {
-      const auto& pass = *passPtr;
-      const auto& barriers = passBarriers[static_cast<size_t>(idx)];
-
-      VERBOSE("    {}: {}", idx, pass.getName());
-      if (!barriers.pre.image.empty()) {
-        VERBOSE("      Pre-pass Image Barriers: {}", barriers.pre.image.size());
-        for (const auto& barrier : barriers.pre.image) {
-          const auto& res = physicalResourceInfos[barrier.resourceId];
-          VERBOSE("        Resource: {}", res.name);
-          VERBOSE("          Old Layout: {}", barrier.oldLayout);
-          VERBOSE("          New Layout: {}", barrier.newLayout);
-#ifdef KT_VULKAN
-          VERBOSE("          Src Stages: {}", VkPipelineStageFlags2Formatter(barrier.srcStages));
-          VERBOSE("          Src Access: {}", VkAccessFlags2Formatter(barrier.srcAccess));
-          VERBOSE("          Dst Stages: {}", VkPipelineStageFlags2Formatter(barrier.dstStages));
-          VERBOSE("          Dst Access: {}", VkAccessFlags2Formatter(barrier.dstAccess));
-#endif
-          if (barrier.handoff != QueueHandoff::No) {
-            VERBOSE("          Handoff: {}", barrier.handoff);
-          }
-        }
-        VERBOSE("");
-      }
-
-      if (!barriers.pre.buffer.empty()) {
-        VERBOSE("      Pre-pass Buffer Barriers: {}", barriers.pre.buffer.size());
-        for (const auto& barrier : barriers.pre.buffer) {
-          const auto& res = physicalResourceInfos[barrier.resourceId];
-          VERBOSE("        Resource: {}", res.name);
-#ifdef KT_VULKAN
-          VERBOSE("          Src Stages: {}", VkPipelineStageFlags2Formatter(barrier.srcStages));
-          VERBOSE("          Src Access: {}", VkAccessFlags2Formatter(barrier.srcAccess));
-          VERBOSE("          Dst Stages: {}", VkPipelineStageFlags2Formatter(barrier.dstStages));
-          VERBOSE("          Dst Access: {}", VkAccessFlags2Formatter(barrier.dstAccess));
-#endif
-          if (barrier.handoff != QueueHandoff::No) {
-            VERBOSE("          Handoff: {}", barrier.handoff);
-          }
-        }
-        VERBOSE("");
-      }
-
-      if (!barriers.post.image.empty()) {
-        VERBOSE("      Post-pass Image Barriers: {}", barriers.post.image.size());
-        for (const auto& barrier : barriers.post.image) {
-          const auto& res = physicalResourceInfos[barrier.resourceId];
-          VERBOSE("        Resource: {}", res.name);
-          VERBOSE("          Old Layout: {}", barrier.oldLayout);
-          VERBOSE("          New Layout: {}", barrier.newLayout);
-#ifdef KT_VULKAN
-          VERBOSE("          Src Stages: {}", VkPipelineStageFlags2Formatter(barrier.srcStages));
-          VERBOSE("          Src Access: {}", VkAccessFlags2Formatter(barrier.srcAccess));
-          VERBOSE("          Dst Stages: {}", VkPipelineStageFlags2Formatter(barrier.dstStages));
-          VERBOSE("          Dst Access: {}", VkAccessFlags2Formatter(barrier.dstAccess));
-#endif
-          if (barrier.handoff != QueueHandoff::No) {
-            VERBOSE("          Handoff: {}", barrier.handoff);
-          }
-        }
-        VERBOSE("");
-      }
-
-      if (!barriers.post.buffer.empty()) {
-        VERBOSE("      Post-pass Buffer Barriers: {}", barriers.post.buffer.size());
-        for (const auto& barrier : barriers.post.buffer) {
-          const auto& res = physicalResourceInfos[barrier.resourceId];
-          VERBOSE("        Resource: {}", res.name);
-#ifdef KT_VULKAN
-          VERBOSE("          Src Stages: {}", VkPipelineStageFlags2Formatter(barrier.srcStages));
-          VERBOSE("          Src Access: {}", VkAccessFlags2Formatter(barrier.srcAccess));
-          VERBOSE("          Dst Stages: {}", VkPipelineStageFlags2Formatter(barrier.dstStages));
-          VERBOSE("          Dst Access: {}", VkAccessFlags2Formatter(barrier.dstAccess));
-#endif
-          if (barrier.handoff != QueueHandoff::No) {
-            VERBOSE("          Handoff: {}", barrier.handoff);
-          }
-        }
-        VERBOSE("");
-      }
-    }
-#undef VERBOSE
-#endif
-  }
 
   void RenderGraphBuilder::validatePasses() const {
-    KT_REQUIRE(!backbufferSource.empty(), "Backbuffer source must be set before baking the render graph.");
-    auto it = resourceNameToId.find(backbufferSource);
-    KT_REQUIRE(it != resourceNameToId.end(), "Backbuffer source '{}' not found in render graph", backbufferSource);
+    KT_REQUIRE(!graph->backbufferSource.empty(), "Backbuffer source must be set before baking the render graph.");
+    auto it = graph->resourceNameToId.find(graph->backbufferSource);
+    KT_REQUIRE(it != graph->resourceNameToId.end(), "Backbuffer source '{}' not found in render graph", graph->backbufferSource);
 
-    auto& backbuffer = *resources[it->second];
+    auto& backbuffer = *graph->virtualResources[it->second];
 
-    KT_REQUIRE(!backbuffer.getWritePasses().empty(), "Backbuffer source '{}' must be written by at least one pass", backbufferSource);
+    KT_REQUIRE(!backbuffer.getWritePasses().empty(), "Backbuffer source '{}' must be written by at least one pass",
+               graph->backbufferSource);
 
-    for (const auto& passPtr : passes) {
+    for (const auto& passPtr : graph->passes) {
       const auto& pass = *passPtr;
 
       KT_REQUIRE(pass.validate(), "Pass '{}' failed validation. Check that all required resources are present.", pass.getName());

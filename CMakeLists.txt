@@ -38,6 +38,8 @@ endif()
 
 project(Keptech VERSION ${KT_VERSION} LANGUAGES C CXX)
 
+include(CTest)
+
 if (CMAKE_CXX_STANDARD LESS 23)
   message(FATAL_ERROR "C++23 or higher is required")
 endif()

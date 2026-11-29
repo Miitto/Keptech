@@ -12,7 +12,7 @@
 
 class ExampleLayer : public kt::Layer {
 public:
-  ExampleLayer(kt::Window& window, kt::RenderGraphBuilder& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
+  ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
     auto& scene = kt::Scene::active();
 
     auto monkeyMeshDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/monkey.glb");

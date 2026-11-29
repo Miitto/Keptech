@@ -1,6 +1,6 @@
 #include "builder.hpp"
 
-#include "graph.hpp"
+#include "../graph.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/bufferCreateInfo.hpp"
@@ -14,7 +14,6 @@
 #endif
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "renderResources.hpp"
 #include <ranges>
 #include <spdlog/fmt/bundled/ranges.h>
 #include <vector>
@@ -28,49 +27,24 @@ namespace kt {
         return QueueType::Graphics; // Normal compute queue is merged into graphics queue.
       return queue;
     }
-  } // namespace
 
-  void RenderGraphBuilder::bake() {
-    KT_REQUIRE(swapchainSize.x > 0 && swapchainSize.y > 0, "Swapchain size must be set before baking the render graph.");
-    KT_REQUIRE(renderResolution.x > 0 && renderResolution.y > 0, "Render resolution must be set before baking the render graph.");
-    KT_REQUIRE(swapchainFormat != rhi::ImageFormat::Undefined, "Swapchain format must be set before baking the render graph.");
-    KT_REQUIRE(!passes.empty(), "No passes have been added to the render graph. At least one pass must be added before baking.");
-
-    for (auto& pass : passes) {
-      pass->setupDependencies();
-    }
-
-    validatePasses();
-
-    cullPasses();
-
-    reorderPasses();
-
-    deduplicateResources();
-    combineResources();
-    buildRequirements();
-    buildBarriers();
-  }
-
-  namespace {
-
-    Vec<PassGroup> buildPassGroups(const Vec<RenderPass>& passes) {
-      QueueType queue = getRawQueue(passes.front().getQueue());
+    Vec<PassGroup> buildPassGroups(const Vec<std::unique_ptr<RenderPass>>& passes) {
+      QueueType queue = getRawQueue(passes.front()->getQueue());
       Vec<PassGroup> passGroups;
       PassGroup currentGroup{.queue = queue};
       for (const auto& pass : passes) {
-        // If we changed queue, or pass in a different queue depends on a resource from this pass, or we depend on a resource from a pass in
-        // a different queue, we need to start a new group.
-        if (currentGroup.count > 0 && (getRawQueue(pass.getQueue()) != currentGroup.queue || !pass.getBarriers().post.image.empty() ||
-                                       !pass.getBarriers().post.buffer.empty() || pass.getBarriers().needsWaitFor != ~0u)) {
+        // If we changed queue, or pass in a different queue depends on a resource from this pass, or we depend on a resource from a pass
+        // in a different queue, we need to start a new group.
+        if (currentGroup.count > 0 && (getRawQueue(pass->getQueue()) != currentGroup.queue || !pass->getBarriers().post.image.empty() ||
+                                       !pass->getBarriers().post.buffer.empty() || pass->getBarriers().needsWaitFor != ~0u)) {
           passGroups.push_back(currentGroup);
-          currentGroup = {.queue = getRawQueue(pass.getQueue())};
+          currentGroup = {.queue = getRawQueue(pass->getQueue())};
 
-          if (pass.getBarriers().needsWaitFor != ~0u) {
+          if (pass->getBarriers().needsWaitFor != ~0u) {
             size_t maxGroup = 0;
             for (const auto& [i, p] : passGroups | std::views::enumerate) {
               maxGroup += p.count;
-              if (pass.getBarriers().needsWaitFor < maxGroup) {
+              if (pass->getBarriers().needsWaitFor < maxGroup) {
                 currentGroup.waitFor = static_cast<size_t>(i);
                 break;
               }
@@ -85,28 +59,95 @@ namespace kt {
     }
   } // namespace
 
-  RenderGraph RenderGraphBuilder::build() {
+  void RenderGraphBuilder::build() {
+    graph->historyFrame = 0;
+
+    auto swapchainSize = graph->getSwapchainSize();
+    auto renderResolution = graph->getRenderResolution();
+    auto swapchainFormat = graph->getSwapchainFormat();
+    auto& passes = graph->passes;
+    KT_REQUIRE(swapchainSize.x > 0 && swapchainSize.y > 0, "Swapchain size must be set before baking the render graph.");
+    KT_REQUIRE(renderResolution.x > 0 && renderResolution.y > 0, "Render resolution must be set before baking the render graph.");
+    KT_REQUIRE(swapchainFormat != rhi::ImageFormat::Undefined, "Swapchain format must be set before baking the render graph.");
+    KT_REQUIRE(!passes.empty(), "No passes have been added to the render graph. At least one pass must be added before baking.");
+
+    for (auto& resource : graph->virtualResources) {
+      resource->reset();
+    }
+
+    for (auto& clear : graph->imagesToUpdate) {
+      clear.clear();
+    }
+
+    for (auto& clear : graph->buffersToUpdate) {
+      clear.clear();
+    }
+
+    auto& settings = graph->getSettings();
+
+    if (settings.optimizeForVendor == OptimizeForVendor::Auto) {
+      auto& rhi = rhi::RHI::get();
+      switch (rhi.getGPUInfo().vendor) {
+      case GpuVendor::Intel:
+        KT_DEBUG("Optimizing render graph for Intel GPUs.");
+        settings.optimizeForVendor = OptimizeForVendor::Intel;
+        break;
+      case GpuVendor::Amd:
+        KT_DEBUG("Optimizing render graph for AMD GPUs.");
+        settings.optimizeForVendor = OptimizeForVendor::Amd;
+        break;
+      case GpuVendor::Nvidia:
+        KT_DEBUG("Optimizing render graph for Nvidia GPUs.");
+        settings.optimizeForVendor = OptimizeForVendor::Nvidia;
+        break;
+        KT_DEBUG("GPU vendor is unknown. No vendor specific optimizations will be applied.");
+      case GpuVendor::Unknown:
+        settings.optimizeForVendor = OptimizeForVendor::None;
+        break;
+      }
+    }
+
+    for (auto& pass : graph->passes) {
+      pass->setupDependencies();
+    }
+
+    validatePasses();
+
+    {
+      auto passStack = cullPasses();
+
+      deduplicateResources();
+      buildRequirements();
+
+      reorderPasses(passStack);
+    }
+
+    combineResources();
+    aliasResources();
+
+    buildBarriers();
+
     auto& rhi = RHI::get();
-    auto builtResources = buildResources();
+    buildResources();
 
-    auto passDescriptors = buildDescriptors(rhi, builtResources);
+    buildDescriptors();
 
-    auto bakedPasses = bakePasses(builtResources);
-    auto passGroups = buildPassGroups(bakedPasses);
+    bakePasses();
+    graph->passGroups = buildPassGroups(graph->passes);
 
     auto cmds = rhi.allocateGraphicsCommandBuffers(1);
     auto& cmd = cmds.front();
 
     Vec<rhi::CommandBuffer::ImageLayoutTransition> its;
-    Vec<rhi::ImageLayout> imageFinalLayouts;
-    imageFinalLayouts.reserve(finalLayouts.size());
+    graph->finalLayouts.clear();
+    graph->finalLayouts.reserve(finalLayouts.size());
     for (auto& transition : finalLayouts) {
-      transition.resourceId = builtResources.nameToImage[physicalResourceInfos[transition.resourceId].name];
-      auto& img = builtResources.images[transition.resourceId];
+      transition.resourceId = graph->resources.nameToImage[physicalResourceInfos[transition.resourceId].name];
+      auto& img = graph->resources.images[transition.resourceId];
       if (transition.newLayout != rhi::ImageLayout::Undefined)
         its.push_back(
             CommandBuffer::ImageLayoutTransition{.imageRef = img, .oldLayout = ImageLayout::Undefined, .newLayout = transition.newLayout});
-      imageFinalLayouts.push_back(transition.newLayout);
+      graph->finalLayouts.push_back(transition.newLayout);
     }
     cmd.transitionImages(its);
 
@@ -115,31 +156,36 @@ namespace kt {
     rhi.submitGraphicsCmd(cmd);
     rhi.waitGraphicsIdle();
 
-    RenderGraph res{
-        std::move(passGroups), std::move(bakedPasses), std::move(builtResources), std::move(imageFinalLayouts), std::move(passDescriptors),
-    };
+    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", graph->passes.size(),
+             graph->resources.images.size(), graph->resources.buffers.size());
 
-    res.setBackbufferSource(backbufferSource);
+    graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
 
-    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", res.passes.size(), res.resources.images.size(),
-             res.resources.buffers.size());
-
-    for (const auto& [idx, pass] : res.passes | std::views::enumerate) {
-      pass.setup(res.passDescriptors[static_cast<size_t>(idx)].layout);
+    for (const auto& [idx, pass] : graph->passes | std::views::enumerate) {
+      pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
     }
 
-    return res;
+    for (const auto& group : graph->passGroups) {
+      if (group.queue == QueueType::Graphics) {
+        graph->graphicsQueuePassCount += group.count;
+      } else if (group.queue == QueueType::AsyncCompute) {
+        graph->computeQueuePassCount += group.count;
+      } // Shouldn't be any normal compute queue groups as they have been compacted into the graphics queue groups.
+    }
   }
 
-  Vec<Descriptors> RenderGraphBuilder::buildDescriptors(rhi::RHI& rhi, Resources& builtResources) {
+  void RenderGraphBuilder::buildDescriptors() {
+    auto& rhi = rhi::RHI::get();
 
-    Vec<Descriptors> passDescriptors;
-    passDescriptors.reserve(passStack.size());
+    auto& passDescriptors = graph->passDescriptors;
+    passDescriptors.clear();
+    passDescriptors.reserve(graph->activePassCount);
+    auto& builtResources = graph->resources;
 
     builtResources.imageUsedInPass.resize(builtResources.images.size());
     builtResources.bufferUsedInPass.resize(builtResources.buffers.size());
 
-    for (const auto& [idxL, pass] : passStack | std::views::enumerate) {
+    for (const auto& [idxL, pass] : graph->activePasses() | std::views::enumerate) {
       size_t idx = static_cast<size_t>(idxL);
 
       struct PerFrameWrite {
@@ -345,16 +391,15 @@ namespace kt {
 
       passDescriptors.push_back({.layout = layout, .sets = sets});
     }
-
-    return passDescriptors;
   }
 
-  Vec<RenderPass> RenderGraphBuilder::bakePasses(const Resources& createdResources) {
-    Vec<RenderPass> bakedPasses;
-    bakedPasses.reserve(passStack.size());
-    for (const auto& [idx, passPtr] : passStack | std::views::enumerate) {
-      auto& barriers = passBarriers[static_cast<size_t>(idx)];
+  void RenderGraphBuilder::bakePasses() {
+    graph->passGroups.clear();
+
+    auto& createdResources = graph->resources;
+    for (const auto& [idx, passPtr] : graph->activePasses() | std::views::enumerate) {
       auto& pass = *passPtr;
+      auto& barriers = pass.barriers;
 
       for (auto& barrier : barriers.pre.image) {
         barrier.resourceId = createdResources.nameToImage.at(physicalResourceInfos[barrier.resourceId].name);
@@ -381,8 +426,8 @@ namespace kt {
         return PhysResourceId{createdResources.nameToImage.at(physicalResourceInfos[id].name)};
       };
 
-      Vec<RenderAttachment> colorAttachments;
-      colorAttachments.reserve(pass.getColorOutputs().size());
+      pass.colorAttachments.clear();
+      pass.colorAttachments.reserve(pass.getColorOutputs().size());
       for (uint32_t i = 0; i < pass.getColorOutputs().size(); ++i) {
         auto* output = pass.getColorOutputs()[i];
         auto* input = pass.getColorInputs()[i];
@@ -404,14 +449,14 @@ namespace kt {
           loadOp = LoadOp::Clear;
         }
 
-        colorAttachments.push_back({
+        pass.colorAttachments.push_back({
             .resourceId = getResId(output->getPhysicalId()),
             .loadOp = loadOp,
             .storeOp = storeOp,
         });
       }
 
-      RenderAttachment ds{
+      pass.depthStencilAttachment = {
           .resourceId = {},
           .loadOp = LoadOp::DontCare,
           .storeOp = StoreOp::Store,
@@ -428,27 +473,22 @@ namespace kt {
           extentSourceId = getResId(dsInput->getPhysicalId());
         }
 
-        ds.resourceId = getResId(dsOutput ? dsOutput->getPhysicalId() : (dsInput ? dsInput->getPhysicalId() : PhysResourceId{}));
+        pass.depthStencilAttachment.resourceId =
+            getResId(dsOutput ? dsOutput->getPhysicalId() : (dsInput ? dsInput->getPhysicalId() : PhysResourceId{}));
         if (dsInput) {
-          ds.loadOp = LoadOp::Load;
+          pass.depthStencilAttachment.loadOp = LoadOp::Load;
         } else if (pass.getClearDepthStencil(nullptr)) {
-          ds.loadOp = LoadOp::Clear;
+          pass.depthStencilAttachment.loadOp = LoadOp::Clear;
         }
       }
 
-      RenderPass bakedPass(std::move(pass.getName()), pass.getQueue(), std::move(barriers), std::move(colorAttachments), ds,
-                           pass.getAutoBeingRendering());
-      bakedPass.setExtentSourceId(extentSourceId);
-      bakedPass.passInterface = pass.getInterface();
-      bakedPass.buildCb = std::move(pass.getBuildCallback());
-      bakedPass.getClearDepthStencilCb = std::move(pass.getGetClearDepthStencilCallback());
-      bakedPass.getClearColorCb = std::move(pass.getGetClearColorCallback());
-      bakedPass.setDepthStencilLayout(pass.getDepthStencilLayout());
-
-      bakedPasses.push_back(std::move(bakedPass));
+      pass.extentSourceId = extentSourceId;
+      pass.passInterface = pass.getInterface();
+      pass.buildCb = std::move(pass.getBuildCallback());
+      pass.getClearDepthStencilCb = std::move(pass.getGetClearDepthStencilCallback());
+      pass.getClearColorCb = std::move(pass.getGetClearColorCallback());
+      pass.setDepthStencilLayout(pass.getDepthStencilLayout());
     }
-
-    return bakedPasses;
   }
 
 } // namespace kt

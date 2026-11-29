@@ -17,7 +17,7 @@ namespace kt::rhi {
 #endif
   }
 
-  const RhiBase::GPUInfo& RhiBase::getGPUInfo(this const RHI& self) { return self.gpuInfo; }
+  const GPUInfo& RhiBase::getGPUInfo(this const RHI& self) { return self.gpuInfo; }
 
   size_t RhiBase::getByteSize(this const RHI&, ImageFormat format, glm::uvec3 size, uint32_t mipLevels, uint32_t layers) {
     size_t pixels = static_cast<size_t>(size.x) * static_cast<size_t>(size.y) * static_cast<size_t>(size.z) *

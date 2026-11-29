@@ -1,7 +1,7 @@
 #include "fxaa.hpp"
 
 #include "graph/graph.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
@@ -10,7 +10,7 @@
 
 namespace kt {
 
-  void FxaaPass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void FxaaPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::antialiased", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addUniformInput("kt::camera");
@@ -18,17 +18,19 @@ namespace kt {
     self.addTextureInput("kt::depth");
   }
 
-  void FxaaPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void FxaaPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     resultIndex = graph.getImageIndex("kt::antialiased");
 
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::kt::fxaa).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("FXAA");
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::kt::fxaa).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("FXAA");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
   }
 
   void FxaaPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
@@ -53,7 +55,7 @@ namespace kt {
     cmd.endRendering();
   }
 
-  void FxaaPass::addToGraph(RenderGraphBuilder& graph, std::string src) {
+  void FxaaPass::addToGraph(RenderGraph& graph, std::string src) {
     auto& pass = graph.addPass("kt::fxaa");
     pass.setInterface(this);
     srcTexName = std::move(src);

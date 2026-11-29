@@ -3,6 +3,7 @@ option(KT_BUILD_EXAMPLES "Build example applications" OFF)
 option(KT_PROFILE "Enable profiling with Tracy" OFF)
 option(PIPED_BUILD "Compiler output is piped, disabled colored output" OFF)
 option(KT_USE_SCCACHE "Enable sccache for compilation if available" ON)
+option(KT_BUILD_TESTS "Build unit tests" OFF)
 
 set(KIT_LIB_TYPE_OPTIONS "STATIC;SHARED")
 set(KT_LIB_TYPE SHARED CACHE STRING "Set the library type to build (STATIC or SHARED)")

@@ -8,12 +8,12 @@ namespace kt {
   public:
     LightCombinePass() = default;
 
-    void setupDependencies(RenderPassBuilder& self, RenderGraphBuilder& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
+    void setupDependencies(RenderPass& self, RenderGraph& graph) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
 
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 
-    void addToGraph(RenderGraphBuilder& graph);
+    void addToGraph(RenderGraph& graph);
 
   private:
     size_t lightTexIndex = 0;

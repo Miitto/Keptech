@@ -1,25 +1,24 @@
 #include "debug.hpp"
 
-#include "keptech/graph/builder.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include <imgui/imgui.h>
 
 namespace kt {
-  void DebugPass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder& b) {
+  void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
     self.addColorOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(backbufferSource);
 
-    b.requestRenderTargetsBlitable();
-
-    b.getSettings().dontCombineResources = true;
+    b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable;
   }
 
-  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool) {
     debugImageIndex = graph.getImageIndex("kt::debug");
     auto& images = graph.getImages();
     auto& histories = graph.getImageHasHistory();
+
+    renderTargets.clear();
 
     for (size_t i = 0; i < images.size(); ++i) {
       // Get render targets, but only take the index of first image if it has history (the render graph will give the correct image from the
@@ -75,7 +74,7 @@ namespace kt {
     cmdBuf.blitImage(srcImage, srcLayout, srcLayout, debugImage, rhi::ImageLayout::RenderTarget, rhi::ImageLayout::RenderTarget);
   }
 
-  void DebugPass::addToGraph(RenderGraphBuilder& graph) {
+  void DebugPass::addToGraph(RenderGraph& graph) {
     auto& pass = graph.addPass("kt::debug");
     pass.setInterface(this);
 

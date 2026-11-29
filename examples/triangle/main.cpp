@@ -15,7 +15,7 @@ kt::SetupInfo kt::configureApp() {
   };
 }
 
-std::expected<void, std::string> kt::setupAppLayers(kt::LayerStack& layerStack, kt::Window& window, kt::RenderGraphBuilder& builder,
+std::expected<void, std::string> kt::setupAppLayers(kt::LayerStack& layerStack, kt::Window& window, kt::RenderGraph& builder,
                                                     kt::rhi::RHI& rhi) {
 
   layerStack.emplaceLayer<ExampleLayer>(window, builder, rhi);

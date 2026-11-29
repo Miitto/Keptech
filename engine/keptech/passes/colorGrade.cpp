@@ -1,7 +1,7 @@
 #include "colorGrade.hpp"
 
 #include "graph/graph.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
@@ -10,7 +10,7 @@
 
 namespace kt {
 
-  void ColorGradePass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void ColorGradePass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::colorGraded", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addUniformInput("kt::camera");
@@ -18,17 +18,19 @@ namespace kt {
     self.addTextureInput("kt::depth");
   }
 
-  void ColorGradePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void ColorGradePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     resultIndex = graph.getImageIndex("kt::colorGraded");
 
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::kt::colorGrade).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("Color Grade");
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::kt::colorGrade).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("Color Grade");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
   }
 
   void ColorGradePass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
@@ -51,7 +53,7 @@ namespace kt {
     cmd.endRendering();
   }
 
-  void ColorGradePass::addToGraph(RenderGraphBuilder& graph, std::string src) {
+  void ColorGradePass::addToGraph(RenderGraph& graph, std::string src) {
     auto& pass = graph.addPass("kt::colorGrade");
     pass.setInterface(this);
     srcTexName = std::move(src);

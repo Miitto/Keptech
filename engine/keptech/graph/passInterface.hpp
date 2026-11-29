@@ -12,9 +12,8 @@ namespace kt {
     class DescriptorSet;
     class DescriptorLayout;
   } // namespace rhi
-  class RenderPassBuilder;
-  class RenderGraphBuilder;
   class RenderGraph;
+  class RenderPass;
 
   class RenderPassInterface {
   public:
@@ -36,12 +35,13 @@ namespace kt {
 
     /// Called once before the render graph is baked. The renderer should not be used to create resources in this function, only used to
     /// query information about the device and queues. Create resources in `setup()` instead.
-    virtual void setupDependencies(RenderPassBuilder& self, RenderGraphBuilder& graph) {}
+    /// Dependencies will be cleared before this function is called.
+    virtual void setupDependencies(RenderPass& self, RenderGraph& graph) {}
 
     /// Called once after every pass has run `setupDependencies()`. This is where you should validate that the pass has all the resources it
     /// needs to run. Return false to abort the render graph build. This is useful for passes that require certain resources to be present
     /// outside the graph, or just to provide a better error message.
-    virtual bool validate(const RenderPassBuilder& self, RenderGraphBuilder& graph) const { return true; }
+    virtual bool validate(const RenderPass& self, RenderGraph& graph) const { return true; }
 
     /// Called once after the render graph has been built.
     /// The provided descriptor layout puts resources in the following order:
@@ -52,9 +52,9 @@ namespace kt {
     ///   - Read Write storage buffers (UAVs)
     ///   - Read Write textures (UAVs)
     /// @note The exact layout can be seen in the debug output if `KT_LOG_LEVEL` is set to `DEBUG` or lower.
-    virtual void setup(RenderGraph& graph, const rhi::DescriptorLayout& descriptorLayout
-
-    ) {}
+    /// @param isFirstBuild True if this is the first time the render graph has been built. This can be used to create resources that are
+    /// only needed once, such as pipelines.
+    virtual void setup(RenderGraph& graph, const rhi::DescriptorLayout& descriptorLayout, bool isFirstBuild) {}
 
     /// Called before the pass is executed. This is where you should update any resources that are used by the pass.
     virtual void prepare(RenderGraph& graph) {}

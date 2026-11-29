@@ -12,7 +12,6 @@
 #include "keptech/core/window.hpp"
 #include "keptech/gltf/data.hpp"
 #include "keptech/gltf/scene.hpp"
-#include "keptech/graph/builder.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/passes/colorGrade.hpp"
 #include "keptech/passes/debug.hpp"
@@ -29,7 +28,7 @@
 
 class ExampleLayer : public kt::Layer {
 public:
-  ExampleLayer(kt::Window& window, kt::RenderGraphBuilder& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
+  ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
     // Get a quick reference to the active scene.
     auto& scene = kt::Scene::active();
 

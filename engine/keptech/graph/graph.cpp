@@ -1,4 +1,5 @@
 #include "graph.hpp"
+#include "building/builder.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/scene.hpp"
 #include "keptech/core/version.h"
@@ -33,7 +34,7 @@ namespace kt {
     rhi.startFrame();
 
     for (auto& pass : passes) {
-      pass.prepare();
+      pass->prepare();
     }
 
     auto graphicsCmds = rhi.allocateGraphicsCommandBuffers(static_cast<uint32_t>(graphicsQueuePassCount) + 1);
@@ -59,12 +60,12 @@ namespace kt {
         for (uint32_t i = 0; i < group.count; ++i) {
           auto& descriptorSet = passDescriptors[passIdx].sets[frameIndex];
           auto& pass = passes[passIdx++];
-          auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass.getName()), glm::u8vec3(255, 255, 255));
-          passBarriers(cmd, pass.getBarriers().pre);
+          auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
+          runPassBarriers(cmd, pass->getBarriers().pre);
           glm::uvec2 framebufferSize =
-              pass.getQueue() == QueueType::Graphics ? resources.images[pass.getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
-          pass.execute(cmd, descriptorSet, framebufferSize);
-          passBarriers(cmd, pass.getBarriers().post);
+              pass->getQueue() == QueueType::Graphics ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
+          pass->execute(cmd, descriptorSet, framebufferSize);
+          runPassBarriers(cmd, pass->getBarriers().post);
         }
 
         cmd.end();
@@ -79,10 +80,10 @@ namespace kt {
         for (uint32_t i = 0; i < group.count; ++i) {
           auto& descriptorSet = passDescriptors[passIdx].sets[frameIndex];
           auto& pass = passes[passIdx++];
-          auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass.getName()), glm::u8vec3(255, 255, 255));
-          passBarriers(cmd, pass.getBarriers().pre);
-          pass.execute(cmd, descriptorSet, {});
-          passBarriers(cmd, pass.getBarriers().post);
+          auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
+          runPassBarriers(cmd, pass->getBarriers().pre);
+          pass->execute(cmd, descriptorSet, {});
+          runPassBarriers(cmd, pass->getBarriers().post);
         }
         cmd.end();
         computeWaitValues[idx] = group.waitFor == ~0u
@@ -193,7 +194,7 @@ namespace kt {
     renderer.waitIdle();
 
     for (auto& pass : passes) {
-      pass.shutdown();
+      pass->shutdown();
     }
 
     // Just incase the passes have enqueued work on the device that needs to be completed before destroying resources.
@@ -212,11 +213,27 @@ namespace kt {
       buf.destroy();
   }
 
-  void RenderGraph::setBackbufferSource(const std::string& name) {
-    auto it = resources.nameToImage.find(name);
-    KT_REQUIRE(it != resources.nameToImage.end(), "Backbuffer source '{}' not found in render graph", name);
-    backbufferSourceIndex = it->second;
-    KT_DEBUG("Backbuffer source set to '{}' (index {})", name, backbufferSourceIndex);
+  void RenderGraph::build() {
+    bool isFirstBuild = activePassCount == 0;
+
+    RenderGraphBuilder builder{*this, isFirstBuild};
+
+    builder.build();
+  }
+
+  void RenderGraph::log() const {
+    KT_DEBUG("Render Graph Log:");
+    KT_DEBUG("  Passes (Used/Total): {}/{}", activePassCount, passes.size());
+    KT_DEBUG("  Resources (Phys/Virtual): {}/{}", resources.images.size() + resources.buffers.size(), virtualResources.size());
+    KT_DEBUG("  Backbuffer Source: {}", backbufferSource);
+    KT_DEBUG("");
+    KT_DEBUG("  Pass Execution Order:");
+    KT_DEBUG("    Idx: Name (Id)");
+    for (const auto& [idx, passPtr] : activePasses() | std::views::enumerate) {
+      const auto& pass = *passPtr;
+      KT_DEBUG("    {}: {}", idx, pass.getName());
+    }
+    KT_DEBUG("");
   }
 
   [[nodiscard]] const Image& RenderGraph::getBackbufferImage() const {
@@ -225,19 +242,7 @@ namespace kt {
     return resources.images[backbufferSourceIndex];
   }
 
-  void RenderGraph::log() const {
-#define LOG(...) KT_DEBUG(__VA_ARGS__) // NOLINT
-
-    LOG("RenderGraph:");
-    LOG("  Pass Groups: {}", passGroups.size());
-    for (const auto& [idx, group] : passGroups | std::views::enumerate) {
-      LOG("    {}: Queue: {}, Count: {}, WaitFor: {}", idx, group.queue, group.count,
-          group.waitFor == ~0ull ? "None" : std::to_string(group.waitFor));
-    }
-    LOG("");
-  }
-
-  void RenderGraph::passBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers) {
+  void RenderGraph::runPassBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers) {
     if (!barriers.image.empty()) {
       Vec<CommandBuffer::ImageLayoutTransition> transitions;
       transitions.reserve(barriers.image.size());
@@ -303,24 +308,6 @@ namespace kt {
     imagesToUpdate[frameIndex].clear();
   }
 
-  RenderGraph::RenderGraph(Vec<PassGroup>&& passGroups, Vec<RenderPass>&& passes, Resources&& resources,
-                           Vec<rhi::ImageLayout>&& finalLayouts, Vec<Descriptors>&& descriptors)
-      : passGroups(std::move(passGroups)), passes(std::move(passes)), resources(std::move(resources)),
-        passDescriptors(std::move(descriptors)), finalLayouts(std::move(finalLayouts)) {
-    for (const auto& group : this->passGroups) {
-      if (group.queue == QueueType::Graphics) {
-        graphicsQueuePassCount += group.count;
-      } else if (group.queue == QueueType::AsyncCompute) {
-        computeQueuePassCount += group.count;
-      } // Shouldn't be any normal compute queue groups as they have been compacted into the graphics queue groups.
-    }
-
-    for (auto& pass : this->passes) {
-      pass.setGraph(*this);
-    }
-  }
-
-  [[nodiscard]] const Vec<RenderPass>& RenderGraph::getPasses() const { return passes; }
   [[nodiscard]] const Vec<bool>& RenderGraph::getImageHasHistory() const { return resources.imageHasHistory; }
   [[nodiscard]] size_t RenderGraph::getImageIndex(const std::string& name) const {
     auto it = resources.nameToImage.find(name);
@@ -412,60 +399,6 @@ namespace kt {
 
     return buffersToDrop[RHI::get().getLastFrameIndex()].back();
   }
-
-  ImageLayout RenderPass::getDepthStencilLayout() const { return depthStencilLayout; }
-
-  void RenderPass::setDepthStencilLayout(ImageLayout layout) { depthStencilLayout = layout; }
-
-  PhysResourceId RenderPass::getExtentSourceId() const { return extentSourceId; }
-
-  void RenderPass::setExtentSourceId(PhysResourceId id) { extentSourceId = id; }
-
-  const RenderAttachment& RenderPass::getDepthStencilAttachment() const { return depthStencilAttachment; }
-  void RenderPass::setGraph(RenderGraph& g) { graph = &g; }
-  void RenderPass::setInterface(RenderPassInterface* i) { passInterface = i; }
-  void RenderPass::setBuildCallback(PassExecuteCb&& cb) { buildCb = std::move(cb); }
-  void RenderPass::setGetClearDepthStencilCallback(std::function<bool(DepthClearValue*)>&& cb) { getClearDepthStencilCb = std::move(cb); }
-  void RenderPass::setGetClearColorCallback(std::function<bool(uint32_t, ColorClearValue*)>&& cb) { getClearColorCb = std::move(cb); }
-  void RenderPass::setup(rhi::DescriptorLayout& layout) {
-    if (passInterface)
-      passInterface->setup(*graph, layout);
-  }
-  void RenderPass::prepare() {
-    if (passInterface)
-      passInterface->prepare(*graph);
-  }
-  void RenderPass::execute(CommandBuffer& cmd, rhi::DescriptorSet& descriptorSet, glm::uvec2 framebufferSize) {
-    if (passInterface) {
-      passInterface->execute(*graph, cmd, descriptorSet, framebufferSize);
-    } else if (buildCb) {
-      buildCb(*graph, cmd, descriptorSet, framebufferSize);
-    }
-  }
-  void RenderPass::shutdown() {
-    if (passInterface)
-      passInterface->shutdown(*graph);
-  }
-  bool RenderPass::getClearColor(uint32_t attachmentIndex, ColorClearValue* value) const {
-    if (passInterface)
-      return passInterface->getClearColor(attachmentIndex, value);
-    else if (getClearColorCb)
-      return getClearColorCb(attachmentIndex, value);
-
-    return false;
-  }
-  bool RenderPass::getClearDepthStencil(DepthClearValue* value) const {
-    if (passInterface)
-      return passInterface->getClearDepthStencil(value);
-    else if (getClearDepthStencilCb)
-      return getClearDepthStencilCb(value);
-
-    return false;
-  }
-  [[nodiscard]] const PrePostBarriers& RenderPass::getBarriers() const { return barriers; }
-  [[nodiscard]] const std::string& RenderPass::getName() const { return name; }
-  [[nodiscard]] QueueType RenderPass::getQueue() const { return queue; }
-  [[nodiscard]] const Vec<RenderAttachment>& RenderPass::getColorAttachments() const { return colorAttachments; }
 
   void RenderGraph::setUserData(const std::string& key, void* data) { userData[key] = data; }
 

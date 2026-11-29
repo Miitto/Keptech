@@ -2,7 +2,7 @@
 
 #include "graph/graph.hpp"
 #include "keptech/buffers.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/maths/intersection.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -13,7 +13,7 @@
 
 namespace kt {
 
-  void GeometryPass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void GeometryPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::albedo", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
     self.addColorOutput("kt::normal", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8_UNORM});
@@ -27,7 +27,7 @@ namespace kt {
     self.addIndirectBufferInput("kt::geom::drawCommands");
   }
 
-  bool GeometryPass::validate(const RenderPassBuilder&, RenderGraphBuilder& graph) const {
+  bool GeometryPass::validate(const RenderPass&, RenderGraph& graph) const {
     if (!graph.hasBufferResource("kt::camera")) {
       KT_ERROR("Geometry pass requires a buffer resource named 'kt::camera'. Either add kt::DataPass or manage the camera buffer resource "
                "manually.");
@@ -42,7 +42,7 @@ namespace kt {
     return true;
   }
 
-  void GeometryPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void GeometryPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     albedoIndex = graph.getImageIndex("kt::albedo");
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
@@ -52,20 +52,22 @@ namespace kt {
     cameraIndex = graph.getBufferIndex("kt::camera");
     objectsIndex = graph.getBufferIndex("kt::objects");
 
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::kt::geometry)
-        .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
-        .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-        .addColorAttachment(kt::rhi::ImageFormat::R8G8_UNORM)
-        .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-        .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
-        .setName("Geometry");
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::kt::geometry)
+          .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
+          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+          .addColorAttachment(kt::rhi::ImageFormat::R8G8_UNORM)
+          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+          .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
+          .setName("Geometry");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
 
     writtenObjects = graph.getUserData<Vec<Object>>("kt::data::writtenObjects");
     cameraFrustum = graph.getUserData<maths::Frustum>("kt::data::cameraFrustum");
@@ -141,7 +143,7 @@ namespace kt {
     cmd.endRendering();
   }
 
-  void GeometryPass::addToGraph(RenderGraphBuilder& graph) {
+  void GeometryPass::addToGraph(RenderGraph& graph) {
     auto& pass = graph.addPass("kt::geometry");
     pass.setInterface(this);
   }

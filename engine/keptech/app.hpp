@@ -11,7 +11,7 @@ namespace std {
 namespace kt {
   class LayerStack;
   class Window;
-  class RenderGraphBuilder;
+  class RenderGraph;
 
   namespace rhi {
     class RHI;
@@ -50,6 +50,6 @@ namespace kt {
   ///   return {};
   /// }
   /// ```
-  [[nodiscard]] std::expected<void, std::string> setupAppLayers(LayerStack& layerStack, Window& window, RenderGraphBuilder& builder,
+  [[nodiscard]] std::expected<void, std::string> setupAppLayers(LayerStack& layerStack, Window& window, RenderGraph& renderGraph,
                                                                 rhi::RHI& renderer);
 } // namespace kt

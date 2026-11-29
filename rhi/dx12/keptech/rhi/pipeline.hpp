@@ -1,6 +1,6 @@
 #pragma once
 
-#include "keptech/shaders/shader.hpp"
+#include "keptech/shaders/info.hpp"
 #include <d3d12.h>
 #include <wrl.h>
 
@@ -13,6 +13,8 @@ namespace kt::rhi {
     uint32_t cbvOffset = 0;
     uint32_t srvOffset = 0;
     shaders::ShaderInfo info{};
+
+    operator bool() const { return pipelineState != nullptr && rootSignature != nullptr; }
 
     void destroy() {
       pipelineState.Reset();

@@ -1,14 +1,11 @@
 #pragma once
 
 #include "keptech/core/base.hpp"
-#include "keptech/maths/frustum.hpp"
+#include "keptech/graph/pass.hpp"
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/constants.hpp"
-#include "keptech/rhi/descriptorPool.hpp"
 #include "keptech/rhi/image.hpp"
-#include "keptech/rhi/loadStoreOps.hpp"
 #include "keptech/std/vec.hpp"
-#include "pass.hpp"
 #include <array>
 #include <glm/ext/vector_uint2.hpp>
 #include <string>
@@ -17,93 +14,77 @@ namespace kt {
   namespace rhi {
     class RHI;
   }
-  class RenderGraphBuilder;
   class RenderGraph;
 
-  struct RenderAttachment {
-    PhysResourceId resourceId{};
-    rhi::LoadOp loadOp = rhi::LoadOp::DontCare;
-    rhi::StoreOp storeOp = rhi::StoreOp::DontCare;
-
-    operator bool() const { return resourceId.used(); }
+  /// @brief Boolean settings for the RenderGraph.
+  enum class RenderGraphSettingsFlags : uint8_t {
+    /// Do not reuse resources. This will disable reusing the same Image object for multiple virtual resources that have the same format and
+    /// size..
+    DontReuseResources = 1 << 0,
+    /// Do not alias resources. This will disable using memory aliasing for resources.
+    DontAliasResources = 1 << 1,
+    /// Do not combine resources. Disables both reusing and aliasing resources. This is equivalent to setting both DontReuseResources and
+    /// DontAliasResources.
+    DontCombineResources = DontReuseResources | DontAliasResources,
+    /// Ensure that render targets are blitable.
+    RenderTargetsBlitable = 1 << 2,
   };
 
-  class RenderPass {
-  public:
-    friend class RenderGraphBuilder;
+  enum class OptimizeForVendor : uint8_t {
+    /// Optimize for the current GPU vendor. This will replace the OptimizeForVendor::Auto value with the current GPU vendor.
+    /// GpuVendor::Unknown will convert to OptimizeForVendor::None.
+    Auto,
+    /// Do not apply any vendor specific optimizations.
+    None,
+    /// No current vendor specific optimizations are implemented.
+    Intel,
+    /// No current vendor specific optimizations are implemented.
+    Amd,
+    /// Optimize for Nvidia GPUs. Will:
+    /// - Attempt to reorder passes to minimize switching between graphics and compute operations.
+    Nvidia,
+  };
 
-    void setGraph(RenderGraph& g);
-    void setInterface(RenderPassInterface* i);
-    void setBuildCallback(PassExecuteCb&& cb);
-    void setGetClearDepthStencilCallback(std::function<bool(rhi::DepthClearValue*)>&& cb);
-    void setGetClearColorCallback(std::function<bool(uint32_t, rhi::ColorClearValue*)>&& cb);
-
-    void setup(rhi::DescriptorLayout& layout);
-
-    void prepare();
-
-    void execute(rhi::CommandBuffer& cmd, rhi::DescriptorSet& descriptorSet, glm::uvec2 framebufferSize = {});
-
-    void shutdown();
-
-    bool getClearColor(uint32_t attachmentIndex, rhi::ColorClearValue* value = nullptr) const;
-
-    bool getClearDepthStencil(rhi::DepthClearValue* value = nullptr) const;
-
-    bool getAutoBeginRendering() const { return autoBeginRendering; }
-
-    [[nodiscard]] const PrePostBarriers& getBarriers() const;
-    [[nodiscard]] const std::string& getName() const;
-    [[nodiscard]] QueueType getQueue() const;
-
-    [[nodiscard]] const Vec<RenderAttachment>& getColorAttachments() const;
-    [[nodiscard]] const RenderAttachment& getDepthStencilAttachment() const;
-
-    void setExtentSourceId(PhysResourceId id);
-    [[nodiscard]] PhysResourceId getExtentSourceId() const;
-
-    void setDepthStencilLayout(rhi::ImageLayout layout);
-    [[nodiscard]] rhi::ImageLayout getDepthStencilLayout() const;
-
-  private:
-    RenderPass(std::string&& name, QueueType queue, PrePostBarriers&& barriers, Vec<RenderAttachment>&& colorAttachments,
-               RenderAttachment depthStencilAttachment, bool autoBeginRendering)
-        : name(std::move(name)), queue(queue), autoBeginRendering(autoBeginRendering), barriers(std::move(barriers)),
-          colorAttachments(std::move(colorAttachments)), depthStencilAttachment(depthStencilAttachment) {}
-
-    RenderGraph* graph = nullptr;
-    std::string name;
-    QueueType queue;
-    bool autoBeginRendering = true;
-
-    PhysResourceId extentSourceId{};
-
-    RenderPassInterface* passInterface = nullptr;
-    PassExecuteCb buildCb = nullptr;
-    std::function<bool(rhi::DepthClearValue*)> getClearDepthStencilCb = nullptr;
-    std::function<bool(unsigned, rhi::ColorClearValue*)> getClearColorCb = nullptr;
-
-    PrePostBarriers barriers;
-    Vec<RenderAttachment> colorAttachments;
-    RenderAttachment depthStencilAttachment;
-    rhi::ImageLayout depthStencilLayout = rhi::ImageLayout::Undefined;
+  /// @brief Settings for the RenderGraph.
+  /// @details These settings control how the RenderGraph will build the render graph. They can be used to disable certain
+  /// optimizations or features.
+  struct RenderGraphSettings {
+    /// @brief Flags for the RenderGraph. All boolean settings are controlled by these flags.
+    /// @ref RenderGraphSettingsFlags for more information.
+    Bitflag<RenderGraphSettingsFlags> flags{};
+    /// @brief Optimize the render graph for a specific GPU vendor. This will apply vendor specific optimizations to the render graph.
+    OptimizeForVendor optimizeForVendor = OptimizeForVendor::Auto;
   };
 
   class RenderGraph {
   public:
-    // Friend so it is the only thing that can construct a RenderGraph.
     friend class RenderGraphBuilder;
 
-    void execute(kt::Timestep dt);
+#pragma region Public graph manipulation functions
+    /// @brief Adds a new render pass to the render graph.
+    /// @param name The name of the render pass. Must be unique.
+    /// @param queueType The queue type the render pass will be executed on.
+    RenderPass& addPass(const std::string& name, QueueType queueType = QueueType::Graphics);
+    RenderPass* findPass(const std::string& name);
 
-    const maths::Frustum& getEngineCameraFrustum() const { return engineCameraFrustum; }
+    bool hasBufferResource(const std::string& name) const;
+    bool hasTextureResource(const std::string& name) const;
+    RenderTextureResource& getTextureResource(const std::string& name);
+    RenderBufferResource& getBufferResource(const std::string& name);
 
-    [[nodiscard]] const Vec<RenderPass>& getPasses() const;
+    RenderGraph& setBackbufferSource(const std::string& name) {
+      backbufferSource = name;
+      return *this;
+    }
+    [[nodiscard]] const std::string& getBackbufferSource() const { return backbufferSource; }
+#pragma endregion
+
     [[nodiscard]] const Vec<bool>& getImageHasHistory() const;
 
+#pragma region Public post build interaction
     /// Get the index of the image resource with the given name. Throws if the resource does not exist.
-    /// The returned index is safe to store as it will remain constant even if the image is resized. Use getImage() to get the image at the
-    /// index.
+    /// The returned index is safe to store as it will remain constant even if the image is resized. Use getImage() to get the image at
+    /// the index.
     [[nodiscard]] size_t getImageIndex(const std::string& name) const;
 
     /// Get the index of the buffer resource with the given name. Throws if the resource does not exist.
@@ -148,13 +129,13 @@ namespace kt {
     [[nodiscard]] void* getUserData(const std::string& key) const;
     template <typename T> void setUserData(const std::string& key, T* data) { setUserData(key, static_cast<void*>(data)); }
     template <typename T> [[nodiscard]] T* getUserData(const std::string& key) const { return static_cast<T*>(getUserData(key)); }
+#pragma endregion
 
     void destroy();
 
-    void setBackbufferSource(const std::string& name);
-
     [[nodiscard]] const rhi::Image& getBackbufferImage() const;
 
+    void build();
     void log() const;
 
     void onResolutionChanged(const glm::uvec2& newResolution);
@@ -164,24 +145,62 @@ namespace kt {
 
     [[nodiscard]] static RenderGraph* getActiveGraphPtr() { return activeGraph; }
 
-    /// For internal use only.
+    // For internal use only.
+
+    void execute(kt::Timestep dt);
     static void setActiveGraph(RenderGraph* graph) { activeGraph = graph; }
 
     const Vec<rhi::Image>& getImages() const;
     rhi::ImageLayout getFinalLayout(size_t imageIndex) const;
 
+    [[nodiscard]] const glm::uvec2& getSwapchainSize() const { return swapchainSize; }
+    [[nodiscard]] const glm::uvec2& getRenderResolution() const { return renderResolution; }
+    [[nodiscard]] rhi::ImageFormat getSwapchainFormat() const { return swapchainFormat; }
+
+    RenderGraph& setSwapchainSize(const glm::uvec2& size) {
+      swapchainSize = size;
+      return *this;
+    }
+
+    RenderGraph& setSwapchainFormat(rhi::ImageFormat format) {
+      swapchainFormat = format;
+      return *this;
+    }
+
+    RenderGraph& setRenderResolution(const glm::uvec2& resolution) {
+      renderResolution = resolution;
+      return *this;
+    }
+
+    [[nodiscard]] RenderGraphSettings& getSettings() { return settings; }
+
+    std::span<std::unique_ptr<RenderPass>> activePasses() { return std::span(passes).subspan(0, activePassCount); }
+    std::span<const std::unique_ptr<RenderPass>> activePasses() const { return std::span(passes).subspan(0, activePassCount); }
+
   private:
-    RenderGraph(Vec<PassGroup>&& passGroups, Vec<RenderPass>&& passes, Resources&& resources, Vec<rhi::ImageLayout>&& finalLayouts,
-                Vec<Descriptors>&& descriptors);
+    RenderGraphSettings settings;
+    glm::uvec2 renderResolution{0, 0};
+    glm::uvec2 swapchainSize{0, 0};
+    rhi::ImageFormat swapchainFormat = rhi::ImageFormat::Undefined;
+
+    // Vec of pointers since references need to survive the vector resizing.
+    /// The render passes. After building the graph, this will be in the order they will be executed.
+    /// Culled passes will be stored at the end after the active passes.
+    Vec<std::unique_ptr<RenderPass>> passes;
+    /// Number of active passes in the passes vector. The rest are culled and will not be executed.
+    size_t activePassCount = 0;
+    Vec<std::unique_ptr<RenderResource>> virtualResources;
+    std::unordered_map<std::string, PassId> passNameToId;
+    std::unordered_map<std::string, ResourceId> resourceNameToId;
+
+    Vec<rhi::ImageLayout> finalLayouts;
+    std::string backbufferSource = "";
 
     std::unordered_map<std::string, void*> userData;
-
-    maths::Frustum engineCameraFrustum{};
 
     size_t graphicsQueuePassCount = 0;
     size_t computeQueuePassCount = 0;
     Vec<PassGroup> passGroups;
-    Vec<RenderPass> passes;
 
     Resources resources;
 
@@ -189,14 +208,12 @@ namespace kt {
 
     size_t backbufferSourceIndex = 0;
 
-    Vec<rhi::ImageLayout> finalLayouts;
-
     std::array<Vec<rhi::Buffer>, MAX_FRAMES_IN_FLIGHT> buffersToDrop;
     std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> imagesToUpdate;
     std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> buffersToUpdate;
 
     void updateDescriptors();
-    void passBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers);
+    void runPassBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers);
 
     void debugUi(kt::Timestep dt);
 
@@ -205,3 +222,5 @@ namespace kt {
     uint32_t historyFrame = 0;
   };
 } // namespace kt
+
+DEFINE_BITFLAG_ENUM_OPERATORS(kt::RenderGraphSettingsFlags)

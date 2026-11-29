@@ -1,5 +1,6 @@
 #pragma once
 
+#include "keptech/rhi/loadStoreOps.hpp"
 #include "keptech/std/vec.hpp"
 #include "renderResources.hpp"
 #include <functional>
@@ -19,11 +20,9 @@ namespace kt {
     struct DepthClearValue;
     struct ColorClearValue;
   } // namespace rhi
-  class RenderGraphBuilder;
+
   class RenderGraph;
   class RenderPass;
-  class RenderPass;
-  class RenderPassBuilder;
   class RenderPassInterface;
 
   struct AccessedResource {
@@ -41,16 +40,72 @@ namespace kt {
     uint32_t stride = 0;
   };
 
-  class RenderPassBuilder {
-  public:
-    RenderPassBuilder(const RenderPassBuilder&) = delete;
-    RenderPassBuilder& operator=(const RenderPassBuilder&) = delete;
-    RenderPassBuilder(RenderPassBuilder&&) = delete;
-    RenderPassBuilder& operator=(RenderPassBuilder&&) = delete;
-    ~RenderPassBuilder() = default;
+  struct Requirement {
+    PhysResourceId resourceId;
+    rhi::ImageLayout layout = rhi::ImageLayout::Undefined;
+    Bitflag<rhi::AccessFlags> access{};
+    Bitflag<rhi::PipelineStageFlags> stages{};
+    bool history = false;
 
-    RenderPassBuilder(RenderGraphBuilder& graph, PassId id, Bitflag<QueueType> queue, bool autoBeginRendering)
-        : graph(graph), id(id), queue(queue), autoBeginRendering(autoBeginRendering) {}
+    operator bool() const { return layout != rhi::ImageLayout::Undefined || access.any() || stages.any() || history; }
+
+    bool needsBarrier(const Requirement& other) const {
+      if (resourceId != other.resourceId)
+        return false;
+
+      if (layout != other.layout)
+        return true;
+
+      if (!access.intersects(other.access))
+        return true;
+
+      if (!stages.intersects(other.stages))
+        return true;
+
+      return false;
+    }
+
+    bool canCombine(const Requirement& other) const {
+      if (resourceId != other.resourceId)
+        return false;
+
+      if (history || other.history)
+        return false;
+
+      constexpr Bitflag<rhi::ImageLayout> readOnlyLayouts = rhi::ImageLayout::ShaderReadOnly | rhi::ImageLayout::DepthStencilReadOnly |
+                                                            rhi::ImageLayout::TransferSrc | rhi::ImageLayout::GenericRead;
+
+      return layout == other.layout || (readOnlyLayouts.has(layout) && readOnlyLayouts.has(other.layout));
+    }
+  };
+
+  struct Requirements {
+    /// Barriers for resources we read from
+    Vec<Requirement> invalidate;
+    /// Barriers for resources we write to
+    Vec<Requirement> flush;
+  };
+
+  struct RenderAttachment {
+    PhysResourceId resourceId{};
+    rhi::LoadOp loadOp = rhi::LoadOp::DontCare;
+    rhi::StoreOp storeOp = rhi::StoreOp::DontCare;
+
+    operator bool() const { return resourceId.used(); }
+  };
+
+  class RenderPass {
+  public:
+    friend class RenderGraph;
+    friend class RenderGraphBuilder;
+
+    RenderPass(const RenderPass&) = delete;
+    RenderPass& operator=(const RenderPass&) = delete;
+    RenderPass(RenderPass&&) = delete;
+    RenderPass& operator=(RenderPass&&) = delete;
+    ~RenderPass() = default;
+
+    RenderPass(RenderGraph& graph, PassId id, Bitflag<QueueType> queue) : graph(&graph), id(id), queue(queue) {}
 
     /// Sets the depth stencil attachment for this pass using VK_LOAD_OP_LOAD. To store the image after the pass, use setDepthStencilOutput
     /// with the same name.
@@ -96,31 +151,43 @@ namespace kt {
     RenderBufferResource& addMappedBuffer(const std::string& name, size_t size);
     RenderBufferResource& addStagingBuffer(const std::string& name, size_t size);
 
-    /// Makes an explicit dependency on another pass without any resource usage. This is useful for synchronizing passes that sahre
+    /// Makes an explicit dependency on another pass without any resource usage. This is useful for synchronizing passes that share
     /// resources not tracked by the render graph.
-    RenderPassBuilder& addProxyPass(const std::string& name, QueueType queue = QueueType::Graphics, bool autoBeginRendering = true);
+    RenderPass& addProxyPass(const std::string& name, QueueType queue = QueueType::Graphics);
+
+    RenderPass& clearDependencies();
+
+    RenderPass& setGraph(RenderGraph& g);
+    [[nodiscard]] const Vec<RenderAttachment>& getColorAttachments() const;
+    const RenderAttachment& getDepthStencilAttachment() const;
 
     void setupDependencies();
     bool validate() const;
 
-    RenderPassBuilder& setName(const std::string& n);
+    void setup(rhi::DescriptorLayout& layout, bool isFirstBuild);
+    void prepare();
+    void execute(rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 renderResolution);
+
+    void shutdown();
+
+    RenderPass& setName(const std::string& n);
     [[nodiscard]] std::string& getName();
     [[nodiscard]] const std::string& getName() const;
 
     [[nodiscard]] PassId getId() const;
     [[nodiscard]] QueueType getQueue() const;
 
+    bool hasInterface() const;
     [[nodiscard]] RenderPassInterface* getInterface() const;
-    RenderPassBuilder& setInterface(RenderPassInterface* i);
-    RenderPassBuilder& setBuildCallback(PassExecuteCb cb);
+    RenderPass& setInterface(RenderPassInterface* i);
+    RenderPass& setBuildCallback(PassExecuteCb&& cb);
     [[nodiscard]] PassExecuteCb& getBuildCallback();
-    RenderPassBuilder& setGetClearDepthStencilCallback(std::function<bool(rhi::DepthClearValue*)> cb);
+    RenderPass& setGetClearDepthStencilCallback(std::function<bool(rhi::DepthClearValue*)> cb);
     [[nodiscard]] std::function<bool(rhi::DepthClearValue*)>& getGetClearDepthStencilCallback();
-    RenderPassBuilder& setGetClearColorCallback(std::function<bool(unsigned, rhi::ColorClearValue*)> cb);
+    RenderPass& setGetClearColorCallback(std::function<bool(unsigned, rhi::ColorClearValue*)> cb);
     [[nodiscard]] std::function<bool(unsigned, rhi::ColorClearValue*)>& getGetClearColorCallback();
 
     bool getClearColor(uint32_t attachmentIndex, rhi::ColorClearValue* value = nullptr) const;
-
     bool getClearDepthStencil(rhi::DepthClearValue* value = nullptr) const;
 
     [[nodiscard]] const Vec<RenderTextureResource*>& getColorOutputs() const;
@@ -138,21 +205,22 @@ namespace kt {
     [[nodiscard]] const Vec<AccessedBufferResource>& getGenericBufferInputs() const;
     const std::unordered_set<PassId>& getProxyPasses() const;
 
-    bool getAutoBeingRendering() const;
-
-    RenderPassBuilder& setIndex(size_t index);
+    RenderPass& setIndex(size_t index);
     [[nodiscard]] size_t getIndex() const;
 
     void setDepthStencilLayout(rhi::ImageLayout layout);
     [[nodiscard]] rhi::ImageLayout getDepthStencilLayout() const;
 
+    const PrePostBarriers& getBarriers() const;
+    PhysResourceId getExtentSourceId() const;
+    void setExtentSourceId(PhysResourceId id);
+
   private:
-    RenderGraphBuilder& graph; // NOLINT - Builder should never move.
+    RenderGraph* graph = nullptr;
+    std::string name;
     PassId id;
     size_t index = ~0u;
     QueueType queue;
-    std::string name;
-    bool autoBeginRendering;
 
     RenderPassInterface* passInterface = nullptr;
     PassExecuteCb buildCb = nullptr;
@@ -170,13 +238,20 @@ namespace kt {
     Vec<RenderBufferResource*> storageInputs;
     Vec<RenderBufferResource*> transferOutputs;
     Vec<RenderBufferResource*> mappedBuffers;
-    Vec<AccessedTextureResource> genericTexutre;
+    Vec<AccessedTextureResource> genericTexture;
     Vec<AccessedBufferResource> genericBuffers;
     RenderTextureResource* depthStencilInput = nullptr;
     RenderTextureResource* depthStencilOutput = nullptr;
     std::unordered_set<PassId> proxyPasses;
 
     rhi::ImageLayout depthStencilLayout = rhi::ImageLayout::Undefined;
+
+    PhysResourceId extentSourceId{};
+    Requirements requirements;
+    PrePostBarriers barriers;
+    Vec<RenderAttachment> colorAttachments;
+    RenderAttachment depthStencilAttachment;
+    rhi::ImageLayout depthStencilAttachmentLayout = rhi::ImageLayout::Undefined;
 
     RenderBufferResource& addGenericBufferInput(const std::string& name, rhi::BufferUsage usage, uint32_t stride
 #ifdef KT_VULKAN

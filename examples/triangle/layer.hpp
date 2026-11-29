@@ -5,13 +5,13 @@
 #include "keptech/core/layers/layer.hpp"
 #include "keptech/core/scene.hpp"
 #include "keptech/core/window.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "pass.hpp"
 
 class ExampleLayer : public kt::Layer {
 public:
-  ExampleLayer(kt::Window& window, kt::RenderGraphBuilder& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
+  ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
     auto& scene = kt::Scene::active();
 
     auto& pass = builder.addPass("Triangle");

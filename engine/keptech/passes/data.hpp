@@ -21,12 +21,12 @@ namespace kt {
   public:
     DataPass() = default;
 
-    void setupDependencies(RenderPassBuilder& self, RenderGraphBuilder& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
+    void setupDependencies(RenderPass& self, RenderGraph& graph) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
 
     void prepare(RenderGraph& graph) final;
 
-    void addToGraph(RenderGraphBuilder& graph);
+    void addToGraph(RenderGraph& graph);
 
     void setEnvironmentMapIndex(uint32_t index) { envMapIndex = index; }
     void setEnvironmentIrradianceMapIndex(uint32_t index) { envMapIrrIndex = index; }

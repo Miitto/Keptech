@@ -1,7 +1,7 @@
 #include "lightCombine.hpp"
 
 #include "graph/graph.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
@@ -10,7 +10,7 @@
 
 namespace kt {
 
-  void LightCombinePass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void LightCombinePass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::lit", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
 
     self.addUniformInput("kt::camera");
@@ -22,19 +22,21 @@ namespace kt {
     self.addTextureInput("kt::lighting");
   }
 
-  void LightCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void LightCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     lightTexIndex = graph.getImageIndex("kt::lit");
 
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::kt::lightCombine)
-        .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-        .setName("Light Combine");
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::kt::lightCombine)
+          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+          .setName("Light Combine");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
   }
 
   void LightCombinePass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
@@ -59,7 +61,7 @@ namespace kt {
     cmd.endRendering();
   }
 
-  void LightCombinePass::addToGraph(RenderGraphBuilder& graph) {
+  void LightCombinePass::addToGraph(RenderGraph& graph) {
     auto& pass = graph.addPass("kt::lightCombine");
     pass.setInterface(this);
   }

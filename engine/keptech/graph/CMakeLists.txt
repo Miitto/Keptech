@@ -5,7 +5,7 @@ target_sources(Keptech
     building/ordering.cpp
     building/resources.cpp
     building/validation.cpp
-    builder.cpp
+    building/builder.cpp
     graph.cpp
     pass.cpp
     types.cpp

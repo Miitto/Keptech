@@ -2,15 +2,13 @@
 
 #include "keptech/core/layers/layer.hpp"
 #include "keptech/core/window.hpp"
-#include "keptech/graph/builder.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/rhi.hpp"
 
-
 class ExampleLayer : public kt::Layer {
 public:
-  ExampleLayer(kt::Window& window, kt::RenderGraphBuilder& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Clear Screen") {
+  ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Clear Screen") {
     auto& pass = builder.addPass("clear_pass", kt::QueueType::Graphics);
 
     pass.addColorOutput("color", {

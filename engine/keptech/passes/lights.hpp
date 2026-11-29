@@ -9,14 +9,14 @@ namespace kt {
   public:
     LightPass() = default;
 
-    void setupDependencies(RenderPassBuilder& self, RenderGraphBuilder& graph) final;
-    bool validate(const RenderPassBuilder& self, RenderGraphBuilder& graph) const final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
+    void setupDependencies(RenderPass& self, RenderGraph& graph) final;
+    bool validate(const RenderPass& self, RenderGraph& graph) const final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
 
     void prepare(RenderGraph& graph) final;
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 
-    void addToGraph(RenderGraphBuilder& graph);
+    void addToGraph(RenderGraph& graph);
 
     struct GpuPointLight {
       glm::vec3 position;

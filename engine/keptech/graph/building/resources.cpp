@@ -1,4 +1,4 @@
-#include "../builder.hpp"
+#include "builder.hpp"
 #include "keptech/maths/maths.hpp"
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -9,6 +9,8 @@
 namespace kt {
   void RenderGraphBuilder::deduplicateResources() {
     PhysResourceId physId{0};
+
+    physicalResourceInfos.clear();
 
 #pragma region Lambda Helpers
     auto hasHistory = [&](PhysResourceId id) {
@@ -49,7 +51,7 @@ namespace kt {
     };
 #pragma endregion
 
-    for (auto& pass : passes) {
+    for (auto& pass : graph->passes) {
       for (auto& input : pass->getGenericBufferInputs()) {
         if (input.buffer->getBufferUsage().has(rhi::BufferUsage::Uniform)) {
           auto info = input.buffer->getBufferInfo();
@@ -68,7 +70,7 @@ namespace kt {
       }
     }
 
-    for (const auto passPtr : passStack) {
+    for (const auto& passPtr : graph->activePasses()) {
       auto& pass = *passPtr;
       for (auto& input : pass.getGenericTextureInputs()) {
         if (!input.texture->getPhysicalId().used()) {
@@ -97,7 +99,7 @@ namespace kt {
             ++physId;
 
             // Then correct the affected IDs
-            for (auto& resource : resources) {
+            for (auto& resource : graph->virtualResources) {
               if (resource->getPhysicalId().used() &&
                   static_cast<size_t>(resource->getPhysicalId()) > static_cast<size_t>(input->getPhysicalId())) {
                 auto id = resource->getPhysicalId();
@@ -203,7 +205,7 @@ namespace kt {
       }
 
       for (auto* output : pass.getColorOutputs()) {
-        if (renderTargetsBlitable) {
+        if (graph->settings.flags.has(RenderGraphSettingsFlags::RenderTargetsBlitable)) {
           output->addImageUsage(rhi::CommandBuffer::getBlitSrcUsage());
         }
         if (!output->getPhysicalId().used()) {
@@ -217,7 +219,7 @@ namespace kt {
       }
 
       for (auto* output : pass.getStorageImageOutputs()) {
-        if (renderTargetsBlitable) {
+        if (graph->settings.flags.has(RenderGraphSettingsFlags::RenderTargetsBlitable)) {
           output->addImageUsage(rhi::CommandBuffer::getBlitSrcUsage());
         }
         if (!output->getPhysicalId().used()) {
@@ -301,9 +303,10 @@ namespace kt {
     }
 
     {
-      auto backbufferIt = resourceNameToId.find(backbufferSource);
-      KT_REQUIRE(backbufferIt != resourceNameToId.end(), "Backbuffer source '{}' not found in render graph", backbufferSource);
-      auto& backbufferVirt = *resources[backbufferIt->second];
+      auto backbufferIt = graph->resourceNameToId.find(graph->backbufferSource);
+      KT_REQUIRE(backbufferIt != graph->resourceNameToId.end(), "Backbuffer source '{}' not found in render graph",
+                 graph->backbufferSource);
+      auto& backbufferVirt = *graph->virtualResources[backbufferIt->second];
       auto& backbufferPhys = physicalResourceInfos[backbufferVirt.getPhysicalId()];
 
       backbufferPhys.imageUsage |= rhi::CommandBuffer::getBlitSrcUsage();
@@ -312,7 +315,7 @@ namespace kt {
     physicalImageHasHistory.clear();
     physicalImageHasHistory.resize(physicalResourceInfos.size());
 
-    for (auto passPtr : passStack) {
+    for (auto& passPtr : graph->passes) {
       auto& pass = *passPtr;
 
       for (auto& history : pass.getHistoryInputs()) {
@@ -324,7 +327,7 @@ namespace kt {
   }
 
   void RenderGraphBuilder::combineResources() {
-    if (settings.dontCombineResources) {
+    if (graph->settings.flags.has(RenderGraphSettingsFlags::DontReuseResources)) {
       KT_DEBUG("Resource combining is disabled by settings. Skipping resource combining.");
       return;
     }
@@ -352,7 +355,7 @@ namespace kt {
         if (formatsMatch && sizesMatch && lifetimesCompatible) {
           KT_DEBUG("Combining images '{}' and '{}'", resA.name, resB.name);
 
-          for (auto& resource : resources) {
+          for (auto& resource : graph->virtualResources) {
             if (resource->getPhysicalId() == PhysResourceId(j)) {
               resource->setPhysicalId(PhysResourceId(i));
             } else if (resource->getPhysicalId() > PhysResourceId(j)) {
@@ -395,17 +398,40 @@ namespace kt {
 #endif
   }
 
-  Resources RenderGraphBuilder::buildResources() {
+  void RenderGraphBuilder::aliasResources() {
+    struct LifetimeInfo {
+      size_t memEndsAt = 0;
+      PhysResourceId physId{};
+      size_t firstUsedPass = 0;
+      size_t lastUsedPass = 0;
+    };
+
+    struct AliasInfo {
+      size_t size = 0;
+      Vec<PhysResourceId> resources;
+    };
+  }
+
+  void RenderGraphBuilder::buildResources() {
     auto& rhi = rhi::RHI::get();
     auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
 
-    Vec<rhi::Buffer> buffers;
-    Vec<rhi::Image> images;
-    std::unordered_map<std::string, size_t> nameToBuffer;
-    std::unordered_map<std::string, size_t> nameToImage;
-    Vec<RelativeImage> swapchainRelativeImages;
-    Vec<RelativeImage> resolutionRelativeImages;
-    Vec<bool> imageHistory;
+    auto& resources = graph->resources;
+    resources.images.clear();
+    resources.buffers.clear();
+    resources.nameToImage.clear();
+    resources.nameToBuffer.clear();
+    resources.imageHasHistory.clear();
+    resources.swapchainRelativeImages.clear();
+    resources.resolutionRelativeImages.clear();
+
+    auto& buffers = resources.buffers;
+    auto& images = resources.images;
+    auto& nameToBuffer = resources.nameToBuffer;
+    auto& nameToImage = resources.nameToImage;
+    auto& swapchainRelativeImages = resources.swapchainRelativeImages;
+    auto& resolutionRelativeImages = resources.resolutionRelativeImages;
+    auto& imageHistory = resources.imageHasHistory;
 
     for (const auto& [idx, res] : physicalResourceInfos | std::views::enumerate) {
       if (res.isBufferLike()) {
@@ -473,15 +499,5 @@ namespace kt {
     cmd.end();
 
     rhi.submitGraphicsCmd(cmd);
-
-    return Resources{
-        .images = std::move(images),
-        .buffers = std::move(buffers),
-        .nameToImage = std::move(nameToImage),
-        .nameToBuffer = std::move(nameToBuffer),
-        .imageHasHistory = std::move(imageHistory),
-        .swapchainRelativeImages = std::move(swapchainRelativeImages),
-        .resolutionRelativeImages = std::move(resolutionRelativeImages),
-    };
   }
 } // namespace kt

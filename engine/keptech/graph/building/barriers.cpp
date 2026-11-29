@@ -1,4 +1,4 @@
-#include "../builder.hpp"
+#include "builder.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include <ranges>
 
@@ -6,9 +6,6 @@ namespace kt {
   static constexpr Bitflag<QueueType> COMPUTE_QUEUES = QueueType::Compute | QueueType::AsyncCompute;
 
   void RenderGraphBuilder::buildRequirements() {
-    passRequirements.clear();
-    passRequirements.reserve(passStack.size());
-
     const auto getAccess = [&](Vec<Requirement>& req, PhysResourceId id, bool history) -> Requirement& {
       auto it = std::ranges::find_if(req, [&](const Requirement& b) { return b.resourceId == id && history == b.history; });
       if (it != req.end())
@@ -18,9 +15,11 @@ namespace kt {
       return req.back();
     };
 
-    for (auto passPtr : passStack) {
+    for (auto& passPtr : graph->activePasses()) {
       auto& pass = *passPtr;
-      Requirements reqs;
+      auto& reqs = pass.requirements;
+      reqs.invalidate.clear();
+      reqs.flush.clear();
 
       const auto getInvalidAccess = [&](PhysResourceId id, bool history) -> Requirement& {
         return getAccess(reqs.invalidate, id, history);
@@ -281,8 +280,6 @@ namespace kt {
         srcReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead | rhi::AccessFlags::DepthStencilAttachmentWrite;
         srcReq.stages |= rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests;
       }
-
-      passRequirements.push_back(std::move(reqs));
     }
   }
 
@@ -301,7 +298,7 @@ namespace kt {
       return bits.has(QueueType::AsyncCompute) && bits.clear(QueueType::AsyncCompute).intersects(QueueType::Graphics | QueueType::Compute);
     }
 
-    template <typename T> bool checkHandoff(const RenderPassBuilder& pass, T& barrier, ResInfo& resInfo) {
+    template <typename T> bool checkHandoff(const RenderPass& pass, T& barrier, ResInfo& resInfo) {
       if (resInfo.queue == static_cast<QueueType>(0)) {
         resInfo.queue = pass.getQueue();
       } else if (pass.getQueue() == QueueType::AsyncCompute && resInfo.queue != QueueType::AsyncCompute) {
@@ -320,15 +317,17 @@ namespace kt {
   void RenderGraphBuilder::buildBarriers() {
     // TODO: Handle history resources properly. Currently will be wiped at frame start like any other.
 
-    passBarriers.clear();
-    passBarriers.reserve(passStack.size());
-
     Vec<ResInfo> resInfos;
     resInfos.resize(physicalResourceInfos.size());
 
     // Find the last layout/access/stage for each resource.
-    for (const auto& [idx, passId] : passStack | std::views::enumerate) {
-      auto& reqs = passRequirements[static_cast<size_t>(idx)];
+    for (const auto& [idx, pass] : graph->activePasses() | std::views::enumerate) {
+      auto& reqs = pass->requirements;
+
+      pass->barriers.pre.image.clear();
+      pass->barriers.pre.buffer.clear();
+      pass->barriers.post.image.clear();
+      pass->barriers.post.buffer.clear();
 
       for (auto& req : reqs.invalidate) {
         auto& res = physicalResourceInfos[req.resourceId];
@@ -353,7 +352,7 @@ namespace kt {
       }
     }
 
-    auto backbufferPhysId = resources[resourceNameToId.at(backbufferSource)]->getPhysicalId();
+    auto backbufferPhysId = graph->virtualResources[graph->resourceNameToId.at(graph->backbufferSource)]->getPhysicalId();
     auto& backbufferResInfo = resInfos[backbufferPhysId];
 
     rhi::ImageLayout optimalBlitSrc = rhi::CommandBuffer::getOptimalBlitSrcLayout();
@@ -369,11 +368,9 @@ namespace kt {
 
     size_t mergedBarriers = 0;
 
-    for (const auto& [idx, passPtr] : passStack | std::views::enumerate) {
+    for (const auto& [idx, passPtr] : graph->activePasses() | std::views::enumerate) {
       auto& pass = *passPtr;
-      auto& reqs = passRequirements[static_cast<size_t>(idx)];
-
-      PrePostBarriers barriers;
+      auto& reqs = pass.requirements;
 
       auto makeBarrier = [&](const Requirement& req) {
         auto& res = physicalResourceInfos[req.resourceId];
@@ -403,14 +400,14 @@ namespace kt {
             if (readOnlyLayouts.has(resInfo.layout) && readOnlyLayouts.has(req.layout)) {
               if (!resInfo.stages.intersects(req.stages) || !resInfo.access.intersects(req.access) ||
                   !(resInfo.layout == req.layout || resInfo.layout == rhi::ImageLayout::GenericRead)) {
-                auto b = std::ranges::find_if(passBarriers[resInfo.lastUsedInPass].pre.image,
+                auto b = std::ranges::find_if(graph->passes[resInfo.lastUsedInPass]->barriers.pre.image,
                                               [&](const ImageBarrier& b) { return b.resourceId == req.resourceId; });
 #ifndef NDEBUG
-                if (b == passBarriers[resInfo.lastUsedInPass].pre.image.end()) {
+                if (b == graph->passes[resInfo.lastUsedInPass]->barriers.pre.image.end()) {
                   KT_CRITICAL(
                       "Could not find barrier to merge for resource {} in pass {}. This should never happen. Pass has barriers for:",
                       req.resourceId, resInfo.lastUsedInPass);
-                  for (auto& ba : passBarriers[resInfo.lastUsedInPass].pre.image) {
+                  for (auto& ba : graph->passes[resInfo.lastUsedInPass]->barriers.pre.image) {
                     KT_CRITICAL("  Resource {}", ba.resourceId);
                   }
                   KT_ABORT("Failed to find barrier to merge");
@@ -428,19 +425,19 @@ namespace kt {
             } else {
               if (resInfo.layout != req.layout || resInfo.access != req.access || resInfo.stages != req.stages) {
                 madeBarrier = true;
-                barriers.pre.image.push_back(barrier);
+                pass.barriers.pre.image.push_back(barrier);
               }
             }
           } else {
             if (resInfo.layout != req.layout || resInfo.access != req.access || resInfo.stages != req.stages) {
               madeBarrier = true;
-              barriers.pre.image.push_back(barrier);
+              pass.barriers.pre.image.push_back(barrier);
             }
           }
           if (checkHandoff(pass, barrier, resInfo)) {
             // Make the pass just before this one initiate the handoff
-            passBarriers[resInfo.lastUsedInPass].post.image.push_back(barrier);
-            barriers.needsWaitFor = resInfo.lastUsedInPass;
+            graph->passes[resInfo.lastUsedInPass]->barriers.post.image.push_back(barrier);
+            pass.barriers.needsWaitFor = resInfo.lastUsedInPass;
           }
 
           resInfo.layout = req.layout;
@@ -459,11 +456,11 @@ namespace kt {
 
           if (checkHandoff(pass, barrier, resInfo)) {
             // Make the pass just before this one initiate the handoff
-            passBarriers[resInfo.lastUsedInPass].post.buffer.push_back(barrier);
-            barriers.needsWaitFor = resInfo.lastUsedInPass;
+            graph->passes[resInfo.lastUsedInPass]->barriers.post.buffer.push_back(barrier);
+            pass.barriers.needsWaitFor = resInfo.lastUsedInPass;
           }
           madeBarrier = true;
-          barriers.pre.buffer.push_back(barrier);
+          pass.barriers.pre.buffer.push_back(barrier);
         }
 
         if (madeBarrier)
@@ -476,11 +473,9 @@ namespace kt {
       for (auto& req : reqs.flush) {
         makeBarrier(req);
       }
-
-      passBarriers.push_back(std::move(barriers));
     }
 
-    KT_DEBUG("Merged {} barriers across {} passes", mergedBarriers, passStack.size());
+    KT_DEBUG("Merged {} barriers across {} passes", mergedBarriers, graph->activePassCount);
 
     // Need it in transfer src for the blit to swapchain.
     ImageBarrier barrier{
@@ -492,8 +487,8 @@ namespace kt {
         .oldLayout = backbufferResInfo.layout,
         .newLayout = optimalBlitSrc,
     };
-    KT_ASSERT(backbufferResInfo.lastUsedInPass < passBarriers.size(),
+    KT_ASSERT(backbufferResInfo.lastUsedInPass < graph->activePassCount,
               "Backbuffer resource was never used in any pass. This should have been caught earlier.");
-    passBarriers[backbufferResInfo.lastUsedInPass].post.image.push_back(barrier);
+    graph->passes[backbufferResInfo.lastUsedInPass]->barriers.post.image.push_back(barrier);
   }
 } // namespace kt

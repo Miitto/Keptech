@@ -451,5 +451,20 @@ namespace kt::rhi {
     if (SUCCEEDED(m.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS16, &options16, sizeof(options16)))) {
       gpuInfo.reBar = options16.GPUUploadHeapSupported;
     }
+
+    switch (adapterDesc.VendorId) {
+    case 0x8086:
+      gpuInfo.vendor = GpuVendor::Intel;
+      break;
+    case 0x10DE:
+      gpuInfo.vendor = GpuVendor::Nvidia;
+      break;
+    case 0x1002:
+      gpuInfo.vendor = GpuVendor::Amd;
+      break;
+    default:
+      gpuInfo.vendor = GpuVendor::Unknown;
+      break;
+    }
   }
 } // namespace kt::rhi

@@ -1,12 +1,14 @@
 #pragma once
 
 #include "keptech/core/result.hpp"
+#include "keptech/rhi/gpuVendor.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/result.hpp"
 #include "keptech/rhi/sync.hpp"
 #include "keptech/std/vec.hpp"
 #include <expected>
 #include <span>
+
 
 namespace kt {
   class Window;
@@ -22,6 +24,14 @@ namespace kt {
     class DescriptorLayout;
     class DescriptorSet;
     struct DescriptorInfo;
+
+    struct GPUInfo {
+      std::string name{};
+      size_t vramSize = 0;
+      size_t hostRamSize = 0;
+      bool reBar = false;
+      GpuVendor vendor = GpuVendor::Unknown;
+    };
 
     class RhiBase {
     public:
@@ -94,14 +104,6 @@ namespace kt {
       Stats& getStats();
 #endif
 
-      // GPU Info
-      struct GPUInfo {
-        std::string name;
-        size_t vramSize = 0;
-        size_t hostRamSize = 0;
-        bool reBar = false;
-      };
-
       /// Get GPU information.
       /// Info is cached once on startup.
       const GPUInfo& getGPUInfo(this const RHI& self);
@@ -153,7 +155,7 @@ namespace kt {
       Stats stats;
 #endif
 
-      GPUInfo gpuInfo;
+      GPUInfo gpuInfo{};
     };
   } // namespace rhi
 } // namespace kt

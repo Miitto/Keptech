@@ -4,7 +4,7 @@
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/scene.hpp"
-#include "keptech/graph/builder.hpp"
+#include "keptech/graph/graph.hpp"
 #include "keptech/maths/intersection.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/maths/sphere.hpp"
@@ -15,7 +15,7 @@
 
 namespace kt {
 
-  void LightPass::setupDependencies(RenderPassBuilder& self, RenderGraphBuilder&) {
+  void LightPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::lighting", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
 
     self.addUniformInput("kt::camera");
@@ -29,7 +29,7 @@ namespace kt {
     self.addTextureInput("kt::depth");
   }
 
-  bool LightPass::validate(const RenderPassBuilder&, RenderGraphBuilder& graph) const {
+  bool LightPass::validate(const RenderPass&, RenderGraph& graph) const {
     if (!graph.hasBufferResource("kt::camera")) {
       KT_ERROR("Deferred lighting pass requires a uniform buffer resource named 'kt::camera'. Either add kt::DataPass or manage the camera "
                "buffer resource "
@@ -71,21 +71,23 @@ namespace kt {
     return true;
   }
 
-  void LightPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+  void LightPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     lightingIndex = graph.getImageIndex("kt::lighting");
     lightBufferIndex = graph.getBufferIndex("kt::lights");
 
-    kt::rhi::PipelineBuilder pipelineBuilder{};
-    pipelineBuilder.setShader(::shaders::kt::pointLight)
-        .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-        .setDepthCompareOp(rhi::DepthCompareOp::Greater)
-        .setName("Point Lights");
+    if (isFirstBuild) {
+      kt::rhi::PipelineBuilder pipelineBuilder{};
+      pipelineBuilder.setShader(::shaders::kt::pointLight)
+          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+          .setDepthCompareOp(rhi::DepthCompareOp::Greater)
+          .setName("Point Lights");
 
-    auto pipeline_res = pipelineBuilder.build();
-    if (!pipeline_res.has_value()) {
-      KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      auto pipeline_res = pipelineBuilder.build();
+      if (!pipeline_res.has_value()) {
+        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+      }
+      pipeline = pipeline_res.value();
     }
-    pipeline = pipeline_res.value();
 
     cameraFrustum = graph.getUserData<maths::Frustum>("kt::data::cameraFrustum");
 
@@ -152,7 +154,7 @@ namespace kt {
     cmd.endRendering();
   }
 
-  void LightPass::addToGraph(RenderGraphBuilder& graph) {
+  void LightPass::addToGraph(RenderGraph& graph) {
     auto& pass = graph.addPass("kt::pointLights");
     pass.setInterface(this);
   }

@@ -47,13 +47,27 @@ namespace kt {
     }
     [[nodiscard]] PhysResourceId getPhysicalId() const { return physicalResourceId; }
 
+    virtual void reset() {
+      readInPasses.clear();
+      writtenInPasses.clear();
+      usedQueues = {};
+      physicalResourceId = {};
+    }
+
+    RenderResource() = default;
+    RenderResource(const RenderResource&) = default;
+    RenderResource(RenderResource&&) noexcept = default;
+    RenderResource& operator=(const RenderResource&) = default;
+    RenderResource& operator=(RenderResource&&) = default;
+    virtual ~RenderResource() = default;
+
   private:
-    Type _type;
-    ResourceId _id;
+    Type _type{};
+    ResourceId _id{};
     PhysResourceId physicalResourceId{};
-    std::unordered_set<PassId> readInPasses;
-    std::unordered_set<PassId> writtenInPasses;
-    std::string name;
+    std::unordered_set<PassId> readInPasses{};
+    std::unordered_set<PassId> writtenInPasses{};
+    std::string name{};
     Bitflag<QueueType> usedQueues{};
   };
 
@@ -72,6 +86,12 @@ namespace kt {
       return *this;
     }
     [[nodiscard]] Bitflag<rhi::BufferUsage> getBufferUsage() const { return usage; }
+
+    void reset() override {
+      RenderResource::reset();
+      info = {};
+      usage = rhi::BufferUsage::None;
+    }
 
   private:
     BufferInfo info{};
@@ -100,6 +120,13 @@ namespace kt {
       return *this;
     }
     [[nodiscard]] bool isTransient() const { return transient; }
+
+    void reset() override {
+      RenderResource::reset();
+      info = {};
+      usage = rhi::ImageUsage::None;
+      transient = false;
+    }
 
   private:
     AttachmentInfo info{};
