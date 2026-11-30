@@ -26,7 +26,7 @@ namespace kt {
     operator bool() const { return isOk(); }
 
     [[nodiscard]]
-    T& value() {
+    T& value() & {
       if (isError()) {
         KT_ABORT("Attempted to access value of an error result: {}", static_cast<int>(m_error));
       }
@@ -34,11 +34,18 @@ namespace kt {
     }
 
     [[nodiscard]]
-    const T& value() const {
+    const T& value() const& {
       if (isError()) {
         KT_ABORT("Attempted to access value of an error result: {}", static_cast<int>(m_error));
       }
       return m_value;
+    }
+
+    T&& value() && {
+      if (isError()) {
+        KT_ABORT("Attempted to access value of an error result: {}", static_cast<int>(m_error));
+      }
+      return std::move(m_value);
     }
 
     [[nodiscard]]

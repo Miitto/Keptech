@@ -6,8 +6,6 @@ import keptech;
 [cull(kt::CullMode::None)]
 kt::PosUv vert(uint vid: SV_VertexID) { return kt::fullscreenTri(vid); }
 
-ConstantBuffer<kt::Camera> camera;
-
 Texture2D<float4> srcTex;
 Options options;
 

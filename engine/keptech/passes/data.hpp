@@ -1,9 +1,11 @@
 #pragma once
 
+#include "keptech/envMap.hpp"
 #include "keptech/graph/passInterface.hpp"
 #include "keptech/maths/frustum.hpp"
 #include "keptech/mesh.hpp"
 #include "keptech/std/vec.hpp"
+
 
 namespace kt {
   struct GpuObject {
@@ -28,19 +30,13 @@ namespace kt {
 
     void addToGraph(RenderGraph& graph);
 
-    void setEnvironmentMapIndex(uint32_t index) { envMapIndex = index; }
-    void setEnvironmentIrradianceMapIndex(uint32_t index) { envMapIrrIndex = index; }
-    void setEnvironmentPreFilterMapIndex(uint32_t index) { envMapPreFilterIndex = index; }
-    void setIntegratedBrdfMapIndex(uint32_t index) { integratedBrdfIndex = index; }
+    void setEnvironmentMap(EnvMap e) { envMap = std::move(e); }
 
   private:
     size_t camIndex = 0;
     size_t objectsIndex = 0;
     Vec<Object> objects{};
     maths::Frustum cameraFrustum{};
-    uint32_t envMapIndex = ~0u;
-    uint32_t envMapIrrIndex = ~0u;
-    uint32_t envMapPreFilterIndex = ~0u;
-    uint32_t integratedBrdfIndex = ~0u;
+    EnvMap envMap{};
   };
 } // namespace kt

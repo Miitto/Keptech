@@ -5,6 +5,7 @@
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/constants.hpp"
 #include "keptech/rhi/image.hpp"
+#include "keptech/rhi/sync.hpp"
 #include "keptech/std/vec.hpp"
 #include <array>
 #include <glm/ext/vector_uint2.hpp>
@@ -129,6 +130,19 @@ namespace kt {
     [[nodiscard]] void* getUserData(const std::string& key) const;
     template <typename T> void setUserData(const std::string& key, T* data) { setUserData(key, static_cast<void*>(data)); }
     template <typename T> [[nodiscard]] T* getUserData(const std::string& key) const { return static_cast<T*>(getUserData(key)); }
+
+    RenderGraph& waitFor(rhi::GraphicsWaitValue waitValue) {
+      graphicsWaitValue = waitValue;
+      return *this;
+    }
+    RenderGraph& waitFor(rhi::ComputeWaitValue waitValue) {
+      computeWaitValue = waitValue;
+      return *this;
+    }
+    RenderGraph& waitFor(rhi::CopyWaitValue waitValue) {
+      copyWaitValue = waitValue;
+      return *this;
+    }
 #pragma endregion
 
     void destroy();
@@ -211,6 +225,10 @@ namespace kt {
     std::array<Vec<rhi::Buffer>, MAX_FRAMES_IN_FLIGHT> buffersToDrop;
     std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> imagesToUpdate;
     std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> buffersToUpdate;
+
+    rhi::GraphicsWaitValue graphicsWaitValue = 0;
+    rhi::ComputeWaitValue computeWaitValue = 0;
+    rhi::CopyWaitValue copyWaitValue = 0;
 
     void updateDescriptors();
     void runPassBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers);

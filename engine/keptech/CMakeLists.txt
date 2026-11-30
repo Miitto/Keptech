@@ -10,6 +10,7 @@ target_sources(Keptech
     TYPE HEADERS
   PRIVATE
     buffers.cpp
+    envMap.cpp
     imageFile.cpp
     input.cpp
     ktxImageFile.cpp

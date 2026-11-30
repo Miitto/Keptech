@@ -125,7 +125,6 @@ namespace kt::rhi {
     Pipeline cubeFromEquirectangularPipeline{};
     Pipeline convoluteIrradiancePipeline{};
     Pipeline preFilterPipeline{};
-    Pipeline integrateBRDFPipeline{};
   };
 
   using VertexBufferView = D3D12_VERTEX_BUFFER_VIEW;
@@ -158,7 +157,6 @@ namespace kt::rhi {
     Pipeline& getCubeFromEquirectangularPipeline() { return m.cubeFromEquirectangularPipeline; }
     Pipeline& getConvoluteIrradiancePipeline() { return m.convoluteIrradiancePipeline; }
     Pipeline& getPreFilterPipeline() { return m.preFilterPipeline; }
-    Pipeline& getIntegrateBRDFPipeline() { return m.integrateBRDFPipeline; }
 
     RHI() = default;
     RHI(const RHI&) = delete;

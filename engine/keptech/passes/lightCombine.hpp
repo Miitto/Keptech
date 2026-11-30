@@ -1,6 +1,7 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
+#include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/pipeline.hpp"
 
 namespace kt {
@@ -19,5 +20,7 @@ namespace kt {
     size_t lightTexIndex = 0;
 
     rhi::Pipeline pipeline;
+    rhi::Pipeline integrateBRDFPipeline;
+    rhi::ImageRef integratedBrdf;
   };
 } // namespace kt

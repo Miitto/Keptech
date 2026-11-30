@@ -20,8 +20,9 @@ namespace kt {
     self.addColorOutput("kt::emissive", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.setDepthStencilOutput("kt::depth", {.format = rhi::ImageFormat::D32_FLOAT});
 
-    self.addUniformInput("kt::camera");
-    self.addStorageReadOnlyInput("kt::objects", sizeof(Object));
+    self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
+    self.addStorageReadOnlyInput("kt::objects", sizeof(Object),
+                                 rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
 
     self.addMappedBuffer("kt::geom::drawCommands", sizeof(kt::rhi::DrawIndexedCommand) * 1000);
     self.addIndirectBufferInput("kt::geom::drawCommands");

@@ -15,6 +15,8 @@ namespace kt::rhi {
       return self;
     }
 
+    bool operator<(const IWaitValue& other) const { return _value < other._value; }
+
   private:
     uint64_t _value = 0;
   };

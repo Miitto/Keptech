@@ -1,6 +1,6 @@
 #pragma once
 
-#include "keptech/core/base.hpp"
+#include "keptech/std/intdef.hpp"
 #include <keptech/core/bitflag.hpp>
 #include <keptech/core/macros.hpp>
 #include <unordered_map>
@@ -29,17 +29,17 @@ namespace kt {
 
     [[nodiscard]] bool hasKeyChanged(int key) const;
 
-    void registerKeyPress(uint32_t key);
-    void registerKeyRelease(uint32_t key);
-    void registerMouseButtonPress(uint32_t button);
-    void registerMouseButtonRelease(uint32_t button);
-    [[nodiscard]] bool isMouseButtonDown(uint32_t button) const;
+    void registerKeyPress(i32 key);
+    void registerKeyRelease(i32 key);
+    void registerMouseButtonPress(i32 button);
+    void registerMouseButtonRelease(i32 button);
+    [[nodiscard]] bool isMouseButtonDown(i32 button) const;
 
     void endFrame();
 
   private:
     static Input singleton;
-    std::unordered_map<u32, Bitflag<KeyState>> keyStates;
+    std::unordered_map<i32, Bitflag<KeyState>> keyStates;
     u32 mouseButtonMask = 0;
     glm::vec3 mousePosition{0.f};
     glm::vec3 mouseDelta{0.f};

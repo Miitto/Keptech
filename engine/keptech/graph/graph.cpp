@@ -50,6 +50,27 @@ namespace kt {
     graphicsWaitValues.resize(passGroups.size());
     computeWaitValues.resize(passGroups.size());
 
+    struct WaitValues {
+      rhi::GraphicsWaitValue graphicsWaitValue;
+      rhi::ComputeWaitValue computeWaitValue;
+      rhi::CopyWaitValue copyWaitValue;
+    } waitValues{.graphicsWaitValue = graphicsWaitValue, .computeWaitValue = computeWaitValue, .copyWaitValue = copyWaitValue};
+
+    auto updateWaitValues = [&](const PassGroup& group) {
+      if (group.waitFor == UINT64_MAX) {
+        waitValues.graphicsWaitValue = graphicsWaitValue;
+        waitValues.computeWaitValue = computeWaitValue;
+      } else {
+        waitValues.graphicsWaitValue = std::max(graphicsWaitValues[group.waitFor], graphicsWaitValue);
+        waitValues.computeWaitValue = std::max(computeWaitValues[group.waitFor], computeWaitValue);
+      }
+      waitValues.copyWaitValue = std::max(copyWaitValue, copyWaitValue);
+
+      graphicsWaitValue = 0;
+      computeWaitValue = 0;
+      copyWaitValue = 0;
+    };
+
     for (const auto& [idxT, group] : passGroups | std::views::enumerate) {
       uint64_t idx = static_cast<uint64_t>(idxT);
       switch (group.queue) {
@@ -69,9 +90,12 @@ namespace kt {
         }
 
         cmd.end();
-        graphicsWaitValues[idx] = group.waitFor == UINT64_MAX
-                                      ? rhi.submitGraphicsCmd(cmd)
-                                      : rhi.submitGraphicsCmd(cmd, graphicsWaitValues[group.waitFor], computeWaitValues[group.waitFor]);
+
+        updateWaitValues(group);
+        graphicsWaitValues[idx] =
+            group.waitFor == UINT64_MAX
+                ? rhi.submitGraphicsCmd(cmd)
+                : rhi.submitGraphicsCmd(cmd, waitValues.graphicsWaitValue, waitValues.computeWaitValue, waitValues.copyWaitValue);
         graphicsCmdIndex++;
       } break;
       case QueueType::AsyncCompute: {
@@ -86,9 +110,10 @@ namespace kt {
           runPassBarriers(cmd, pass->getBarriers().post);
         }
         cmd.end();
-        computeWaitValues[idx] = group.waitFor == ~0u
-                                     ? rhi.submitComputeCmd(cmd)
-                                     : rhi.submitComputeCmd(cmd, graphicsWaitValues[group.waitFor], computeWaitValues[group.waitFor]);
+        updateWaitValues(group);
+        computeWaitValues[idx] = group.waitFor == ~0u ? rhi.submitComputeCmd(cmd)
+                                                      : rhi.submitComputeCmd(cmd, waitValues.graphicsWaitValue, waitValues.computeWaitValue,
+                                                                             waitValues.copyWaitValue);
         computeCmdIndex++;
 
       } break;

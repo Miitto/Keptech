@@ -13,7 +13,6 @@ namespace kt {
   void FxaaPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::antialiased", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
-    self.addUniformInput("kt::camera");
     self.addTextureInput(srcTexName);
     self.addTextureInput("kt::depth");
   }

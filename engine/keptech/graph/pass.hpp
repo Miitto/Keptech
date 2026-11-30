@@ -6,13 +6,6 @@
 #include <functional>
 #include <glm/ext/vector_uint2.hpp>
 
-#ifdef KT_VULKAN
-#include <volk.h>
-#define KT_PIPELINE_STAGES , VkPipelineStageFlags2 stages = 0
-#else
-#define KT_PIPELINE_STAGES
-#endif
-
 namespace kt {
   namespace rhi {
     class RHI;
@@ -124,12 +117,14 @@ namespace kt {
     RenderTextureResource& addHistoryInput(const std::string& name);
 
     /// Adds a texture input for this pass. The texture will be used as a sampled image in the shader.
-    RenderTextureResource& addTextureInput(const std::string& name KT_PIPELINE_STAGES);
+    /// @param stages The pipeline stages that will read from this texture. This is used to determine the correct barriers for the pass.
+    /// Will default to FragmentShader for graphics passes and ComputeShader for compute passes if not specified.
+    RenderTextureResource& addTextureInput(const std::string& name, Bitflag<rhi::PipelineStageFlags> stages = {});
     /// Adds a uniform buffer input for this pass. The buffer will be used as a uniform buffer in the shader.
-    RenderBufferResource& addUniformInput(const std::string& name KT_PIPELINE_STAGES);
+    RenderBufferResource& addUniformInput(const std::string& name, Bitflag<rhi::PipelineStageFlags> stages);
     /// Adds a storage buffer input for this pass. The buffer will be used as a storage buffer in the shader. To read and write to the same
     /// buffer, use addStorageOutput with the input parameter.
-    RenderBufferResource& addStorageReadOnlyInput(const std::string& name, uint32_t stride KT_PIPELINE_STAGES);
+    RenderBufferResource& addStorageReadOnlyInput(const std::string& name, uint32_t stride, Bitflag<rhi::PipelineStageFlags> stages);
 
     /// Adds a storage image output for this pass. The image will be used as a storage image in the shader. Will alias with the input and
     /// use VK_LOAD_OP_LOAD if the input name is provided.
@@ -148,6 +143,7 @@ namespace kt {
     /// Adds an indirect buffer input for this pass.
     RenderBufferResource& addIndirectBufferInput(const std::string& name);
 
+    /// Adds a mapped buffer for this pass. The buffer will be mapped to the CPU and can be used for data transfer.
     RenderBufferResource& addMappedBuffer(const std::string& name, size_t size);
     RenderBufferResource& addStagingBuffer(const std::string& name, size_t size);
 
@@ -228,10 +224,8 @@ namespace kt {
     std::function<bool(unsigned, rhi::ColorClearValue*)> getClearColorCb = nullptr;
 
     Vec<RenderTextureResource*> colorOutputs;
-    Vec<RenderTextureResource*> resolveOutputs;
     Vec<RenderTextureResource*> colorInputs;
     Vec<RenderTextureResource*> historyInputs;
-    Vec<RenderTextureResource*> attachmentInputs;
     Vec<RenderTextureResource*> storageImageOutputs;
     Vec<RenderTextureResource*> storageImageInputs;
     Vec<RenderBufferResource*> storageOutputs;
@@ -253,12 +247,8 @@ namespace kt {
     RenderAttachment depthStencilAttachment;
     rhi::ImageLayout depthStencilAttachmentLayout = rhi::ImageLayout::Undefined;
 
-    RenderBufferResource& addGenericBufferInput(const std::string& name, rhi::BufferUsage usage, uint32_t stride
-#ifdef KT_VULKAN
-                                                ,
-                                                VkPipelineStageFlags2 stages, VkAccessFlags2 access
-#endif
-    );
+    RenderBufferResource& addGenericBufferInput(const std::string& name, rhi::BufferUsage usage, uint32_t stride,
+                                                Bitflag<rhi::PipelineStageFlags> stages, Bitflag<rhi::AccessFlags> access);
   };
 } // namespace kt
 

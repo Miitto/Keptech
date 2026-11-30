@@ -20,7 +20,6 @@ namespace kt {
 
     graph.setUserData("kt::data::writtenObjects", &objects);
     graph.setUserData("kt::data::cameraFrustum", &cameraFrustum);
-    graph.setUserData("kt::data::envMapIndex", &envMapIndex);
   }
 
   void DataPass::prepare(RenderGraph& graph) {
@@ -49,10 +48,9 @@ namespace kt {
     camUniforms.invProjectionMatrix = glm::inverse(camUniforms.projectionMatrix);
     camUniforms.viewProjectionMatrix = camUniforms.projectionMatrix * camUniforms.viewMatrix;
     camUniforms.invViewProjectionMatrix = glm::inverse(camUniforms.viewProjectionMatrix);
-    camUniforms.envMapIndex = envMapIndex;
-    camUniforms.envMapIrrIndex = envMapIrrIndex;
-    camUniforms.envMapPreFilterIndex = envMapPreFilterIndex;
-    camUniforms.integratedBrdfIndex = integratedBrdfIndex;
+    camUniforms.envMapIndex = envMap.getEnvMap().getTextureIndex();
+    camUniforms.envMapIrrIndex = envMap.getEnvMapIrr().getTextureIndex();
+    camUniforms.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureIndex();
 
     camUniforms.frustum = maths::Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
 

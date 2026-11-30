@@ -8,7 +8,7 @@ namespace kt {
   void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
     self.addColorOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
-    self.addTextureInput(backbufferSource);
+    self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::Blit);
 
     b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable;
   }

@@ -6,6 +6,8 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
+#include "keptech/rhi/rhi.hpp"
+#include "shaders/keptech/integrateBrdf.h"
 #include "shaders/keptech/lightCombine.h"
 
 namespace kt {
@@ -13,7 +15,7 @@ namespace kt {
   void LightCombinePass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::lit", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
 
-    self.addUniformInput("kt::camera");
+    self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
     self.addTextureInput("kt::albedo");
     self.addTextureInput("kt::normal");
     self.addTextureInput("kt::emissive");
@@ -26,16 +28,56 @@ namespace kt {
     lightTexIndex = graph.getImageIndex("kt::lit");
 
     if (isFirstBuild) {
-      kt::rhi::PipelineBuilder pipelineBuilder{};
-      pipelineBuilder.setShader(::shaders::kt::lightCombine)
-          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-          .setName("Light Combine");
+      {
+        kt::rhi::PipelineBuilder pipelineBuilder{};
+        pipelineBuilder.setShader(::shaders::kt::lightCombine)
+            .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+            .setName("Light Combine");
 
-      auto pipeline_res = pipelineBuilder.build();
-      if (!pipeline_res.has_value()) {
-        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+        auto pipeline_res = pipelineBuilder.build();
+        if (!pipeline_res.has_value()) {
+          KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+        }
+        pipeline = pipeline_res.value();
       }
-      pipeline = pipeline_res.value();
+
+      kt::rhi::PipelineBuilder builder{};
+
+      builder.setShader(::shaders::kt::integrateBrdf).addColorAttachment(rhi::ImageFormat::R16G16_FLOAT).setName("Integrate BRDF");
+      auto pipelineRes = builder.build();
+      KT_REQUIRE(pipelineRes, "Failed to create integrate BRDF pipeline: {}", pipelineRes.error());
+
+      integrateBRDFPipeline = std::move(pipelineRes.value());
+
+      auto& rhi = rhi::RHI::get();
+      auto integratedBrdfRes = rhi.createTexture({kt::rhi::ImageDim::e2D,
+                                                  kt::rhi::ImageFormat::R16G16_FLOAT,
+                                                  {512, 512, 1},
+                                                  kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
+                                                  1,
+                                                  1,
+                                                  "IntegratedBRDF"});
+      KT_REQUIRE(integratedBrdfRes, "Failed to create integrated BRDF image: {}", integratedBrdfRes.error());
+      integratedBrdf = std::move(integratedBrdfRes.value());
+
+      auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
+
+      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
+      cmd.bindGraphicsPipeline(integrateBRDFPipeline);
+      auto extBrdf = integratedBrdfRes.value().extent();
+      auto extBrdfF = glm::vec2(extBrdf);
+      cmd.setViewport({extBrdfF.x, extBrdfF.y});
+      cmd.setScissor({extBrdf.x, extBrdf.y});
+      kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDescBrdf{
+          .imageRef = integratedBrdfRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
+      cmd.beginRendering({&colorAttachmentDescBrdf, 1});
+      cmd.draw(3);
+      cmd.endRendering();
+      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+
+      cmd.end();
+
+      graph.waitFor(rhi.submitGraphicsCmd(cmd));
     }
   }
 
@@ -46,8 +88,14 @@ namespace kt {
     cmd.setViewport({static_cast<float>(framebufferSize.x), static_cast<float>(framebufferSize.y)});
     cmd.setScissor({framebufferSize.x, framebufferSize.y});
 
-    glm::vec2 invViewportSize = glm::vec2(1.0f) / glm::vec2(framebufferSize);
-    cmd.writeGraphicsPushConstants(invViewportSize);
+    struct PushConstants {
+      glm::vec2 invViewportSize;
+      uint64_t integratedBrdf;
+    } pushConstants{
+        .invViewportSize = glm::vec2(1.0f) / glm::vec2(framebufferSize),
+        .integratedBrdf = integratedBrdf.getTextureIndex(),
+    };
+    cmd.writeGraphicsPushConstants(pushConstants);
 
     std::array<rhi::CommandBuffer::ColorAttachmentDesc, 1> colorAttachments = {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = lightTex, .loadOp = rhi::LoadOp::DontCare},

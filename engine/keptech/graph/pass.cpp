@@ -13,6 +13,10 @@
 namespace kt {
   using namespace rhi;
 
+  namespace {
+    constexpr Bitflag<QueueType> COMPUTE_QUEUES = QueueType::Compute | QueueType::AsyncCompute;
+  }
+
 #define LOG(...) KT_TRACE(__VA_ARGS__) // NOLINT
 
   void RenderPass::setup(rhi::DescriptorLayout& layout, bool isFirstBuild) {
@@ -49,12 +53,8 @@ namespace kt {
     return res;
   }
 
-  RenderBufferResource& RenderPass::addGenericBufferInput(const std::string& n, BufferUsage usage, uint32_t stride
-#ifdef KT_VULKAN
-                                                          ,
-                                                          VkPipelineStageFlags2 stages, VkAccessFlags2 access
-#endif
-  ) {
+  RenderBufferResource& RenderPass::addGenericBufferInput(const std::string& n, BufferUsage usage, uint32_t stride,
+                                                          Bitflag<rhi::PipelineStageFlags> stages, Bitflag<rhi::AccessFlags> access) {
     LOG("Adding generic buffer input '{}' to pass '{}'", name, this->name);
     auto& res = graph->getBufferResource(n);
 
@@ -66,10 +66,8 @@ namespace kt {
     // Check if we already use this buffer. The same buffer may be used as multiple types of inputs in the same pass.
     auto it = std::ranges::find_if(genericBuffers, [&](const AccessedBufferResource& b) { return b.buffer->getId() == res.getId(); });
     if (it != genericBuffers.end()) {
-#ifdef KT_VULKAN
       it->stages |= stages;
       it->access |= access;
-#endif
       KT_ASSERT(it->stride == stride || it->stride == 0,
                 "Generic buffer input '{}' has a different stride than previously added. Previous: {}, New: {}", res.getName(), it->stride,
                 stride);
@@ -78,10 +76,8 @@ namespace kt {
     }
     AccessedBufferResource acc{.buffer = &res, .stride = stride};
     acc.layout = rhi::ImageLayout::General;
-#ifdef KT_VULKAN
     acc.access = access;
     acc.stages = stages;
-#endif
 
     genericBuffers.push_back(acc);
 
@@ -90,40 +86,25 @@ namespace kt {
 
   RenderBufferResource& RenderPass::addVertexBufferInput(const std::string& n) {
     LOG("Adding vertex buffer input '{}' to pass '{}'", name, this->name);
-    return addGenericBufferInput(n, rhi::BufferUsage::Vertex, 0
-#ifdef KT_VULKAN
-                                 ,
-                                 VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT
-#endif
-    );
+    return addGenericBufferInput(n, rhi::BufferUsage::Vertex, 0, rhi::PipelineStageFlags::VertexInput,
+                                 rhi::AccessFlags::VertexAttributeRead);
   }
 
   RenderBufferResource& RenderPass::addIndexBufferInput(const std::string& n) {
     LOG("Adding index buffer input '{}' to pass '{}'", name, this->name);
-    return addGenericBufferInput(n, rhi::BufferUsage::Index, 0
-#ifdef KT_VULKAN
-                                 ,
-                                 VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, VK_ACCESS_INDEX_READ_BIT
-#endif
-    );
+    return addGenericBufferInput(n, rhi::BufferUsage::Index, 0, rhi::PipelineStageFlags::VertexInput, rhi::AccessFlags::IndexRead);
   }
 
   RenderBufferResource& RenderPass::addIndirectBufferInput(const std::string& n) {
     LOG("Adding indirect buffer input '{}' to pass '{}'", name, this->name);
-    return addGenericBufferInput(n, rhi::BufferUsage::Indirect, 0
-#ifdef KT_VULKAN
-                                 ,
-                                 VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT, VK_ACCESS_INDIRECT_COMMAND_READ_BIT
-#endif
-    );
+    return addGenericBufferInput(n, rhi::BufferUsage::Indirect, 0, rhi::PipelineStageFlags::DrawIndirect,
+                                 rhi::AccessFlags::IndirectCommandRead);
   }
 
   RenderPass& RenderPass::clearDependencies() {
     colorOutputs.clear();
-    resolveOutputs.clear();
     colorInputs.clear();
     historyInputs.clear();
-    attachmentInputs.clear();
     storageImageOutputs.clear();
     storageImageInputs.clear();
     storageOutputs.clear();
@@ -245,48 +226,33 @@ namespace kt {
   void RenderPass::setDepthStencilLayout(ImageLayout layout) { depthStencilLayout = layout; }
   [[nodiscard]] ImageLayout RenderPass::getDepthStencilLayout() const { return depthStencilLayout; }
 
-  RenderBufferResource& RenderPass::addUniformInput(const std::string& n
-#ifdef KT_VULKAN
-                                                    ,
-                                                    VkPipelineStageFlags2 stages
-#endif
-  ) {
+  RenderBufferResource& RenderPass::addUniformInput(const std::string& n, Bitflag<rhi::PipelineStageFlags> stages) {
     KT_ASSERT(queue != QueueType::Cpu, "Uniform buffer inputs can only be used in graphics or compute passes");
     LOG("Adding uniform buffer input '{}' to pass '{}'", name, this->name);
-#ifdef KT_VULKAN
-    if (stages == 0) {
+    if (stages.any()) {
       if (COMPUTE_QUEUES.has(queue)) {
-        stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        stages = rhi::PipelineStageFlags::ComputeShader;
       } else {
-        stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        stages = rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader;
       }
     }
-    return addGenericBufferInput(n, rhi::BufferUsage::Uniform, 0, stages, VK_ACCESS_UNIFORM_READ_BIT);
-#else
-    return addGenericBufferInput(n, rhi::BufferUsage::Uniform, 0);
-#endif
+    return addGenericBufferInput(n, rhi::BufferUsage::Uniform, 0, stages, rhi::AccessFlags::UniformRead);
   } // namespace kt::rhi
 
-  RenderBufferResource& RenderPass::addStorageReadOnlyInput(const std::string& n, uint32_t stride
-#ifdef KT_VULKAN
-                                                            ,
-                                                            VkPipelineStageFlags2 stages
-#endif
-  ) {
+  RenderBufferResource& RenderPass::addStorageReadOnlyInput(const std::string& n, uint32_t stride,
+                                                            Bitflag<rhi::PipelineStageFlags> stages) {
     KT_ASSERT(queue != QueueType::Cpu, "Storage buffer inputs can only be used in graphics or compute passes");
     LOG("Adding storage buffer input '{}' to pass '{}'", name, this->name);
-#ifdef KT_VULKAN
-    if (stages == 0) {
+
+    if (stages.any()) {
       if (COMPUTE_QUEUES.has(queue)) {
-        stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        stages = rhi::PipelineStageFlags::ComputeShader;
       } else {
-        stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        stages = rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader;
       }
     }
-    return addGenericBufferInput(n, rhi::BufferUsage::Storage, stride, stages, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
-#else
-    return addGenericBufferInput(n, rhi::BufferUsage::Storage, stride);
-#endif
+
+    return addGenericBufferInput(n, rhi::BufferUsage::Storage, stride, stages, rhi::AccessFlags::ShaderStorageRead);
   }
 
   RenderBufferResource& RenderPass::addStorageOutput(const std::string& n, const BufferInfo& info, const std::string& input) {
@@ -314,12 +280,7 @@ namespace kt {
     return res;
   }
 
-  RenderTextureResource& RenderPass::addTextureInput(const std::string& n
-#ifdef KT_VULKAN
-                                                     ,
-                                                     VkPipelineStageFlags2 stages
-#endif
-  ) {
+  RenderTextureResource& RenderPass::addTextureInput(const std::string& n, Bitflag<rhi::PipelineStageFlags> stages) {
     KT_ASSERT(queue != QueueType::Cpu, "Texture inputs can only be used in graphics or compute passes");
     LOG("Adding texture input '{}' to pass '{}'", name, this->name);
     auto& res = graph->getTextureResource(n);
@@ -333,19 +294,18 @@ namespace kt {
 
     AccessedTextureResource acc{.texture = &res};
     acc.layout = rhi::ImageLayout::ShaderReadOnly;
-#ifdef KT_VULKAN
-    acc.access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
 
-    if (stages != 0) {
+    acc.access = rhi::AccessFlags::ShaderRead;
+
+    if (stages.any()) {
       acc.stages = stages;
     } else {
       if (COMPUTE_QUEUES.has(queue)) {
-        acc.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        acc.stages = rhi::PipelineStageFlags::ComputeShader;
       } else {
-        acc.stages = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        acc.stages = rhi::PipelineStageFlags::FragmentShader;
       }
     }
-#endif
 
     genericTexture.push_back(acc);
 

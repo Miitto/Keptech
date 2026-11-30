@@ -21,6 +21,7 @@ compile_shader(Keptech
     colorGrade
     fxaa
     geometry
+    integrateBrdf
     pointLight
     lightCombine
     skybox

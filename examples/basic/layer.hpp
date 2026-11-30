@@ -10,6 +10,7 @@
 #include "keptech/core/layers/layer.hpp"
 #include "keptech/core/scene.hpp"
 #include "keptech/core/window.hpp"
+#include "keptech/envMap.hpp"
 #include "keptech/gltf/data.hpp"
 #include "keptech/gltf/scene.hpp"
 #include "keptech/graph/graph.hpp"
@@ -20,11 +21,7 @@
 #include "keptech/passes/lightCombine.hpp"
 #include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
-#include "keptech/rhi/bufferCreateInfo.hpp"
-#include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "keptech/rhi/rhi_impl.hpp"
-#include "keptech/stbImageFile.hpp"
 
 class ExampleLayer : public kt::Layer {
 public:
@@ -46,171 +43,17 @@ public:
     auto& sphereUpload = sphereUploadRes.value();
     KT_DEBUG("Uploading sphere mesh to GPU with fence value {}", sphereUpload.copyFenceValue);
 
-    auto envMapEqFileRes = kt::StbImageFile::fromFile("Driveway_EnvMapEq", ASSET_DIR "textures/tree_lined_driveway_4k.hdr", 4);
-    if (!envMapEqFileRes) {
-      KT_ABORT("Failed to load environment map: {}", envMapEqFileRes.error());
-    }
-    auto& envMapEqFile = envMapEqFileRes.value();
+    auto envMapRes = kt::EnvMap::fromEquirectangular("Driveway_EnvMapEq", ASSET_DIR "textures/tree_lined_driveway_4k.hdr");
 
-    auto envMapEqImgRes =
-        kt::rhi::Image::create({kt::rhi::ImageDim::e2D, kt::rhi::ImageFormat::R32G32B32A32_FLOAT, envMapEqFile.getExtent(),
-                                kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::TransferDst, 1, 1, "Driveway_EquiRectangular"});
-    if (!envMapEqImgRes) {
-      KT_ABORT("Failed to create environment equirectangular image: {}", envMapEqImgRes.error());
+    if (!envMapRes) {
+      KT_ABORT("Failed to create environment map: {}", envMapRes.error());
     }
 
-    envMapEqImage = std::move(envMapEqImgRes.value());
-
-    auto envMapImgRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
-                                           kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
-                                           {4096, 4096, 1},
-                                           kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
-                                           1,
-                                           6,
-                                           "Driveway_Cube"});
-    if (!envMapImgRes) {
-      KT_ABORT("Failed to create environment map image: {}", envMapImgRes.error());
-    }
-
-    auto envMapIrrRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
-                                           kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
-                                           {32, 32, 1},
-                                           kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
-                                           1,
-                                           6,
-                                           "Driveway_Irradiance"});
-    if (!envMapIrrRes) {
-      KT_ABORT("Failed to create environment irradiance map image: {}", envMapIrrRes.error());
-    }
-
-    auto envMapPreFilterRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
-                                                 kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
-                                                 {128, 128, 1},
-                                                 kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
-                                                 5,
-                                                 6,
-                                                 "Driveway_PreFilter"});
-    if (!envMapPreFilterRes) {
-      KT_ABORT("Failed to create environment pre-filter map image: {}", envMapPreFilterRes.error());
-    }
-
-    auto integratedBrdfRes = rhi.createTexture({kt::rhi::ImageDim::e2D,
-                                                kt::rhi::ImageFormat::R16G16_FLOAT,
-                                                {512, 512, 1},
-                                                kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
-                                                1,
-                                                1,
-                                                "IntegratedBRDF"});
-    if (!integratedBrdfRes) {
-      KT_ABORT("Failed to create integrated BRDF image: {}", integratedBrdfRes.error());
-    }
-
-    {
-      auto stagingBufferRes = kt::rhi::Buffer::create(
-          kt::rhi::BufferCreateInfo(envMapEqFile.getTotalByteSize(), kt::rhi::BufferUsage::TransferSrc, kt::rhi::BufferType::Staging));
-      if (!stagingBufferRes) {
-        KT_ABORT("Failed to create staging buffer for environment map: {}", stagingBufferRes.error());
-      }
-      auto& stagingBuffer = stagingBufferRes.value();
-      uint8_t* dst = stagingBuffer.mapping<uint8_t>();
-      for (size_t i = 0; i < envMapEqFile.getLayerCount(); ++i) {
-        memcpy(dst, envMapEqFile.getLayerData(i), envMapEqFile.getLayerSize());
-        dst += envMapEqFile.getLayerSize();
-      }
-      rhi.oneshotCopy([&](kt::rhi::CommandBuffer& cmd) {
-        uint32_t width = envMapEqFile.getWidth();
-        uint32_t height = envMapEqFile.getHeight();
-        size_t layerSize = envMapEqFile.getLayerSize();
-        for (size_t i = 0; i < envMapEqFile.getLayerCount(); ++i) {
-          cmd.copyBufferToImage(stagingBuffer, envMapEqImage, width, height, i, 0, i * layerSize);
-        }
-
-        kt::Vec<kt::rhi::Buffer> buffers;
-        buffers.push_back(std::move(stagingBuffer));
-        return buffers;
-      });
-    }
-
-    rhi.waitCopyIdle();
-    KT_DEBUG("Upload done");
-
-    {
-      auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
-      cmd.bindGraphicsPipeline(rhi.getCubeFromEquirectangularPipeline());
-      cmd.writeGraphicsPushConstants(envMapEqImage.getTextureIndex());
-      auto ext = envMapImgRes.value().extent();
-      auto extf = glm::vec2(ext);
-      cmd.setViewport({extf.x, extf.y});
-      cmd.setScissor({ext.x, ext.y});
-
-      cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
-      kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDesc{
-          .imageRef = envMapImgRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
-      cmd.beginRendering({&colorAttachmentDesc, 1});
-      cmd.draw(3);
-      cmd.endRendering();
-      cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
-
-      cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
-      cmd.bindGraphicsPipeline(rhi.getConvoluteIrradiancePipeline());
-      cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureIndex());
-      auto extIrr = envMapIrrRes.value().extent();
-      auto extIrrf = glm::vec2(extIrr);
-      cmd.setViewport({extIrrf.x, extIrrf.y});
-      cmd.setScissor({extIrr.x, extIrr.y});
-      kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDescIrr{
-          .imageRef = envMapIrrRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
-      cmd.beginRendering({&colorAttachmentDescIrr, 1});
-      cmd.draw(3);
-      cmd.endRendering();
-      cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
-
-      cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
-      cmd.bindGraphicsPipeline(rhi.getPreFilterPipeline());
-      cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureIndex());
-      for (uint32_t mip = 0; mip < envMapPreFilterRes.value().mips(); ++mip) {
-        auto mipWidth = envMapPreFilterRes.value().extent().x >> mip;
-        auto mipHeight = envMapPreFilterRes.value().extent().y >> mip;
-        auto extPre = glm::uvec2(mipWidth, mipHeight);
-        auto extPref = glm::vec2(extPre);
-        cmd.setViewport({extPref.x, extPref.y});
-        cmd.setScissor({extPre.x, extPre.y});
-        kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDescPre{.imageRef = envMapPreFilterRes.value(),
-                                                                           .loadOp = kt::rhi::LoadOp::DontCare,
-                                                                           .storeOp = kt::rhi::StoreOp::Store,
-                                                                           .mipLevel = mip};
-        float roughness = static_cast<float>(mip) / static_cast<float>(envMapPreFilterRes.value().mips() - 1);
-        cmd.writeGraphicsPushConstants(roughness, sizeof(uint64_t));
-
-        cmd.beginRendering({&colorAttachmentDescPre, 1});
-        cmd.draw(3);
-        cmd.endRendering();
-      }
-      cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
-
-      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
-      cmd.bindGraphicsPipeline(rhi.getIntegrateBRDFPipeline());
-      auto extBrdf = integratedBrdfRes.value().extent();
-      auto extBrdff = glm::vec2(extBrdf);
-      cmd.setViewport({extBrdff.x, extBrdff.y});
-      cmd.setScissor({extBrdf.x, extBrdf.y});
-      kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDescBrdf{
-          .imageRef = integratedBrdfRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
-      cmd.beginRendering({&colorAttachmentDescBrdf, 1});
-      cmd.draw(3);
-      cmd.endRendering();
-      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
-
-      cmd.end();
-      rhi.submitGraphicsCmd(cmd);
-    }
+    auto& [envMap, graphicsWaitValue, envMapEqImage] = envMapRes.value();
 
     rhi.waitGraphicsIdle();
 
-    dataPass.setEnvironmentMapIndex(envMapImgRes.value().getTextureIndex());
-    dataPass.setEnvironmentIrradianceMapIndex(envMapIrrRes.value().getTextureIndex());
-    dataPass.setEnvironmentPreFilterMapIndex(envMapPreFilterRes.value().getTextureIndex());
-    dataPass.setIntegratedBrdfMapIndex(integratedBrdfRes.value().getTextureIndex());
+    dataPass.setEnvironmentMap(envMap);
 
     auto sphere = scene.createEntity("Sphere");
 

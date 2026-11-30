@@ -418,7 +418,6 @@ namespace kt::rhi {
       ImGui_ImplDX12_Shutdown();
       imgui::shutdown();
 
-      m.integrateBRDFPipeline.destroy();
       m.convoluteIrradiancePipeline.destroy();
       m.cubeFromEquirectangularPipeline.destroy();
       m.preFilterPipeline.destroy();

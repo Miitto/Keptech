@@ -17,5 +17,4 @@ compile_shader(Keptech_RHI
     cubeFromEquirectangular
     convoluteIrradiance
     preFilterEnvMap
-    integrateBrdf
 )

@@ -13,7 +13,7 @@ namespace kt {
   void SkyboxPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::skybox", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
-    self.addUniformInput("kt::camera");
+    self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader);
     self.addTextureInput(srcTexName);
     self.addTextureInput("kt::depth");
   }

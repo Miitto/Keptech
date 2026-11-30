@@ -14,6 +14,7 @@ Texture2D<float> depthTex;
 Texture2D<float4> lightingTex;
 
 uniform float2 invViewportSize;
+uniform Texture2D<float2>.Handle integratedBrdf;
 
 [shader("pixel")]
 float4 frag(kt::PosUv input) : SV_Target {
@@ -57,8 +58,7 @@ float4 frag(kt::PosUv input) : SV_Target {
   static const float MAX_REFLECTION_LOD = 4.0;
   float3 prefilteredColor =
       camera.envMapPreFilter.SampleLevel(kt::samplers::linearMipmapClamp, reflectDir, metallicRoughnessSample.g * MAX_REFLECTION_LOD).rgb;
-  float2 brdf =
-      camera.integratedBrdf.Sample(kt::samplers::linearClamp, float2(max(dot(normal, viewDir), 0.0), metallicRoughnessSample.g)).rg;
+  float2 brdf = integratedBrdf.Sample(kt::samplers::linearClamp, float2(max(dot(normal, viewDir), 0.0), metallicRoughnessSample.g)).rg;
 
   float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
 

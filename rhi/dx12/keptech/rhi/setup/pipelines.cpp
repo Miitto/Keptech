@@ -52,18 +52,6 @@ namespace kt::rhi {
       m.preFilterPipeline = std::move(pipelineRes.value());
     }
 
-    {
-      PipelineBuilder builder{};
-
-      builder.setShader(::shaders::kt::integrateBrdf).addColorAttachment(ImageFormat::R16G16_FLOAT).setName("KT Integrate BRDF");
-      auto pipelineRes = builder.build();
-      if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create integrate BRDF pipeline: {}", pipelineRes.error()));
-      }
-
-      m.integrateBRDFPipeline = std::move(pipelineRes.value());
-    }
-
     return {};
   }
 } // namespace kt::rhi

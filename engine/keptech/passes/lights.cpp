@@ -18,10 +18,11 @@ namespace kt {
   void LightPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::lighting", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
 
-    self.addUniformInput("kt::camera");
+    self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
 
     self.addMappedBuffer("kt::lights", sizeof(GpuPointLight) * 100);
-    self.addStorageReadOnlyInput("kt::lights", sizeof(GpuPointLight));
+    self.addStorageReadOnlyInput("kt::lights", sizeof(GpuPointLight),
+                                 rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
 
     self.addTextureInput("kt::albedo");
     self.addTextureInput("kt::normal");

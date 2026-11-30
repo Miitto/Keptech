@@ -28,8 +28,9 @@ public:
                                             .format = kt::rhi::ImageFormat::D32_FLOAT,
                                         });
 
-    self.addUniformInput("kt::camera");
-    self.addStorageReadOnlyInput("kt::objects", sizeof(kt::Object));
+    self.addUniformInput("kt::camera", kt::rhi::PipelineStageFlags::TaskShader | kt::rhi::PipelineStageFlags::MeshShader);
+    self.addStorageReadOnlyInput("kt::objects", sizeof(kt::Object),
+                                 kt::rhi::PipelineStageFlags::TaskShader | kt::rhi::PipelineStageFlags::MeshShader);
   }
 
   void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout, bool isFirstBuild) override {
