@@ -364,6 +364,35 @@ namespace kt::rhi {
     return self;
   }
 
+  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, const rhi::ImageRef& image) {
+    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, image);
+    self.cmdList->ResourceBarrier(1, &barrier);
+    return self;
+  }
+
+  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, const rhi::BufferRef& buffer) {
+    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, buffer);
+    self.cmdList->ResourceBarrier(1, &barrier);
+    return self;
+  }
+
+  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, std::span<const rhi::ImageRef> images,
+                                                    std::span<const rhi::BufferRef> buffers) {
+    Vec<D3D12_RESOURCE_BARRIER> barriers;
+    barriers.reserve(images.size() + buffers.size());
+
+    for (const auto& image : images) {
+      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, image));
+    }
+
+    for (const auto& buffer : buffers) {
+      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, buffer));
+    }
+
+    self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
+    return self;
+  }
+
   CommandBuffer& CommandBufferBase::copyBufferRegion(this CommandBuffer& self, const rhi::BufferRef& dst, const rhi::BufferRef& src,
                                                      size_t dstOffset, size_t srcOffset, size_t size) {
     DX_ASSERT(

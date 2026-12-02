@@ -107,6 +107,11 @@ namespace kt::rhi {
     CommandBuffer& transitionImage(this CommandBuffer& self, const ImageLayoutTransition& transition);
     CommandBuffer& transitionImages(this CommandBuffer& self, std::span<const ImageLayoutTransition> transitions);
 
+    CommandBuffer& aliasingBarrier(this CommandBuffer& self, const rhi::ImageRef& image);
+    CommandBuffer& aliasingBarrier(this CommandBuffer& self, const rhi::BufferRef& buffer);
+    CommandBuffer& aliasingBarrier(this CommandBuffer& self, std::span<const rhi::ImageRef> images,
+                                   std::span<const rhi::BufferRef> buffers);
+
     static rhi::ImageLayout getOptimalBlitSrcLayout();
     static rhi::ImageLayout getOptimalBlitDstLayout();
     static rhi::ImageUsage getBlitSrcUsage();

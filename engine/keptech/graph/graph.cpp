@@ -445,22 +445,38 @@ namespace kt {
   }
 
   void RenderGraph::runPassBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers) {
-    if (!barriers.image.empty()) {
-      Vec<CommandBuffer::ImageLayoutTransition> transitions;
-      transitions.reserve(barriers.image.size());
-      for (const auto& barrier : barriers.image) {
-        bool hasHistory = resources.imageHasHistory[barrier.resourceId];
-        size_t hisIdxOffset = historyFrame;
-        hisIdxOffset ^= barrier.history;
-        hisIdxOffset *= static_cast<size_t>(hasHistory);
-        auto& img = resources.images[barrier.resourceId + hisIdxOffset];
-        transitions.push_back(
-            CommandBuffer::ImageLayoutTransition{.imageRef = img, .oldLayout = barrier.oldLayout, .newLayout = barrier.newLayout});
+    Vec<rhi::ImageRef> aliasImages;
+    Vec<rhi::BufferRef> aliasBuffers;
+
+    Vec<CommandBuffer::ImageLayoutTransition> transitions;
+    transitions.reserve(barriers.image.size());
+
+    for (const auto& barrier : barriers.image) {
+      bool hasHistory = resources.imageHasHistory[barrier.resourceId];
+      size_t hisIdxOffset = historyFrame;
+      hisIdxOffset ^= barrier.history;
+      hisIdxOffset *= static_cast<size_t>(hasHistory);
+      auto& img = resources.images[barrier.resourceId + hisIdxOffset];
+      transitions.push_back(
+          CommandBuffer::ImageLayoutTransition{.imageRef = img, .oldLayout = barrier.oldLayout, .newLayout = barrier.newLayout});
+
+      if (barrier.aliasing) {
+        aliasImages.push_back(img);
       }
-      cmd.transitionImages(transitions);
     }
 
-    // TODO: Buffer barriers
+    for (const auto& barrier : barriers.buffer) {
+      auto& buf = resources.buffers[barrier.resourceId];
+      if (barrier.aliasing) {
+        aliasBuffers.push_back(buf);
+      }
+    }
+
+    if (!aliasImages.empty() || !aliasBuffers.empty())
+      cmd.aliasingBarrier(aliasImages, aliasBuffers);
+
+    if (!transitions.empty())
+      cmd.transitionImages(transitions);
   }
 
   void RenderGraph::updateDescriptors() {

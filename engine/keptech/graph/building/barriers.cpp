@@ -368,13 +368,17 @@ namespace kt {
 
     size_t mergedBarriers = 0;
 
-    for (const auto& [idx, passPtr] : graph->activePasses() | std::views::enumerate) {
+    for (const auto& [idxS, passPtr] : graph->activePasses() | std::views::enumerate) {
+      size_t idx = static_cast<size_t>(idxS);
       auto& pass = *passPtr;
       auto& reqs = pass.requirements;
 
       auto makeBarrier = [&](const Requirement& req) {
         auto& res = physicalResourceInfos[req.resourceId];
         auto& resInfo = resInfos[req.resourceId];
+
+        // If this is the first time this aliased resource is used, then it is an aliasing barrier.
+        bool aliasing = res.allocInfo.alloc != 0ull && res.lifetime.firstUsedPass() == idx;
 
         bool hOff = needsHandoff(pass.getQueue(), resInfo.queue);
         bool madeBarrier = false;
@@ -390,6 +394,7 @@ namespace kt {
               .oldLayout = resInfo.layout,
               .newLayout = req.layout,
               .history = req.history,
+              .aliasing = aliasing,
           };
 
           // Where possible we can merge read-only barriers together.
@@ -450,6 +455,7 @@ namespace kt {
               .dstStages = req.stages,
               .srcAccess = resInfo.access,
               .dstAccess = req.access,
+              .aliasing = aliasing,
           };
           resInfo.access = req.access;
           resInfo.stages = req.stages;

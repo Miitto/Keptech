@@ -246,6 +246,7 @@ namespace kt {
     rhi::ImageLayout newLayout = rhi::ImageLayout::Undefined;
     QueueHandoff handoff = QueueHandoff::No;
     bool history = false;
+    bool aliasing = false;
   };
 
   struct BufferBarrier {
@@ -255,6 +256,7 @@ namespace kt {
     Bitflag<rhi::AccessFlags> srcAccess{};
     Bitflag<rhi::AccessFlags> dstAccess{};
     QueueHandoff handoff = QueueHandoff::No;
+    bool aliasing = false;
   };
 
   struct Barriers {
