@@ -182,6 +182,12 @@ namespace kt {
     void mergeWith(const LifetimeRange& other);
   };
 
+  struct AllocInfo {
+    size_t alloc = ~0ull;
+    size_t offset = 0;
+    size_t size = 0;
+  };
+
   struct ResourceInfo {
     std::string name;
     rhi::ImageFormat format = rhi::ImageFormat::Undefined;
@@ -192,10 +198,11 @@ namespace kt {
     uint32_t layers = 1;
     uint32_t mipLevels = 1;
     uint32_t samples = 1;
-    bool persistent = true;
+    bool persistent = false;
     Bitflag<QueueType> queues{};
     Bitflag<rhi::ImageUsage> imageUsage = rhi::ImageUsage::None;
     LifetimeRange lifetime{};
+    AllocInfo allocInfo{};
 
     constexpr bool operator==(const ResourceInfo& other) const {
       return format == other.format && bufferInfo.size == other.bufferInfo.size &&

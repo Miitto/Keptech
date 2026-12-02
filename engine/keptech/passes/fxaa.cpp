@@ -1,12 +1,14 @@
 #include "fxaa.hpp"
 
 #include "graph/graph.hpp"
+#include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/fxaa.h"
+
 
 namespace kt {
 
@@ -33,6 +35,8 @@ namespace kt {
   }
 
   void FxaaPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
+    KT_PROFILE_FUNCTION
+
     auto& renderTex = graph.getImage(resultIndex);
 
     cmd.bindGraphicsPipeline(pipeline);

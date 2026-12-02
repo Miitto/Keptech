@@ -75,7 +75,7 @@ namespace kt {
         memcpy(dst, envMapEqFile.getLayerData(static_cast<uint32_t>(i)), envMapEqFile.getLayerSize());
         dst += envMapEqFile.getLayerSize();
       }
-      return rhi.oneshotCopy([&](kt::rhi::CommandBuffer& cmd) {
+      return rhi.oneshotCopy([&](kt::rhi::CommandBuffer& cmd) -> rhi::SubmittedResources {
         uint32_t width = envMapEqFile.getWidth();
         uint32_t height = envMapEqFile.getHeight();
         size_t layerSize = envMapEqFile.getLayerSize();
@@ -85,7 +85,7 @@ namespace kt {
 
         kt::Vec<kt::rhi::Buffer> buffers;
         buffers.push_back(std::move(stagingBuffer));
-        return buffers;
+        return {std::move(buffers)};
       });
     })();
 

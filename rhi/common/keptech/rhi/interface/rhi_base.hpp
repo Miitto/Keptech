@@ -1,14 +1,16 @@
 #pragma once
 
 #include "keptech/core/result.hpp"
+#include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/gpuVendor.hpp"
+#include "keptech/rhi/image.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/result.hpp"
 #include "keptech/rhi/sync.hpp"
 #include "keptech/std/vec.hpp"
 #include <expected>
 #include <span>
-
+#include <variant>
 
 namespace kt {
   class Window;
@@ -24,13 +26,38 @@ namespace kt {
     class DescriptorLayout;
     class DescriptorSet;
     struct DescriptorInfo;
-
+    class BufferCreateInfo;
+    class Allocation;
     struct GPUInfo {
       std::string name{};
       size_t vramSize = 0;
       size_t hostRamSize = 0;
       bool reBar = false;
       GpuVendor vendor = GpuVendor::Unknown;
+    };
+
+    template <typename T>
+    concept IsResourceInitInfo = std::is_same_v<T, ImageCreateInfo> || std::is_same_v<T, BufferCreateInfo>;
+
+    // Converter to convert ImageCreateInfo or BufferCreateInfo to the types they create. This is used in the createResources function to
+    // create multiple resources at once.
+    template <typename T> struct ResourceInitInfoToResourceType;
+
+    template <> struct ResourceInitInfoToResourceType<ImageCreateInfo> {
+      using type = Image;
+    };
+
+    template <> struct ResourceInitInfoToResourceType<BufferCreateInfo> {
+      using type = Buffer;
+    };
+
+    template <typename T> struct ResourceRhiResultOf {
+      using type = Result<typename ResourceInitInfoToResourceType<T>::type, RawRhiResult, RawRhiResultOk>;
+    };
+
+    struct SubmittedResources {
+      Vec<Buffer> buffersToDrop{};
+      Vec<Image> imagesToDrop{};
     };
 
     class RhiBase {
@@ -50,7 +77,6 @@ namespace kt {
       ImageFormat getSwapchainFormat(this const RHI& self);
       ImageRef getSwapchainImage(this const RHI& self);
       glm::uvec2 getSwapchainSize(this const RHI& self);
-      size_t getByteSize(this const RHI& self, ImageFormat format, glm::uvec3 size, uint32_t mipLevels = 1, uint32_t layers = 1);
 
       // Command Buffers
       GraphicsWaitValue submitGraphicsCmd(this RHI& self, CommandBuffer& cmd, GraphicsWaitValue graphicsWaitValue = {},
@@ -62,12 +88,13 @@ namespace kt {
       Vec<CommandBuffer> allocateComputeCommandBuffers(this RHI& self, uint32_t count);
 
       // Resource management
-      void submitBufferToDrop(this RHI& self, Buffer& buffer);
-      void submitImageToDrop(this RHI& self, Image& image);
+      void submitBufferToDrop(this RHI& self, Buffer&& buffer);
+      void submitImageToDrop(this RHI& self, Image&& image);
 
       kt::Result<ImageRef, RawRhiResult, RawRhiResultOk> createTexture(this RHI& self, const ImageCreateInfo& createInfo);
       DescriptorLayout createDescriptorLayout(this RHI& self, std::span<const DescriptorInfo> infos);
       DescriptorSet allocateDescriptorSet(this RHI& self, const DescriptorLayout& layout);
+      void freeDescriptorSet(this RHI& self, DescriptorSet set);
 
       // Sync
       GraphicsWaitValue getGraphicsWaitValue(this const RHI& self);
@@ -79,8 +106,19 @@ namespace kt {
       void waitIdle(this RHI& self);
 
       template <typename F>
-        requires(std::is_invocable_v<F, CommandBuffer&> && std::is_same_v<std::invoke_result_t<F, CommandBuffer&>, Vec<Buffer>>)
+        requires(std::is_invocable_v<F, CommandBuffer&> && std::is_same_v<std::invoke_result_t<F, CommandBuffer&>, SubmittedResources>)
       CopyWaitValue oneshotCopy(this RHI& self, const F& copyFunc);
+
+      Result<std::vector<std::variant<Buffer, Image>>, RawRhiResult, RawRhiResultOk>
+      createAliasedResources(this RHI& self, std::span<std::variant<BufferCreateInfo, ImageCreateInfo>> resourceInfos);
+
+      struct AllocInfo {
+        size_t size = 0;
+        size_t alignment = 0;
+      };
+
+      AllocInfo getAllocInfo(this const RHI& self, const BufferCreateInfo& info);
+      AllocInfo getAllocInfo(this const RHI& self, const ImageCreateInfo& info);
 
       // Stats
 #ifndef KT_DISABLE_STATS

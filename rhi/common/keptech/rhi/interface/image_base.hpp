@@ -43,6 +43,10 @@ namespace kt::rhi {
     ~ImageBase() = default;
 
   protected:
+    ImageBase(const ImageCreateInfo& info)
+        : name(info.getName()), _dim(info.getImageDim()), _format(info.getFormat()), extent(info.getExtent()), usage(info.getUsage()),
+          _mips(info.getMipLevels()), _layers(info.getArrayLayers()), _flags(info.getFlags()) {}
+
     ImageBase(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips,
               uint32_t layers)
         : name(std::move(name)), _dim(dim), _format(format), extent(extent), usage(usage), _mips(mips), _layers(layers) {}

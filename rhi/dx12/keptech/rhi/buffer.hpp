@@ -1,8 +1,8 @@
 #pragma once
 
+#include "keptech/rhi/allocation.hpp"
 #include "keptech/rhi/bufferTypes.hpp"
 #include "keptech/rhi/bufferUsage.hpp"
-#include "keptech/rhi/dx/allocation.hpp"
 #include "keptech/rhi/interface/buffer_base.hpp"
 
 namespace D3D12MA {
@@ -29,10 +29,14 @@ namespace kt::rhi {
     Buffer& operator=(Buffer&&) noexcept;
     ~Buffer();
 
+    Buffer(const BufferCreateInfo& info, Allocation allocation, ID3D12Resource* resource)
+        : BufferBase(info), allocation(std::move(allocation)), resource(resource) {}
+
   private:
     Buffer(std::string name, size_t size, Bitflag<BufferUsage> usage, BufferType type, Allocation allocation);
 
     void* mapPtr = nullptr;
     Allocation allocation{};
+    ID3D12Resource* resource = nullptr;
   };
 } // namespace kt::rhi

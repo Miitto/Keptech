@@ -8,10 +8,10 @@ target_sources(Keptech_RHI
     TYPE HEADERS
     BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
   PRIVATE
+    allocation.cpp
     rhi.cpp
     buffer.cpp
     cmdBuf.cpp
-    descriptorPool.cpp
     descriptorSet.cpp
     image.cpp
 )

@@ -38,19 +38,14 @@ namespace kt::rhi {
   class DescriptorSet {
   public:
     DescriptorSet() = default;
-    DescriptorSet(CD3DX12_CPU_DESCRIPTOR_HANDLE cpuHandle, CD3DX12_GPU_DESCRIPTOR_HANDLE gpuHandle
-#ifndef NDEBUG
-                  ,
-                  uint32_t numDescriptors
-#endif
-                  )
-        : cpuHandle(cpuHandle), gpuHandle(gpuHandle)
-#ifndef NDEBUG
-          ,
-          numDescriptors(numDescriptors)
-#endif
-    {
-    }
+    DescriptorSet(CD3DX12_CPU_DESCRIPTOR_HANDLE cpuHandle, CD3DX12_GPU_DESCRIPTOR_HANDLE gpuHandle, uint32_t numDescriptors,
+                  uint32_t offsetInHeap)
+        : cpuHandle(cpuHandle), gpuHandle(gpuHandle), numDescriptors(numDescriptors), offsetInHeap(offsetInHeap) {}
+    DescriptorSet(const DescriptorSet&) = delete;
+    DescriptorSet(DescriptorSet&& other) noexcept;
+    DescriptorSet& operator=(const DescriptorSet&) = delete;
+    DescriptorSet& operator=(DescriptorSet&& other) noexcept;
+    ~DescriptorSet();
 
     constexpr operator bool() const { return cpuHandle.ptr != 0; }
 
@@ -62,12 +57,16 @@ namespace kt::rhi {
     [[nodiscard]] CD3DX12_CPU_DESCRIPTOR_HANDLE dxGetCpuHandle() const { return cpuHandle; }
     [[nodiscard]] CD3DX12_GPU_DESCRIPTOR_HANDLE dxGetGpuHandle() const { return gpuHandle; }
 
+    void destroy();
+
+    uint32_t dxGetCount() const { return numDescriptors; }
+    uint32_t dxGetHeapOffset() const { return offsetInHeap; }
+
   private:
     CD3DX12_CPU_DESCRIPTOR_HANDLE cpuHandle{};
     CD3DX12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
 
-#ifndef NDEBUG
     uint32_t numDescriptors = 0;
-#endif
+    uint32_t offsetInHeap = 0;
   };
 } // namespace kt::rhi

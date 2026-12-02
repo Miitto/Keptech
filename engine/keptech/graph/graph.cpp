@@ -13,6 +13,10 @@
 #include <imgui/imgui.h>
 #include <vector>
 
+#ifndef NDEBUG
+#include <imgui/imgui_internal.h>
+#endif
+
 namespace kt {
   using namespace rhi;
 
@@ -33,8 +37,11 @@ namespace kt {
 
     rhi.startFrame();
 
-    for (auto& pass : passes) {
-      pass->prepare();
+    {
+      KT_PROFILE_SCOPE("RenderGraph::prepare");
+      for (auto& pass : passes) {
+        pass->prepare();
+      }
     }
 
     auto graphicsCmds = rhi.allocateGraphicsCommandBuffers(static_cast<uint32_t>(graphicsQueuePassCount) + 1);
@@ -76,9 +83,11 @@ namespace kt {
       switch (group.queue) {
       case QueueType::Compute: // Compute has been compacted into the graphics queue, so this should never happen, but just to be safe.
       case QueueType::Graphics: {
+        KT_PROFILE_SCOPE("RenderGraph::execute graphics pass group");
         auto& cmd = graphicsCmds[graphicsCmdIndex];
         cmd.label(fmt::format("RenderGraph Graphics Pass Group {}", idx));
         for (uint32_t i = 0; i < group.count; ++i) {
+          KT_PROFILE_SCOPE("RenderGraph::execute graphics pass");
           auto& descriptorSet = passDescriptors[passIdx].sets[frameIndex];
           auto& pass = passes[passIdx++];
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
@@ -99,9 +108,11 @@ namespace kt {
         graphicsCmdIndex++;
       } break;
       case QueueType::AsyncCompute: {
+        KT_PROFILE_SCOPE("RenderGraph::execute async compute pass group");
         auto& cmd = computeCmds[computeCmdIndex];
         cmd.label(fmt::format("RenderGraph Async Compute Pass Group {}", idx));
         for (uint32_t i = 0; i < group.count; ++i) {
+          KT_PROFILE_SCOPE("RenderGraph::execute async compute pass");
           auto& descriptorSet = passDescriptors[passIdx].sets[frameIndex];
           auto& pass = passes[passIdx++];
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
@@ -139,40 +150,55 @@ namespace kt {
   }
 
   void RenderGraph::debugUi(kt::Timestep dt) {
+    KT_PROFILE_FUNCTION
+
     auto camera = Scene::active().getActiveCamera();
-    if (camera.isValid()) {
-      ImGui::Begin("Debug View");
-      auto& camT = camera.getComponents<components::Transform>();
-      auto camPos = camT.getGlobal()[3];
+    static bool showAliasGraph = false;
 
-      ImGui::Text("Camera Position: %.2f, %.2f, %.2f", static_cast<double>(camPos.x), static_cast<double>(camPos.y),
-                  static_cast<double>(camPos.z));
-
-      static uint32_t framesPer = 0;
-      static float timeAcc = 0.f;
-
-      ++framesPer;
-      timeAcc += dt;
-
-      static float fps = 0.f;
-      static float avgDt = 0.f;
-
-      if (timeAcc > 500.f) {
-        avgDt = timeAcc / static_cast<float>(framesPer);
-        fps = static_cast<float>(framesPer) * (1000.f / timeAcc);
-        framesPer = 0;
-        timeAcc = 0.f;
+    if (ImGui::Begin("Debug View")) {
+#ifndef NDEBUG
+      if (ImGui::Button("Alias Graph")) {
+        showAliasGraph = !showAliasGraph;
       }
+#endif
+
+      ImGui::BeginTabBar("#DebugViewTabs");
+
+      if (ImGui::BeginTabItem("Stats")) {
+        if (camera.isValid()) {
+
+          auto& camT = camera.getComponents<components::Transform>();
+          auto camPos = camT.getGlobal()[3];
+
+          ImGui::Text("Camera Position: %.2f, %.2f, %.2f", static_cast<double>(camPos.x), static_cast<double>(camPos.y),
+                      static_cast<double>(camPos.z));
+        }
+
+        static uint32_t framesPer = 0;
+        static float timeAcc = 0.f;
+
+        ++framesPer;
+        timeAcc += dt;
+
+        static float fps = 0.f;
+        static float avgDt = 0.f;
+
+        if (timeAcc > 500.f) {
+          avgDt = timeAcc / static_cast<float>(framesPer);
+          fps = static_cast<float>(framesPer) * (1000.f / timeAcc);
+          framesPer = 0;
+          timeAcc = 0.f;
+        }
 
 #ifndef KT_DISABLE_STATS
-      auto& stats = RHI::get().getStats();
-      ImGui::SeparatorText("Stats");
-      ImGui::Text("%.2fms %.0ffps (%.2fms this frame)", static_cast<double>(avgDt), static_cast<double>(fps), static_cast<double>(dt));
-      ImGui::Text("Pipeline Switches: %llu", stats.pipelineSwitches);
-      ImGui::Text("Draw Calls: %llu", stats.drawCalls);
-      ImGui::Text("Dispatch Calls: %llu", stats.dispatchCalls);
-      ImGui::Text("Render Passes: %llu", stats.renderPasses);
-      ImGui::NewLine();
+        auto& stats = RHI::get().getStats();
+        ImGui::SeparatorText("Stats");
+        ImGui::Text("%.2fms %.0ffps (%.2fms this frame)", static_cast<double>(avgDt), static_cast<double>(fps), static_cast<double>(dt));
+        ImGui::Text("Pipeline Switches: %llu", stats.pipelineSwitches);
+        ImGui::Text("Draw Calls: %llu", stats.drawCalls);
+        ImGui::Text("Dispatch Calls: %llu", stats.dispatchCalls);
+        ImGui::Text("Render Passes: %llu", stats.renderPasses);
+        ImGui::NewLine();
 
 #define KB(x) (static_cast<double>(x) / 1024.0)
 #define MB(x) (static_cast<double>(x) / (1024.0 * 1024.0))
@@ -187,13 +213,16 @@ namespace kt {
     ImGui::Text(_TEXT ": %llu (%.2f KB)", _NUM, static_cast<double>(_MEM) / (1024.0));                                                     \
   }
 
-      FORMAT_MEM("User Buffers", stats.userBufferCount, stats.userBufferMemUsage);
-      FORMAT_MEM("User Images", stats.userImageCount, stats.userImageMemUsage);
-      FORMAT_MEM("Engine Buffers", stats.engineBufferCount, stats.engineBufferMemUsage);
-      FORMAT_MEM("Engine Images", stats.engineImageCount, stats.engineImageMemUsage);
+        FORMAT_MEM("User Buffers", stats.userBufferCount, stats.userBufferMemUsage);
+        FORMAT_MEM("User Images", stats.userImageCount, stats.userImageMemUsage);
+        FORMAT_MEM("Engine Buffers", stats.engineBufferCount, stats.engineBufferMemUsage);
+        FORMAT_MEM("Engine Images", stats.engineImageCount, stats.engineImageMemUsage);
 #endif
-      ImGui::End();
+        ImGui::EndTabItem();
+      }
+      ImGui::EndTabBar();
     }
+    ImGui::End();
 
     constexpr const char* ktInfo = "KepTech v" KT_VERSION_STRING " (" KT_RHI_STRING ")";
 
@@ -211,9 +240,155 @@ namespace kt {
     ImGui::TextUnformatted(ktInfo);
     ImGui::End();
     ImGui::PopStyleVar(2);
+
+#ifndef NDEBUG
+    if (showAliasGraph) {
+      auto getResourceColor = [](const std::string& name) -> ImU32 {
+        std::hash<std::string> hasher;
+        size_t hash = hasher(name);
+        uint8_t r = static_cast<uint8_t>((hash & 0xFF0000) >> 16);
+        uint8_t g = static_cast<uint8_t>((hash & 0x00FF00) >> 8);
+        uint8_t b = static_cast<uint8_t>(hash & 0x0000FF);
+        return IM_COL32(r, g, b, 255);
+      };
+
+      ImVec2 aliasGraphSize = ImVec2(viewportSize.x * 0.8f, viewportSize.y * 0.8f);
+      ImGui::SetNextWindowSize(aliasGraphSize, ImGuiCond_Always);
+
+      if (ImGui::Begin("Alias Graph", &showAliasGraph,
+                       ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
+        float textHeight = ImGui::GetTextLineHeight();
+        float axisLabelHeight = textHeight + 10.f;
+
+        // Get the available size of the window
+        ImVec2 availableSize = ImGui::GetContentRegionAvail();
+
+        availableSize.y -= axisLabelHeight; // Reserve space for axis labels
+
+        ImVec2 windowPos = ImGui::GetWindowPos();
+        ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
+        ImGui::SetItemKeyOwner(ImGuiKey_MouseRight);
+
+        auto& drawList = *ImGui::GetWindowDrawList();
+
+        static float zoom = 1.f;
+        static ImVec2 pan{};
+
+        if (ImGui::IsWindowHovered()) {
+          float wheel = ImGui::GetIO().MouseWheel;
+          if (wheel != 0.f) {
+            zoom += wheel * 0.1f;
+            zoom = std::clamp(zoom, 0.1f, 5.f);
+          }
+
+          if (ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+            ImVec2 dragDelta = ImGui::GetIO().MouseDelta;
+            pan.x += dragDelta.x;
+            pan.y += dragDelta.y;
+          }
+        }
+
+        float xScaleFactor = availableSize.x / static_cast<float>(activePassCount + 1) * zoom;
+        float yScaleFactor = static_cast<float>(availableSize.y) / static_cast<float>(aliasMap.totalSize) * zoom;
+
+        ImVec2 halfAvailableSize = ImVec2(availableSize.x * 0.5f, availableSize.y * 0.5f);
+
+        pan.x = std::clamp(pan.x, -halfAvailableSize.x, halfAvailableSize.x);
+        pan.y = std::clamp(pan.y, -halfAvailableSize.y, halfAvailableSize.y);
+
+        // Adjust the pan so that we zoom into the center of the window, not the top left corner of the graph.
+        ImVec2 panOffset = ImVec2((availableSize.x - availableSize.x * zoom) * 0.5f, (availableSize.y - availableSize.y * zoom) * 0.5f);
+
+        ImVec2 graphTopLeft{
+            windowPos.x + pan.x,
+            windowPos.y + pan.y + axisLabelHeight * 2.f,
+        };
+
+        ImVec2 offset = ImVec2(graphTopLeft.x + panOffset.x, graphTopLeft.y + panOffset.y);
+
+        static Vec<float> passSizes;
+        passSizes.resize(activePassCount + 1);
+
+        for (size_t passIndex = 0; passIndex < activePassCount; ++passIndex) {
+          passSizes[passIndex] = std::max(ImGui::CalcTextSize(passes[passIndex]->getName().c_str()).x + 10.f, xScaleFactor * zoom);
+        }
+
+        passSizes[activePassCount] = std::max(ImGui::CalcTextSize("Present").x + 10.f, xScaleFactor * zoom); // For the present pass
+
+        for (const auto& item : aliasMap.items) {
+          auto textWidth = ImGui::CalcTextSize(item.name.c_str()).x + 10.f;
+
+          float currentSize = 0;
+          for (size_t passIndex = item.lifetimeStart; passIndex <= item.lifetimeEnd; ++passIndex) {
+            currentSize += passSizes[passIndex];
+          }
+
+          if (currentSize < textWidth) {
+            float extraSize = textWidth - currentSize;
+            float extraPerPass = extraSize / static_cast<float>(item.lifetimeEnd - item.lifetimeStart + 1);
+            for (size_t passIndex = item.lifetimeStart; passIndex <= item.lifetimeEnd; ++passIndex) {
+              passSizes[passIndex] += extraPerPass;
+            }
+          }
+        }
+
+        struct PassCoords {
+          float start;
+          float end;
+        };
+
+        static Vec<PassCoords> passCoords;
+        passCoords.resize(activePassCount + 1);
+
+        for (size_t passIndex = 0; passIndex < activePassCount + 1; ++passIndex) {
+          passCoords[passIndex].start = (passIndex == 0 ? offset.x : passCoords[passIndex - 1].end);
+          passCoords[passIndex].end = passCoords[passIndex].start + passSizes[passIndex];
+        }
+
+        for (const auto& item : aliasMap.items) {
+          float yPos = static_cast<float>(item.offset) * yScaleFactor + offset.y;
+          float yPosEnd = static_cast<float>(item.offset + item.size) * yScaleFactor + offset.y;
+
+          ImVec2 rectMin(passCoords[item.lifetimeStart].start, yPos);
+          ImVec2 rectMax(passCoords[item.lifetimeEnd].end, yPosEnd);
+
+          drawList.AddRectFilled(rectMin, rectMax, getResourceColor(item.name));
+        }
+
+        for (size_t passIndex = 0; passIndex < activePassCount; ++passIndex) {
+          float xPos = passCoords[passIndex].start;
+
+          drawList.AddLine(ImVec2(xPos, offset.y), ImVec2(xPos, static_cast<float>(aliasMap.totalSize) * yScaleFactor + offset.y),
+                           IM_COL32(100, 100, 100, 255));
+          drawList.AddText(ImVec2(xPos + 5.f, offset.y - (textHeight + 10.f)), IM_COL32(255, 255, 255, 255),
+                           passes[passIndex]->getName().c_str());
+        }
+
+        float xPos = passCoords[activePassCount].start;
+        drawList.AddLine(ImVec2(xPos, offset.y), ImVec2(xPos, static_cast<float>(aliasMap.totalSize) * yScaleFactor + offset.y),
+                         IM_COL32(100, 100, 100, 255));
+        drawList.AddText(ImVec2(xPos + 5.f, offset.y - (textHeight + 10.f)), IM_COL32(255, 255, 255, 255), "Present");
+
+        for (const auto& item : aliasMap.items) {
+          float yPos = static_cast<float>(item.offset) * yScaleFactor + offset.y;
+          float yPosEnd = static_cast<float>(item.offset + item.size) * yScaleFactor + offset.y;
+
+          ImVec2 rectMin(passCoords[item.lifetimeStart].start, yPos);
+          ImVec2 rectMax(passCoords[item.lifetimeEnd].end, yPosEnd);
+
+          drawList.AddRect(rectMin, rectMax,
+                           IM_COL32(0, 0, 0, 255)); // In case that even with the hashed fill color, neighboring rectangles are too similar,
+                                                    // we add a black border to make it more clear.
+          drawList.AddText(ImVec2(rectMin.x + 5.f, rectMin.y + textHeight), IM_COL32(255, 255, 255, 255), item.name.c_str());
+        }
+      }
+      ImGui::End();
+    }
+#endif
   }
 
   void RenderGraph::destroy() {
+    KT_DEBUG("Destroying RenderGraph");
     auto& renderer = RHI::get();
 
     renderer.waitIdle();
@@ -239,6 +414,8 @@ namespace kt {
   }
 
   void RenderGraph::build() {
+    KT_PROFILE_FUNCTION
+
     bool isFirstBuild = activePassCount == 0;
 
     RenderGraphBuilder builder{*this, isFirstBuild};
@@ -308,19 +485,6 @@ namespace kt {
       }
     }
 
-    for (auto imageIdx : imagesToUpdate[frameIndex]) {
-      auto& usedInPass = resources.imageUsedInPass[imageIdx];
-      for (auto& used : usedInPass) {
-        auto& img = resources.images[imageIdx + ((static_cast<size_t>(historyFrame) & 1ull) * used.history)];
-        writes[used.passIndex].push_back(rhi::DescriptorWriteInfo{
-            .binding = used.binding,
-            .arrayIndex = 0,
-            .type = used.descriptorType,
-            .image = img,
-        });
-      }
-    }
-
     for (size_t passIdx = 0; passIdx < passes.size(); ++passIdx) {
       if (!writes[passIdx].empty()) {
         for (size_t frame = 0; frame < MAX_FRAMES_IN_FLIGHT; ++frame) {
@@ -330,7 +494,6 @@ namespace kt {
     }
 
     buffersToUpdate[frameIndex].clear();
-    imagesToUpdate[frameIndex].clear();
   }
 
   [[nodiscard]] const Vec<bool>& RenderGraph::getImageHasHistory() const { return resources.imageHasHistory; }
@@ -444,114 +607,41 @@ namespace kt {
   void RenderGraph::onResolutionChanged(const glm::uvec2& newResolution) {
     KT_PROFILE_FUNCTION
 
-    KT_TRACE("RenderGraph::onResolutionChanged() - New Resolution: {}x{}", newResolution.x, newResolution.y);
+    KT_DEBUG("RenderGraph::onResolutionChanged() - New Resolution: {}x{}", newResolution.x, newResolution.y);
 
-    auto cmd = RHI::get().allocateGraphicsCommandBuffers(1)[0];
+    renderResolution = newResolution;
 
-    auto resizeImage = [&](size_t index, glm::uvec3 newExtent) {
-      auto& img = resources.images[index];
-      auto newImageRes = img.resize(newExtent);
-      if (!newImageRes) {
-        KT_ABORT("Failed to create resolution relative image '{}': {}", img.getName(), newImageRes.error());
-      }
+    auto& rhi = RHI::get();
 
-      RHI::get().submitImageToDrop(img);
-      resources.images[index] = std::move(newImageRes.value());
-
-      auto layout = finalLayouts[index];
-      if (layout != rhi::ImageLayout::Undefined) {
-        cmd.transitionImage(resources.images[index], rhi::ImageLayout::Undefined, layout);
-      }
-    };
-
-    for (auto& resImage : resources.resolutionRelativeImages) {
-      glm::uvec3 newExtent = {static_cast<float>(newResolution.x) * resImage.ratio.x,
-                              static_cast<float>(newResolution.y) * resImage.ratio.y, 1};
-
-      resizeImage(resImage.index, newExtent);
-
-      bool history = resources.imageHasHistory[resImage.index];
-
-      for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        imagesToUpdate[i].push_back(resImage.index + ((i & 1) * history));
-      }
-
-      if (history) {
-        resizeImage(resImage.index + 1, newExtent);
-
-        auto& img = resources.images[resImage.index + historyFrame];
-        auto layout = finalLayouts[resImage.index + historyFrame];
-
-        if (img.getUsage().has(rhi::ImageUsage::RenderTarget)) {
-          cmd.transitionImage(img, layout, rhi::ImageLayout::RenderTarget);
-          cmd.clearColorImage(img, {0, 0, 0, 1});
-          cmd.transitionImage(img, rhi::ImageLayout::RenderTarget, layout);
-        } else if (img.getUsage().has(rhi::ImageUsage::DepthStencil)) {
-          cmd.transitionImage(img, layout, rhi::ImageLayout::DepthStencilTarget);
-          cmd.clearDepthStencilImage(img, 1.0f, 0);
-          cmd.transitionImage(img, rhi::ImageLayout::DepthStencilTarget, layout);
-        }
-      }
+    for (auto& buffer : resources.buffers) {
+      rhi.submitBufferToDrop(std::move(buffer));
     }
 
-    cmd.end();
-    RHI::get().submitGraphicsCmd(cmd);
+    for (auto& image : resources.images) {
+      rhi.submitImageToDrop(std::move(image));
+    }
+
+    build();
   }
 
   void RenderGraph::onSwapchainSizeChanged(const glm::uvec2& newSize) {
     KT_PROFILE_FUNCTION
 
-    KT_TRACE("RenderGraph::onSwapchainSizeChanged() - New Size: {}x{}", newSize.x, newSize.y);
+    KT_DEBUG("RenderGraph::onSwapchainSizeChanged() - New Size: {}x{}", newSize.x, newSize.y);
 
-    auto cmd = RHI::get().allocateGraphicsCommandBuffers(1)[0];
+    swapchainSize = newSize;
 
-    auto resizeImage = [&](size_t index, glm::uvec3 newExtent) {
-      auto& img = resources.images[index];
-      auto newImageRes = img.resize(newExtent);
-      if (!newImageRes) {
-        KT_ABORT("Failed to create swapchain relative image '{}': {}", img.getName(), newImageRes.error());
-      }
+    auto& rhi = RHI::get();
 
-      RHI::get().submitImageToDrop(img);
-      resources.images[index] = std::move(newImageRes.value());
-
-      auto layout = finalLayouts[index];
-      if (layout != rhi::ImageLayout::Undefined) {
-        cmd.transitionImage(resources.images[index], rhi::ImageLayout::Undefined, layout);
-      }
-    };
-
-    for (auto& resImage : resources.swapchainRelativeImages) {
-      glm::uvec3 newExtent = {static_cast<float>(newSize.x) * resImage.ratio.x, static_cast<float>(newSize.y) * resImage.ratio.y, 1};
-
-      resizeImage(resImage.index, newExtent);
-
-      bool history = resources.imageHasHistory[resImage.index];
-
-      for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        imagesToUpdate[i].push_back(resImage.index + ((i & 1) * history));
-      }
-
-      if (history) {
-        resizeImage(resImage.index + 1, newExtent);
-
-        auto& img = resources.images[resImage.index + historyFrame];
-        auto layout = finalLayouts[resImage.index + historyFrame];
-
-        if (img.getUsage().has(rhi::ImageUsage::RenderTarget)) {
-          cmd.transitionImage(img, layout, rhi::ImageLayout::RenderTarget);
-          cmd.clearColorImage(img, {0, 0, 0, 1});
-          cmd.transitionImage(img, rhi::ImageLayout::RenderTarget, layout);
-        } else if (img.getUsage().has(rhi::ImageUsage::DepthStencil)) {
-          cmd.transitionImage(img, layout, rhi::ImageLayout::DepthStencilTarget);
-          cmd.clearDepthStencilImage(img, 1.0f, 0);
-          cmd.transitionImage(img, rhi::ImageLayout::DepthStencilTarget, layout);
-        }
-      }
+    for (auto& buffer : resources.buffers) {
+      rhi.submitBufferToDrop(std::move(buffer));
     }
 
-    cmd.end();
-    RHI::get().submitGraphicsCmd(cmd);
+    for (auto& image : resources.images) {
+      rhi.submitImageToDrop(std::move(image));
+    }
+
+    build();
   }
 
   RenderGraph& RenderGraph::getActiveGraph() {

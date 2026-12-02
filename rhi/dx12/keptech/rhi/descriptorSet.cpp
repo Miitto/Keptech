@@ -4,6 +4,40 @@
 #include "rhi.hpp"
 
 namespace kt::rhi {
+  DescriptorSet::DescriptorSet(DescriptorSet&& other) noexcept
+      : cpuHandle(other.cpuHandle), gpuHandle(other.gpuHandle), numDescriptors(other.numDescriptors), offsetInHeap(other.offsetInHeap) {
+    other.cpuHandle.ptr = 0;
+    other.gpuHandle.ptr = 0;
+    other.numDescriptors = 0;
+    other.offsetInHeap = 0;
+  }
+  DescriptorSet& DescriptorSet::operator=(DescriptorSet&& other) noexcept {
+    if (this != &other) {
+      cpuHandle = other.cpuHandle;
+      gpuHandle = other.gpuHandle;
+      numDescriptors = other.numDescriptors;
+      offsetInHeap = other.offsetInHeap;
+
+      other.cpuHandle.ptr = 0;
+      other.gpuHandle.ptr = 0;
+      other.numDescriptors = 0;
+      other.offsetInHeap = 0;
+    }
+    return *this;
+  }
+
+  DescriptorSet::~DescriptorSet() { destroy(); }
+
+  void DescriptorSet::destroy() {
+    if (gpuHandle.ptr != 0) {
+      gpuHandle.ptr = 0;
+      RHI::get().freeDescriptorSet(std::move(*this));
+      cpuHandle.ptr = 0;
+      numDescriptors = 0;
+      offsetInHeap = 0;
+    }
+  }
+
   void DescriptorSet::write(const DescriptorLayout& layout, uint32_t binding, uint32_t arrayIndex, DescriptorWriteBufferType bufferType,
                             BufferRef buffer, size_t offset, size_t r, size_t stride) {
     const auto& ranges = layout.dxGetRanges();
@@ -19,9 +53,11 @@ namespace kt::rhi {
     for (const auto& range : ranges) {
       KT_ASSERT(descriptorIndex + arrayIndex < numDescriptors, "Descriptor index {} is out of range for descriptor set", descriptorIndex);
       if (range.BaseShaderRegister == binding) {
-        if (bufferType == DescriptorWriteBufferType::Uniform) {
-          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex),
-                                                      static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex),
+                                                    static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        switch (bufferType) {
+        case DescriptorWriteBufferType::Uniform: {
+
           DX_ASSERT(r > 0, "Range must be greater than 0 for uniform buffer descriptor write");
           DX_ASSERT(r % 256 == 0, "Range must be a multiple of 256 for uniform buffer descriptor write");
           D3D12_CONSTANT_BUFFER_VIEW_DESC cbvDesc{
@@ -29,9 +65,8 @@ namespace kt::rhi {
               .SizeInBytes = static_cast<UINT>(r),
           };
           device->CreateConstantBufferView(&cbvDesc, handle);
-        } else if (bufferType == DescriptorWriteBufferType::Storage) {
-          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex),
-                                                      static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        } break;
+        case DescriptorWriteBufferType::Storage: {
           DX_ASSERT(stride > 0, "Stride must be greater than 0 for storage buffer descriptor write");
           D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{
               .Format = DXGI_FORMAT_UNKNOWN,
@@ -46,9 +81,8 @@ namespace kt::rhi {
                   },
           };
           device->CreateShaderResourceView(buffer.dxGetResource(), &srvDesc, handle);
-        } else if (bufferType == DescriptorWriteBufferType::RWStorage) {
-          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex),
-                                                      static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        } break;
+        case DescriptorWriteBufferType::RWStorage: {
           DX_ASSERT(stride > 0, "Stride must be greater than 0 for RW storage buffer descriptor write");
           D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{
               .ViewDimension = D3D12_UAV_DIMENSION_BUFFER,
@@ -62,8 +96,10 @@ namespace kt::rhi {
                   },
           };
           device->CreateUnorderedAccessView(buffer.dxGetResource(), nullptr, &uavDesc, handle);
-        } else {
+        } break;
+        default: {
           DX_ABORT("Unknown buffer type for descriptor write");
+        } break;
         }
         return;
       }
@@ -80,7 +116,7 @@ namespace kt::rhi {
     for (const auto& range : ranges) {
       if (range.BaseShaderRegister == binding) {
         if (imageType == DescriptorWriteImageType::Sampled) {
-          auto cpuHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, descriptorIndex + arrayIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE);
+          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, descriptorIndex + arrayIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE);
 
           auto format = raw(image.format());
           switch (format) {
@@ -123,7 +159,9 @@ namespace kt::rhi {
             srvDesc.TextureCube.MipLevels = image.mips();
             break;
           }
-          device->CreateShaderResourceView(image.dxGetResource(), &srvDesc, cpuHandle);
+          device->CreateShaderResourceView(image.dxGetResource(), &srvDesc, handle);
+        } else {
+          DX_ABORT("Unknown image type for descriptor write");
         }
       }
       descriptorIndex += range.NumDescriptors;

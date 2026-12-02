@@ -3,6 +3,7 @@
 #include "graph/graph.hpp"
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
+#include "keptech/core/profile.hpp"
 #include "keptech/core/scene.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/intersection.hpp"
@@ -101,6 +102,8 @@ namespace kt {
   }
 
   void LightPass::prepare(RenderGraph& graph) {
+    KT_PROFILE_FUNCTION
+
     auto frustum = *cameraFrustum;
 
     Vec<GpuPointLight> lights;
@@ -128,6 +131,7 @@ namespace kt {
   }
 
   void LightPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
+    KT_PROFILE_FUNCTION
 
     auto& texture = graph.getImage(lightingIndex);
     if (lightCount == 0) {

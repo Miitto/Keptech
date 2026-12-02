@@ -2,6 +2,7 @@
 
 #include "graph/graph.hpp"
 #include "keptech/buffers.hpp"
+#include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/intersection.hpp"
 #include "keptech/maths/sizes.hpp"
@@ -10,6 +11,7 @@
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/geometry.h"
+
 
 namespace kt {
 
@@ -86,6 +88,8 @@ namespace kt {
   }
 
   void GeometryPass::prepare(RenderGraph& graph) {
+    KT_PROFILE_FUNCTION
+
     auto frustum = *cameraFrustum;
 
     Vec<kt::rhi::DrawIndexedCommand> drawCommands;
@@ -111,6 +115,8 @@ namespace kt {
   }
 
   void GeometryPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
+    KT_PROFILE_FUNCTION
+
     auto& albedo = graph.getImage(albedoIndex);
     auto& normal = graph.getImage(normalIndex);
     auto& material = graph.getImage(materialIndex);

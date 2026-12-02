@@ -375,7 +375,7 @@ namespace kt::rhi {
     m.cbvSrvUavHeap.capacity = 1000; // TODO: Make this configurable
     D3D12_DESCRIPTOR_HEAP_DESC cbvSrvUavHeapDesc = {
         .Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-        .NumDescriptors = m.cbvSrvUavHeap.capacity,
+        .NumDescriptors = static_cast<UINT>(m.cbvSrvUavHeap.capacity),
         .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
         .NodeMask = 0,
     };

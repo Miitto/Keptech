@@ -7,13 +7,11 @@ namespace kt::rhi {
   public:
     static Allocation unique(D3D12MA::Allocation* alloc);
 
-    static Allocation shared(D3D12MA::Allocation* alloc, size_t count);
+    static Allocation shared(D3D12MA::Allocation* alloc);
 
-    size_t getRefCount() const;
-
-    /// Releases the underlying allocation if this is the last reference to it. After calling this, the Allocation object will be invalid.
-    /// This function does not reset the Allocation object itself, it is safer to call reset() instead which will also mark the Allocation
-    /// object as invalid.
+    /// Releases the underlying allocation if this is the last reference to it. After calling this, the Allocation object will be
+    /// invalid. This function does not reset the Allocation object itself, it is safer to call reset() instead which will also mark the
+    /// Allocation object as invalid.
     void release();
 
     /// Releases the underlying allocation if this is the last reference to it and marks this Allocation object as invalid.
@@ -33,9 +31,8 @@ namespace kt::rhi {
     ~Allocation();
 
   private:
-    Allocation(D3D12MA::Allocation* alloc, size_t count);
+    Allocation(D3D12MA::Allocation* alloc);
 
     D3D12MA::Allocation* allocation = nullptr;
-    std::atomic_size_t* ref_count = nullptr;
   };
 } // namespace kt::rhi

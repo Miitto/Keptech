@@ -136,9 +136,8 @@ public:
       ImGui::ColorEdit3("Light Color", &lightComp.color[0]);
       ImGui::SliderFloat("Light Intensity", &lightComp.intensity, 0.0f, 10.0f);
       ImGui::SliderFloat("Light Radius", &lightComp.radius, 0.1f, 100.0f);
-
-      ImGui::End();
     }
+    ImGui::End();
   }
 
   // The `onEvent` function is called every time an event occurs, such as a key press or mouse movement. We pass the event to the camera

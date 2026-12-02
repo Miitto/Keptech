@@ -7,7 +7,6 @@
 
 #include "d3dx12.h"
 #include "helpers/imGuiDescriptorAlloc.hpp"
-#include "keptech/rhi/dx/allocation.hpp"
 #include "keptech/rhi/dx/constants.hpp"
 #include "keptech/rhi/dx/fence.hpp"
 #include "keptech/rhi/imageFormat.hpp"
@@ -58,7 +57,8 @@ namespace kt::rhi {
 
   struct Frame {
     uint64_t fenceValue = 0;
-    Vec<Allocation> allocsToDrop;
+    Vec<Buffer> buffersToDrop;
+    Vec<Image> imagesToDrop;
   };
 
   struct Queues {
@@ -67,10 +67,16 @@ namespace kt::rhi {
     ComPtr<ID3D12CommandQueue> copy;
   };
 
-  struct DescriptorHeap {
+  template <typename T> struct DescriptorHeap {
+    struct Range {
+      T startIndex = 0;
+      T count = 0;
+    };
+
     ComPtr<ID3D12DescriptorHeap> heap;
-    uint16_t count = 0;
-    uint16_t capacity = 0;
+    T count = 0;
+    T capacity = 0;
+    Vec<Range> freeRanges;
   };
 
   struct Members {
@@ -94,10 +100,10 @@ namespace kt::rhi {
 
     DxImGui imGui;
 
-    DescriptorHeap rtvHeap;
-    DescriptorHeap dsvHeap;
-    DescriptorHeap cbvSrvUavHeap;
-    DescriptorHeap samplerHeap;
+    DescriptorHeap<uint16_t> rtvHeap;
+    DescriptorHeap<uint16_t> dsvHeap;
+    DescriptorHeap<uint64_t> cbvSrvUavHeap;
+    DescriptorHeap<uint16_t> samplerHeap;
 
     ComPtr<ID3D12CommandSignature> drawIndirectSignature;
     ComPtr<ID3D12CommandSignature> drawIndexedIndirectSignature;
@@ -114,7 +120,7 @@ namespace kt::rhi {
 
     struct OngoingCopy {
       SubmittedCmd cmd{};
-      Vec<Allocation> allocsToDrop{};
+      SubmittedResources resources{};
     };
     Vec<OngoingCopy> ongoingCopies{};
 
@@ -149,6 +155,9 @@ namespace kt::rhi {
     void dxUpdateRenderTargetImage(rhi::Image& image);
     void dxUpdateDepthStencilImage(rhi::Image& image);
     void dxUpdateSampledImage(rhi::Image& image);
+    void dxFreeRenderTargetImage(rhi::Image& index);
+    void dxFreeDepthStencilImage(rhi::Image& index);
+    void dxFreeSampledImage(rhi::Image& index);
     void dxRegisterBuffer(rhi::Buffer& buffer);
     void dxUpdateBuffer(rhi::Buffer& buffer);
 
@@ -178,6 +187,8 @@ namespace kt::rhi {
     std::expected<void, std::string> initSamplers();
     std::expected<void, std::string> initPipelines();
     void populateGpuInfo();
+
+    void packCbvSrvUavHeapFreeRanges();
 
     Members m;
   };

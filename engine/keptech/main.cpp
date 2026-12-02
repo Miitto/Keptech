@@ -188,5 +188,7 @@ int main() {
   kt::rhi::RHI::get().shutdown();
   Window::shutdown();
 
+  KT_INFO("Shutdown complete");
+
   return exitCleanly;
 }

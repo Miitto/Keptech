@@ -20,6 +20,9 @@
 #include <dxgidebug.h>
 #include <spdlog/fmt/bundled/xchar.h>
 #endif
+#include "keptech/core/base.hpp"
+#include "keptech/core/profile.hpp"
+#include <comdef.h>
 #include <utility>
 
 namespace kt::rhi {
@@ -117,18 +120,40 @@ namespace kt::rhi {
   }
 
   DescriptorSet RhiBase::allocateDescriptorSet(this RHI& self, const DescriptorLayout& layout) {
-    auto cpuHandle =
-        CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(),
-                                      static_cast<INT>(self.m.cbvSrvUavHeap.count), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
-    auto gpuHandle =
-        CD3DX12_GPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetGPUDescriptorHandleForHeapStart(),
-                                      static_cast<INT>(self.m.cbvSrvUavHeap.count), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
 
     uint32_t c = 0;
     for (const auto& range : layout.dxGetRanges()) {
       c += range.NumDescriptors;
     }
-    self.m.cbvSrvUavHeap.count += c;
+
+#ifndef NDEBUG
+    if (c == 0) {
+      DX_WARN("Allocated 0 descriptors from descriptor pool. This may indicate a misconfiguration in the descriptor layout.");
+    }
+#endif
+
+    // Do we have a free range big enough?
+    for (auto& range : self.m.cbvSrvUavHeap.freeRanges) {
+      if (range.count >= c) {
+        range.count -= c;
+
+        auto index = range.startIndex;
+
+        auto cpuHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(),
+                                                       static_cast<INT>(index), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        auto gpuHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetGPUDescriptorHandleForHeapStart(),
+                                                       static_cast<INT>(index), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+        if (range.count == 0) {
+          // Remove the range if it's now empty.
+          range = self.m.cbvSrvUavHeap.freeRanges.back();
+          self.m.cbvSrvUavHeap.freeRanges.pop_back();
+        } else {
+          range.startIndex += c;
+        }
+
+        return DescriptorSet{cpuHandle, gpuHandle, c, static_cast<uint32_t>(index)};
+      }
+    }
 
     // TODO: Reallocate heap.
     DX_ASSERT(self.m.cbvSrvUavHeap.count <= self.m.cbvSrvUavHeap.capacity,
@@ -138,21 +163,50 @@ namespace kt::rhi {
     DX_DEBUG("Allocated {} descriptors from descriptor pool ({} used, {} remaining)", c, self.m.cbvSrvUavHeap.count,
              self.m.cbvSrvUavHeap.capacity - self.m.cbvSrvUavHeap.count);
 
-#ifndef NDEBUG
-    if (c == 0) {
-      DX_WARN("Allocated 0 descriptors from descriptor pool. This may indicate a misconfiguration in the descriptor layout.");
-    }
-#endif
+    auto index = self.m.cbvSrvUavHeap.count;
+    self.m.cbvSrvUavHeap.count += c;
 
-    return DescriptorSet{cpuHandle, gpuHandle
-#ifndef NDEBUG
-                         ,
-                         c
-#endif
-    };
+    auto cpuHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
+                                                   static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+    auto gpuHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetGPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
+                                                   static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+
+    return DescriptorSet{cpuHandle, gpuHandle, c, static_cast<uint32_t>(index)};
+  }
+
+  void RhiBase::freeDescriptorSet(this RHI& self, DescriptorSet set) {
+    if (!set) {
+      return;
+    }
+
+    uint64_t startIndex = set.dxGetHeapOffset();
+    uint32_t count = set.dxGetCount();
+
+    self.m.cbvSrvUavHeap.freeRanges.push_back({startIndex, count});
+
+    self.packCbvSrvUavHeapFreeRanges();
+  }
+
+  void RHI::packCbvSrvUavHeapFreeRanges() {
+    std::sort(m.cbvSrvUavHeap.freeRanges.begin(), m.cbvSrvUavHeap.freeRanges.end(),
+              [](const auto& a, const auto& b) { return a.startIndex < b.startIndex; });
+
+    for (size_t i = 0; i < m.cbvSrvUavHeap.freeRanges.size() - 1; ++i) {
+      auto& current = m.cbvSrvUavHeap.freeRanges[i];
+      auto& next = m.cbvSrvUavHeap.freeRanges[i + 1];
+
+      if (current.startIndex + current.count == next.startIndex) {
+        current.count += next.count;
+        m.cbvSrvUavHeap.freeRanges.erase(m.cbvSrvUavHeap.freeRanges.begin() + static_cast<ptrdiff_t>(i + 1));
+        --i;
+      }
+    }
+
+    m.cbvSrvUavHeap.freeRanges.retain([](const auto& range) { return range.count > 0; });
   }
 
   void RhiBase::newFrame(this RHI& self) {
+    KT_PROFILE_FUNCTION
 
     ImGui_ImplDX12_NewFrame();
     imgui::newFrame();
@@ -161,13 +215,16 @@ namespace kt::rhi {
   }
 
   void RhiBase::startFrame(this RHI& self) {
+    KT_PROFILE_FUNCTION
+
     auto& frame = self.m.frames[self.m.frameIndex];
 
     // Work gets queued up at some pretty random points occasionally (looking at you window resize), so just quickly wait for pre frame
     // submitted work before dropping things.
     self.m.fence.wait(self.m.fence.getValue());
 
-    frame.allocsToDrop.clear();
+    frame.buffersToDrop.clear();
+    frame.imagesToDrop.clear();
 
     uint64_t fenceValue = self.m.fence.currentValue();
 
@@ -295,6 +352,7 @@ namespace kt::rhi {
   }
 
   void RhiBase::endFrame(this RHI& self, CommandBuffer& cmd) {
+    KT_PROFILE_FUNCTION
 #ifndef NDEBUG
     self.debugUi();
 #endif
@@ -331,6 +389,7 @@ namespace kt::rhi {
   }
 
   void RhiBase::present(this RHI& self) {
+    KT_PROFILE_FUNCTION
     UINT syncInterval = self.m.swapchain.vSync ? 1 : 0;
     UINT presentFlags = self.m.swapchain.vSync ? 0 : DXGI_PRESENT_ALLOW_TEARING;
 
@@ -359,12 +418,14 @@ namespace kt::rhi {
     self.m.fence.wait(self.m.frames[self.m.frameIndex].fenceValue);
 
     self.m.imageIndex = static_cast<uint8_t>(self.m.swapchain.swapchain->GetCurrentBackBufferIndex());
+
+    KT_MARK_FRAME;
   }
 
   void RhiBase::onResize(this RHI& self) {
     glm::uvec2 renderSize = self.m.window->getRenderSize();
     DX_DEBUG("Window resized to {}x{}", renderSize.x, renderSize.y);
-    self.m.fence.flush(self.m.queues.graphics);
+    self.waitGraphicsIdle();
 
     for (uint32_t i = 0; i < SWAPCHAIN_IMAGE_COUNT; ++i) {
       self.m.swapchain.backbuffers[i].Reset();
@@ -398,14 +459,18 @@ namespace kt::rhi {
   }
 
   void RhiBase::shutdown(this RHI& self) {
+
     auto& m = self.m;
     if (m.allocator) {
       self.waitIdle();
 
+      DX_DEBUG("Shutting down RHI");
+
       m.ongoingCopies.clear();
 
       for (auto& frame : m.frames) {
-        frame.allocsToDrop.clear();
+        frame.buffersToDrop.clear();
+        frame.imagesToDrop.clear();
       }
 
       m.submittedGraphicsCmds = {};
@@ -500,29 +565,6 @@ namespace kt::rhi {
     return {m.dsvHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), static_cast<UINT>(DSV_DESCRIPTOR_SIZE)};
   }
 
-  void RHI::dxRegisterRenderTargetImage(rhi::Image& image) {
-    if (image.dxGetRtvDsvIndex() != 65535) {
-      DX_WARN("Image {} is already registered as a render target", image.getName());
-      return;
-    }
-
-    image.dxSetRtvDsvIndex(m.rtvHeap.count);
-    m.rtvHeap.count += image.mips();
-
-    dxUpdateRenderTargetImage(image);
-  }
-
-  void RHI::dxRegisterSampledImage(rhi::Image& img) {
-    if (img.getTextureIndex() != UINT64_MAX) {
-      DX_WARN("Image {} is already registered as a sampled image", img.getName());
-      return;
-    }
-
-    img.setTextureIndex(m.cbvSrvUavHeap.count++);
-
-    dxUpdateSampledImage(img);
-  }
-
   Pipeline& RHI::dxGetBlitPipeline(ImageFormat format) {
     auto it = m.blitPipelines.find(format);
     if (it != m.blitPipelines.end()) {
@@ -540,13 +582,98 @@ namespace kt::rhi {
     return m.blitPipelines[format];
   }
 
+  void RHI::dxRegisterRenderTargetImage(rhi::Image& image) {
+    KT_PROFILE_FUNCTION
+
+    if (image.dxGetRtvDsvIndex() != 65535) {
+      DX_WARN("Image {} is already registered as a render target", image.getName());
+      return;
+    }
+
+    if (m.rtvHeap.freeRanges.empty()) {
+      image.dxSetRtvDsvIndex(m.rtvHeap.count);
+      m.rtvHeap.count += image.mips();
+
+      dxUpdateRenderTargetImage(image);
+      return;
+    }
+
+    for (auto& range : m.rtvHeap.freeRanges) {
+      if (range.count >= image.mips()) {
+        image.dxSetRtvDsvIndex(range.startIndex);
+
+        range.count -= image.mips();
+        if (range.count == 0) {
+          range = m.rtvHeap.freeRanges.back();
+          m.rtvHeap.freeRanges.pop_back();
+        } else {
+          range.startIndex += image.mips();
+        }
+
+        dxUpdateRenderTargetImage(image);
+        return;
+      }
+    }
+
+    image.dxSetRtvDsvIndex(m.rtvHeap.count);
+    m.rtvHeap.count += image.mips();
+
+    dxUpdateRenderTargetImage(image);
+  }
+
+  void RHI::dxRegisterSampledImage(rhi::Image& img) {
+    if (img.getTextureIndex() != UINT64_MAX) {
+      DX_WARN("Image {} is already registered as a sampled image", img.getName());
+      return;
+    }
+
+    for (auto& range : m.cbvSrvUavHeap.freeRanges) {
+      if (range.count >= 1) {
+        img.setTextureIndex(range.startIndex);
+
+        --range.count;
+        if (range.count == 0) {
+          range = m.cbvSrvUavHeap.freeRanges.back();
+          m.cbvSrvUavHeap.freeRanges.pop_back();
+        } else {
+          ++range.startIndex;
+        }
+
+        dxUpdateSampledImage(img);
+        return;
+      }
+    }
+
+    img.setTextureIndex(m.cbvSrvUavHeap.count++);
+    dxUpdateSampledImage(img);
+  }
+
   void RHI::dxRegisterDepthStencilImage(rhi::Image& image) {
     if (image.dxGetRtvDsvIndex() != 65535) {
       DX_WARN("Image {} is already registered as a depth stencil", image.getName());
       return;
     }
 
-    image.dxSetRtvDsvIndex(m.dsvHeap.count++);
+    for (auto& range : m.dsvHeap.freeRanges) {
+      if (range.count >= image.mips()) {
+        image.dxSetRtvDsvIndex(range.startIndex);
+
+        range.count -= image.mips();
+        if (range.count == 0) {
+          range = m.dsvHeap.freeRanges.back();
+          m.dsvHeap.freeRanges.pop_back();
+        } else {
+          range.startIndex += image.mips();
+        }
+
+        dxUpdateDepthStencilImage(image);
+        return;
+      }
+    }
+
+    image.dxSetRtvDsvIndex(m.dsvHeap.count);
+    m.dsvHeap.count += image.mips();
+
     dxUpdateDepthStencilImage(image);
   }
 
@@ -663,6 +790,64 @@ namespace kt::rhi {
     m.device->CreateShaderResourceView(img.dxresource().Get(), &srvDesc, srvHandle);
   }
 
+  void RHI::dxFreeRenderTargetImage(rhi::Image& image) {
+    DX_ASSERT(image.dxGetRtvDsvIndex() != 65535, "Image {} is not registered as a render target", image.getName());
+
+    // Try pack free indices back into a contiguous range if possible
+    uint16_t freedIndex = image.dxGetRtvDsvIndex();
+    image.dxSetRtvDsvIndex(65535);
+
+    for (auto& range : m.rtvHeap.freeRanges) {
+      if (freedIndex + image.mips() == range.startIndex) {
+        // Merge with the next range
+        range.startIndex = freedIndex;
+        range.count += image.mips();
+        return;
+      } else if (range.startIndex + range.count == freedIndex) {
+        // Merge with the previous range
+        range.count += image.mips();
+        return;
+      }
+    }
+
+    // Otherwise, add a new free range
+    m.rtvHeap.freeRanges.push_back({freedIndex, static_cast<uint16_t>(image.mips())});
+  }
+
+  void RHI::dxFreeDepthStencilImage(rhi::Image& image) {
+    DX_ASSERT(image.dxGetRtvDsvIndex() != 65535, "Image {} is not registered as depth stencil", image.getName());
+
+    // Try pack free indices back into a contiguous range if possible
+    uint16_t freedIndex = image.dxGetRtvDsvIndex();
+    image.dxSetRtvDsvIndex(65535);
+
+    for (auto& range : m.dsvHeap.freeRanges) {
+      if (freedIndex + image.mips() == range.startIndex) {
+        // Merge with the next range
+        range.startIndex = freedIndex;
+        range.count += image.mips();
+        return;
+      } else if (range.startIndex + range.count == freedIndex) {
+        // Merge with the previous range
+        range.count += image.mips();
+        return;
+      }
+    }
+
+    // Otherwise, add a new free range
+    m.dsvHeap.freeRanges.push_back({freedIndex, static_cast<uint16_t>(image.mips())});
+  }
+
+  void RHI::dxFreeSampledImage(rhi::Image& img) {
+    DX_ASSERT(img.getTextureIndex() != UINT64_MAX, "Image {} is not registered as a sampled img", img.getName());
+    uint64_t freedIndex = img.getTextureIndex();
+    img.setTextureIndex(UINT64_MAX);
+
+    m.cbvSrvUavHeap.freeRanges.push_back({freedIndex, 1});
+
+    packCbvSrvUavHeapFreeRanges();
+  }
+
   GraphicsWaitValue RhiBase::submitGraphicsCmd(this RHI& self, CommandBuffer& cmd, GraphicsWaitValue waitFor,
                                                ComputeWaitValue waitForCompute, CopyWaitValue waitForCopy) {
     if (waitForCopy.value() > 0) {
@@ -705,36 +890,52 @@ namespace kt::rhi {
   }
 
   Vec<CommandBuffer> RhiBase::allocateGraphicsCommandBuffers(this RHI& self, uint32_t count) {
+    KT_PROFILE_FUNCTION
     Vec<CommandBuffer> cmdBuffers;
     cmdBuffers.reserve(count);
 
     auto graphicsVal = self.m.fence.currentValue();
+#if RHI_LOG_LEVEL <= SPDLOG_LEVEL_TRACE
+    size_t reused = 0;
+#endif
     for (uint32_t i = 0; i < count; ++i) {
       if (self.m.submittedGraphicsCmds.size() > 0 && self.m.submittedGraphicsCmds.front().fenceValue <= graphicsVal) {
-        auto& [alloc, cmd, _fenceVal] = self.m.submittedGraphicsCmds.front();
-        alloc->Reset();
-        cmd->Reset(alloc.Get(), nullptr);
-        cmdBuffers.emplace_back(std::move(alloc), std::move(cmd));
+        KT_PROFILE_SCOPE("Reuse graphics command buffer");
+
+        auto& submit = self.m.submittedGraphicsCmds.front();
+        submit.alloc->Reset();
+        submit.cmd->Reset(submit.alloc.Get(), nullptr);
+        cmdBuffers.emplace_back(std::move(submit.alloc), std::move(submit.cmd));
         self.m.submittedGraphicsCmds.pop();
+#if RHI_LOG_LEVEL <= SPDLOG_LEVEL_TRACE
+        ++resued;
+#endif
         continue;
       }
 
-      ComPtr<ID3D12CommandAllocator> cmdAlloc;
-      DX_REQUIRE(SUCCEEDED(self.m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&cmdAlloc))),
-                 "Failed to create graphics command allocator");
+      {
+        KT_PROFILE_SCOPE("Allocate new graphics command buffer");
+        ComPtr<ID3D12CommandAllocator> cmdAlloc;
+        DX_REQUIRE(SUCCEEDED(self.m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&cmdAlloc))),
+                   "Failed to create graphics command allocator");
 
-      ComPtr<ID3D12GraphicsCommandList> cmdList;
-      DX_REQUIRE(
-          SUCCEEDED(self.m.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&cmdList))),
-          "Failed to create graphics command list");
-      ComPtr<ID3D12GraphicsCommandList10> cmdList10;
-      DX_REQUIRE(SUCCEEDED(cmdList.As(&cmdList10)), "Failed to query ID3D12GraphicsCommandList10 interface");
-      cmdBuffers.emplace_back(std::move(cmdAlloc), std::move(cmdList10));
+        ComPtr<ID3D12GraphicsCommandList> cmdList;
+        DX_REQUIRE(
+            SUCCEEDED(self.m.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&cmdList))),
+            "Failed to create graphics command list");
+        ComPtr<ID3D12GraphicsCommandList10> cmdList10;
+        DX_REQUIRE(SUCCEEDED(cmdList.As(&cmdList10)), "Failed to query ID3D12GraphicsCommandList10 interface");
+        cmdBuffers.emplace_back(std::move(cmdAlloc), std::move(cmdList10));
+      }
     }
+
+    DX_TRACE("Allocated {} graphics command buffers ({} reused)", count, reused);
+
     return cmdBuffers;
   }
 
   Vec<CommandBuffer> RhiBase::allocateComputeCommandBuffers(this RHI& self, uint32_t count) {
+    KT_PROFILE_FUNCTION
     Vec<CommandBuffer> cmdBuffers;
     cmdBuffers.reserve(count);
 
@@ -764,18 +965,12 @@ namespace kt::rhi {
     return cmdBuffers;
   }
 
-  void RhiBase::submitBufferToDrop(this RHI& self, Buffer& buffer) {
-    auto alloc = buffer.dxTakeAllocation();
-    if (alloc) {
-      self.m.frames[self.m.frameIndex].allocsToDrop.emplace_back(alloc);
-    }
+  void RhiBase::submitBufferToDrop(this RHI& self, Buffer&& buffer) {
+    self.m.frames[self.m.frameIndex].buffersToDrop.emplace_back(std::move(buffer));
   }
 
-  void RhiBase::submitImageToDrop(this RHI& self, Image& image) {
-    auto alloc = image.dxTakeAllocation();
-    if (alloc) {
-      self.m.frames[self.m.frameIndex].allocsToDrop.emplace_back(alloc);
-    }
+  void RhiBase::submitImageToDrop(this RHI& self, Image&& image) {
+    self.m.frames[self.m.frameIndex].imagesToDrop.emplace_back(std::move(image));
   }
 
   RhiBase::LiveMemInfo RhiBase::getLiveVramInfo(this const RHI& self) {
@@ -790,5 +985,124 @@ namespace kt::rhi {
     self.m.adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &memInfo);
 
     return {memInfo.CurrentUsage, memInfo.Budget};
+  }
+
+  RhiBase::AllocInfo RhiBase::getAllocInfo(this const RHI& self, const BufferCreateInfo& buffer) {
+    auto desc = CD3DX12_RESOURCE_DESC::Buffer(buffer.getSize());
+    auto info = self.m.device->GetResourceAllocationInfo(0, 1, &desc);
+    return {info.SizeInBytes, info.Alignment};
+  }
+
+  RhiBase::AllocInfo RhiBase::getAllocInfo(this const RHI& self, const ImageCreateInfo& image) {
+    auto desc = Image::dxGetResourceDesc(image);
+    auto info = self.m.device->GetResourceAllocationInfo(0, 1, &desc);
+    return {info.SizeInBytes, info.Alignment};
+  }
+
+  Result<std::vector<std::variant<Buffer, Image>>, RawRhiResult, RawRhiResultOk>
+  RhiBase::createAliasedResources(this RHI& self, std::span<std::variant<BufferCreateInfo, ImageCreateInfo>> resourceInfos) {
+    KT_REQUIRE(self.m.allocator->GetD3D12Options().ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2,
+               "Aliased resources require Resource Heap Tier 2 support");
+
+    std::vector<D3D12_RESOURCE_DESC> resDescs;
+    resDescs.reserve(resourceInfos.size());
+
+    D3D12_RESOURCE_ALLOCATION_INFO allocInfo{};
+
+    for (const auto& info : resourceInfos) {
+      std::visit(overloaded{
+                     [&](const BufferCreateInfo& bufferInfo) {
+                       resDescs.push_back(CD3DX12_RESOURCE_DESC::Buffer(bufferInfo.getSize()));
+                       auto info = self.m.device->GetResourceAllocationInfo(0, 1, &resDescs.back());
+                       allocInfo.SizeInBytes = std::max(allocInfo.SizeInBytes, info.SizeInBytes + bufferInfo.getOffset());
+                       allocInfo.Alignment = std::max(allocInfo.Alignment, info.Alignment);
+                     },
+                     [&](const ImageCreateInfo& imageInfo) {
+                       resDescs.push_back(Image::dxGetResourceDesc(imageInfo));
+                       auto info = self.m.device->GetResourceAllocationInfo(0, 1, &resDescs.back());
+                       allocInfo.SizeInBytes = std::max(allocInfo.SizeInBytes, info.SizeInBytes + imageInfo.getOffset());
+                       allocInfo.Alignment = std::max(allocInfo.Alignment, info.Alignment);
+                     },
+                 },
+                 info);
+    }
+
+    D3D12MA::ALLOCATION_DESC allocDesc{
+        .Flags = D3D12MA::ALLOCATION_FLAG_CAN_ALIAS,
+        .HeapType = D3D12_HEAP_TYPE_DEFAULT,
+    };
+
+    D3D12MA::Allocation* allocation = nullptr;
+    auto hr = self.m.allocator->AllocateMemory(&allocDesc, &allocInfo, &allocation);
+
+    if (FAILED(hr)) {
+      _com_error err(hr);
+      DX_ERROR("Failed to allocate memory for aliased resources: {}", err.ErrorMessage());
+      return hr;
+    }
+
+    if (allocation == nullptr || allocation->GetHeap() == nullptr) {
+      DX_ERROR("Failed to allocate memory for aliased resources: Allocation or heap is null");
+      return E_FAIL;
+    }
+
+    Allocation alloc = Allocation::shared(allocation);
+
+    std::vector<std::variant<Buffer, Image>> resources;
+    resources.reserve(resourceInfos.size());
+
+    for (size_t i = 0; i < resourceInfos.size(); ++i) {
+      const auto& info = resourceInfos[i];
+      const auto& resDesc = resDescs[i];
+
+      HRESULT h = std::visit(
+          overloaded{
+              [&](const BufferCreateInfo& bufferInfo) {
+                ID3D12Resource* resource = nullptr;
+                auto hr = self.m.allocator->CreateAliasingResource(allocation, bufferInfo.getOffset(), &resDesc,
+                                                                   D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&resource));
+                if (FAILED(hr)) {
+                  DX_ERROR("Failed to create aliased buffer resource (\"{}\"): {}", bufferInfo.getName(), _com_error(hr).ErrorMessage());
+                  return hr;
+                }
+
+#ifndef NDEBUG
+                std::string strName = bufferInfo.getName();
+                std::wstring wStrName(strName.begin(), strName.end());
+                resource->SetName(wStrName.c_str());
+#endif
+
+                resources.emplace_back(Buffer{bufferInfo, alloc, resource});
+
+                return S_OK;
+              },
+              [&](const ImageCreateInfo& imageInfo) {
+                ID3D12Resource* resource = nullptr;
+                auto hr = self.m.allocator->CreateAliasingResource(allocation, imageInfo.getOffset(), &resDesc, D3D12_RESOURCE_STATE_COMMON,
+                                                                   nullptr, IID_PPV_ARGS(&resource));
+                if (FAILED(hr)) {
+                  DX_ERROR("Failed to create aliased image resource (\"{}\"): {}", imageInfo.getName(), _com_error(hr).ErrorMessage());
+                  return hr;
+                }
+
+#ifndef NDEBUG
+                std::string strName = imageInfo.getName();
+                std::wstring wStrName(strName.begin(), strName.end());
+                resource->SetName(wStrName.c_str());
+#endif
+
+                resources.emplace_back(Image{imageInfo, alloc, resource});
+
+                return S_OK;
+              },
+          },
+          info);
+
+      if (FAILED(h)) {
+        return h;
+      }
+    }
+
+    return resources;
   }
 } // namespace kt::rhi

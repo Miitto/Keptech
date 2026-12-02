@@ -1,12 +1,14 @@
 #include "skybox.hpp"
 
 #include "graph/graph.hpp"
+#include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/skybox.h"
+
 
 namespace kt {
 
@@ -34,6 +36,8 @@ namespace kt {
   }
 
   void SkyboxPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
+    KT_PROFILE_FUNCTION
+
     auto& skyboxTex = graph.getImage(resultIndex);
 
     cmd.bindGraphicsPipeline(pipeline);

@@ -223,7 +223,6 @@ namespace kt {
     size_t backbufferSourceIndex = 0;
 
     std::array<Vec<rhi::Buffer>, MAX_FRAMES_IN_FLIGHT> buffersToDrop;
-    std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> imagesToUpdate;
     std::array<Vec<size_t>, MAX_FRAMES_IN_FLIGHT> buffersToUpdate;
 
     rhi::GraphicsWaitValue graphicsWaitValue = 0;
@@ -238,6 +237,23 @@ namespace kt {
     static RenderGraph* activeGraph;
 
     uint32_t historyFrame = 0;
+
+#ifndef NDEBUG
+    struct AliasItem {
+      std::string name;
+      size_t lifetimeStart;
+      size_t lifetimeEnd;
+      size_t offset;
+      size_t size;
+    };
+
+    struct AliasMap {
+      std::vector<AliasItem> items;
+      size_t totalSize = 0;
+    };
+
+    AliasMap aliasMap;
+#endif
   };
 } // namespace kt
 

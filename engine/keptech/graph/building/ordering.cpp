@@ -4,10 +4,6 @@
 
 namespace kt {
   Vec<RenderPass*> RenderGraphBuilder::cullPasses() {
-    for (auto& pass : graph->passes) {
-      pass->setIndex(~0u);
-    }
-
     Vec<RenderPass*> passStack;
     passStack.reserve(graph->passes.size());
 

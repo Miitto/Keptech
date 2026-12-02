@@ -1,6 +1,5 @@
 option(KT_USE_PCH ON)
 option(KT_BUILD_EXAMPLES "Build example applications" OFF)
-option(KT_PROFILE "Enable profiling with Tracy" OFF)
 option(PIPED_BUILD "Compiler output is piped, disabled colored output" OFF)
 option(KT_USE_SCCACHE "Enable sccache for compilation if available" ON)
 option(KT_BUILD_TESTS "Build unit tests" OFF)
@@ -13,8 +12,8 @@ set(RHI_BACKEND_OPTIONS "DX12;Vulkan")
 
 set(RHI_BACKEND "DX12" CACHE STRING "Select the renderer backend to use")
 
-set(RHI_DEBUG_LOG_LEVEL DEBUG CACHE STRING "Set the log level for the rendererer")
-set(RHI_RELEASE_LOG_LEVEL ERROR CACHE STRING "Set the log level for the rendererer in release mode")
+set(RHI_DEBUG_LOG_LEVEL DEBUG CACHE STRING "Set the log level for the RHI in debug mode")
+set(RHI_RELEASE_LOG_LEVEL ERROR CACHE STRING "Set the log level for the RHI in release mode")
 
 set(SHADER_DEBUG_LOG_LEVEL DEBUG CACHE STRING "Set the log level for the shader processor")
 set(SHADER_RELEASE_LOG_LEVEL ERROR CACHE STRING "Set the log level for the shader processor in release mode")

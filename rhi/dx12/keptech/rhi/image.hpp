@@ -1,6 +1,6 @@
 #pragma once
 
-#include "keptech/rhi/dx/allocation.hpp"
+#include "keptech/rhi/allocation.hpp"
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/interface/image_base.hpp"
@@ -24,6 +24,8 @@ namespace kt::rhi {
     void dxSetRtvDsvIndex(uint16_t index) { rtvDsvIndex = index; }
     Allocation dxTakeAllocation();
 
+    static D3D12_RESOURCE_DESC dxGetResourceDesc(const ImageCreateInfo& info);
+
     Image() = default;
     Image(const Image&) = delete;
     Image& operator=(const Image&) = delete;
@@ -31,12 +33,14 @@ namespace kt::rhi {
     Image& operator=(Image&& other) noexcept;
     ~Image();
 
+    Image(const ImageCreateInfo& info, Allocation allocation, ID3D12Resource* resource);
+
   private:
     Image(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips, uint32_t layers,
-          Allocation allocation)
-        : ImageBase(std::move(name), dim, format, extent, usage, mips, layers), allocation(allocation) {}
+          Allocation allocation);
 
     Allocation allocation{};
+    ID3D12Resource* resource = nullptr;
     uint16_t rtvDsvIndex = 65535;
   };
 } // namespace kt::rhi

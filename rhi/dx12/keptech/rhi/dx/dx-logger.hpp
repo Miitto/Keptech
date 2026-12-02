@@ -49,7 +49,7 @@
     kt::rhi::logger->log(spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION}, spdlog::level::critical,                                 \
                          "Assertion failed: " __VA_ARGS__);                                                                                \
     spdlog::shutdown();                                                                                                                    \
-    std::abort();                                                                                                                          \
+    assert(false);                                                                                                                         \
   }
 #else
 /// Assert macro that logs a critical message and aborts if the expression is false. Only active in debug builds.

@@ -34,6 +34,8 @@ namespace kt {
     bool isFirstBuild = true;
 
 #pragma region Internal building functions
+    void clearBuildState();
+
     /// Validate the registered passes. Aborts if any pass has invalid inputs or outputs.
     void validatePasses() const;
 

@@ -3,7 +3,6 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/rhi/convoluteIrradiance.h"
 #include "shaders/keptech/rhi/cubeFromEquirectangular.h"
-#include "shaders/keptech/rhi/integrateBrdf.h"
 #include "shaders/keptech/rhi/preFilterEnvMap.h"
 
 namespace kt::rhi {

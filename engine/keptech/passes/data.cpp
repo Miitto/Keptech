@@ -3,9 +3,11 @@
 #include "graph/graph.hpp"
 #include "keptech/components/camera.hpp"
 #include "keptech/components/transform.hpp"
+#include "keptech/core/profile.hpp"
 #include "keptech/core/scene.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/mesh.hpp"
+
 
 namespace kt {
 
@@ -23,6 +25,8 @@ namespace kt {
   }
 
   void DataPass::prepare(RenderGraph& graph) {
+    KT_PROFILE_FUNCTION
+
     auto& scene = Scene::active();
     auto view = scene.view<Mesh, components::Transform>();
     objects.clear();

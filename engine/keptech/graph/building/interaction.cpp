@@ -151,9 +151,12 @@ namespace kt {
         .bufferInfo = info,
         .persistent = info.persistent,
     };
-#ifdef KT_VULKAN
+
+    resInfo.lifetime.blocked = info.isHostAccessible(); // Mapped buffers should not get combined.
+    resInfo.lifetime.blocked |= info.persistent;        // Persistent buffers should not get combined.
+
     resInfo.bufferInfo.usage |= resource.getBufferUsage();
-#endif
+
     return resInfo;
   }
 } // namespace kt

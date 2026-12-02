@@ -618,7 +618,7 @@ namespace kt::gltf {
       resultMeshes.emplace_back(mesh.name, std::move(meshSubmeshes));
     }
 
-    auto copyValue = rhi::RHI::get().oneshotCopy([&](rhi::CommandBuffer& cmd) {
+    auto copyValue = rhi::RHI::get().oneshotCopy([&](rhi::CommandBuffer& cmd) -> rhi::SubmittedResources {
       KT_ASSERT(bufs.positions->isValid(), "Positions buffer should be valid");
       KT_ASSERT(bufs.vertexAttribs->isValid(), "Vertex attribs buffer should be valid");
       KT_ASSERT(bufs.indices->isValid(), "Indices buffer should be valid");
@@ -676,7 +676,7 @@ namespace kt::gltf {
         buffersToDrop.emplace_back(std::move(oldMeshletTrianglesBuf->getBuffer()));
       }
 
-      return buffersToDrop;
+      return {std::move(buffersToDrop)};
     });
 
     KT_DEBUG("Uploaded {} meshes to GPU", meshes.size());
@@ -782,7 +782,7 @@ namespace kt::gltf {
       resultMaterials.emplace_back(resultMaterial);
     }
 
-    auto copyValue = rhi::RHI::get().oneshotCopy([&](rhi::CommandBuffer& cmd) {
+    auto copyValue = rhi::RHI::get().oneshotCopy([&](rhi::CommandBuffer& cmd) -> rhi::SubmittedResources {
       KT_ASSERT(bufs.materials->isValid(), "Materials buffer should be valid");
 
       cmd.copyBufferRegion(bufs.materials, staging, bufs.materials.occupied(), 0, totalSize);
@@ -795,7 +795,7 @@ namespace kt::gltf {
         buffersToDrop.emplace_back(std::move(*oldMaterialsBuf));
       }
 
-      return buffersToDrop;
+      return {std::move(buffersToDrop)};
     });
 
     return Data::PartialUploadResult<Vec<Material>>{
@@ -1025,7 +1025,7 @@ namespace kt::gltf {
 
     Vec<rhi::ImageRef> resultTextures;
     resultTextures.reserve(texturesToLoad.size());
-    auto copyValue = rhi.oneshotCopy([&](rhi::CommandBuffer& cmd) {
+    auto copyValue = rhi.oneshotCopy([&](rhi::CommandBuffer& cmd) -> rhi::SubmittedResources {
       Vec<rhi::Buffer> stagingBuffers;
       stagingBuffers.reserve(texturesToLoad.size());
 
@@ -1076,7 +1076,7 @@ namespace kt::gltf {
         }
       }
 
-      return stagingBuffers;
+      return {std::move(stagingBuffers)};
     });
 
     return Data::PartialUploadResult<Vec<rhi::ImageRef>>{

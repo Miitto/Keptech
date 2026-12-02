@@ -9,6 +9,7 @@
 namespace kt::rhi {
   class BufferRef;
   class Buffer;
+  class Allocation;
 
   class BufferBase {
   public:
@@ -51,6 +52,9 @@ namespace kt::rhi {
     operator BufferRef(this const Buffer& self);
 
   protected:
+    BufferBase(const BufferCreateInfo& info)
+        : name(info.getName()), _size(info.getSize()), _type(info.getType()), _usage(info.getUsage()) {}
+
     BufferBase(std::string name, size_t size, Bitflag<BufferUsage> usage, BufferType type)
         : name(std::move(name)), _size(size), _type(type), _usage(usage) {}
 

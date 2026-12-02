@@ -30,5 +30,6 @@ endif()
 
 target_compile_definitions(Keptech_RHI
   PRIVATE
-    RHI_LOG_LEVEL=SPDLOG_LEVEL_${RHI_LOG_LEVEL}
+    $<$<CONFIG:Debug,RelWithDbgInfo>:RHI_LOG_LEVEL=SPDLOG_LEVEL_${RHI_DEBUG_LOG_LEVEL}>
+    $<$<CONFIG:Release,Profile>:RHI_LOG_LEVEL=SPDLOG_LEVEL_${RHI_RELEASE_LOG_LEVEL}>
 )

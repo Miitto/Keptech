@@ -4,6 +4,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/image.hpp"
 #include "keptech/rhi/rhi.hpp"
+#include <comdef.h>
 #include <ranges>
 
 namespace kt {
@@ -21,8 +22,8 @@ namespace kt {
     };
 
     auto postBufferId = [&](bool host) {
-      physicalResourceInfos.back().lifetime.blocked = true;
       if (host) {
+        physicalResourceInfos.back().lifetime.blocked = true;
         for (size_t i = 0; i < (MAX_FRAMES_IN_FLIGHT - 1); ++i) {
           physicalResourceInfos.push_back(physicalResourceInfos.back());
         }
@@ -41,12 +42,13 @@ namespace kt {
       }
     };
 
-    auto updateBuffer = [&](PhysResourceId id, Bitflag<QueueType> queues, Bitflag<rhi::BufferUsage> usage, bool host) {
+    auto updateBuffer = [&](PhysResourceId id, Bitflag<QueueType> queues, Bitflag<rhi::BufferUsage> usage, const BufferInfo& info) {
+      bool host = info.isHostAccessible();
       for (size_t i = 0; i < (host ? MAX_FRAMES_IN_FLIGHT : 1); ++i) {
         physicalResourceInfos[id + i].queues |= queues;
         physicalResourceInfos[id + i].bufferInfo.usage |= usage;
 
-        physicalResourceInfos[id + i].lifetime.blocked |= host;
+        physicalResourceInfos[id + i].lifetime.blocked |= host || info.persistent;
       }
     };
 #pragma endregion
@@ -130,7 +132,8 @@ namespace kt {
           input.buffer->setPhysicalId(physId++);
           postBufferId(host);
         } else {
-          updateBuffer(input.buffer->getPhysicalId(), input.buffer->getUsedQueues(), input.buffer->getBufferUsage(), host);
+          updateBuffer(input.buffer->getPhysicalId(), input.buffer->getUsedQueues(), input.buffer->getBufferUsage(),
+                       input.buffer->getBufferInfo());
         }
       }
 
@@ -193,7 +196,7 @@ namespace kt {
           input.setPhysicalId(physId++);
           postBufferId(host);
         } else {
-          updateBuffer(input.getPhysicalId(), input.getUsedQueues(), input.getBufferUsage(), host);
+          updateBuffer(input.getPhysicalId(), input.getUsedQueues(), input.getBufferUsage(), input.getBufferInfo());
         }
 
         KT_REQUIRE(!pass.getStorageOutputs()[jdx]->getPhysicalId().used(),
@@ -238,7 +241,7 @@ namespace kt {
           output->setPhysicalId(physId++);
           postBufferId(host);
         } else {
-          updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), host);
+          updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
       }
 
@@ -253,7 +256,7 @@ namespace kt {
           mapped->setPhysicalId(physId++);
           postBufferId(host);
         } else {
-          updateBuffer(mapped->getPhysicalId(), mapped->getUsedQueues(), mapped->getBufferUsage(), host);
+          updateBuffer(mapped->getPhysicalId(), mapped->getUsedQueues(), mapped->getBufferUsage(), mapped->getBufferInfo());
         }
       }
 
@@ -264,7 +267,7 @@ namespace kt {
           output->setPhysicalId(physId++);
           postBufferId(host);
         } else {
-          updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), host);
+          updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
       }
 
@@ -310,6 +313,7 @@ namespace kt {
       auto& backbufferPhys = physicalResourceInfos[backbufferVirt.getPhysicalId()];
 
       backbufferPhys.imageUsage |= rhi::CommandBuffer::getBlitSrcUsage();
+      backbufferPhys.lifetime.readFrom(graph->activePassCount);
     }
 
     physicalImageHasHistory.clear();
@@ -339,13 +343,13 @@ namespace kt {
 
     for (size_t i = 0; i < physicalResourceInfos.size(); ++i) {
       auto& resA = physicalResourceInfos[i];
-      if (resA.lifetime.blocked)
+      if (resA.isBufferLike() || resA.lifetime.blocked)
         continue;
 
       // Attempt to combine with future resources.
       for (size_t j = i + 1; j < physicalResourceInfos.size(); ++j) {
         auto& resB = physicalResourceInfos[j];
-        if (resB.lifetime.blocked)
+        if (resB.isBufferLike() || resB.lifetime.blocked)
           continue;
 
         bool formatsMatch = resA.format == resB.format;
@@ -371,7 +375,10 @@ namespace kt {
 
 #if KT_LOG_LEVEL >= KT_LOG_LEVEL_DEBUG
           ++combinedCount;
-          savedBytes += rhi::RHI::get().getByteSize(resB.format, resB.size, resB.mipLevels, resB.layers);
+          savedBytes += rhi::RHI::get()
+                            .getAllocInfo(rhi::ImageCreateInfo{rhi::ImageDim::e2D, resB.format, resB.ratioSize, resB.imageUsage,
+                                                               resB.mipLevels, resB.layers, resB.name.c_str()})
+                            .size;
 #endif
           combinedPhysicalResourceNames[PhysResourceId(i)].push_back(resB.name);
 
@@ -399,31 +406,105 @@ namespace kt {
   }
 
   void RenderGraphBuilder::aliasResources() {
-    struct LifetimeInfo {
-      size_t memEndsAt = 0;
-      PhysResourceId physId{};
-      size_t firstUsedPass = 0;
-      size_t lastUsedPass = 0;
-    };
+    if (graph->settings.flags.has(RenderGraphSettingsFlags::DontAliasResources)) {
+      KT_DEBUG("Resource aliasing is disabled by settings. Skipping resource aliasing.");
+      return;
+    }
 
-    struct AliasInfo {
-      size_t size = 0;
-      Vec<PhysResourceId> resources;
-    };
+    /// Physical Resource Infos that can be aliased, sorted by lifetime length (longest first).
+    Vec<ResourceInfo*> aliasingInfos;
+    /// Resources that have been placed in the allocation, sorted by offset (lowest first). This is used to find free spots in the
+    /// allocation for new resources.
+    Vec<ResourceInfo*> placedByOffset;
+    aliasingInfos.reserve(physicalResourceInfos.size());
+    placedByOffset.reserve(physicalResourceInfos.size());
+
+    for (auto& res : physicalResourceInfos) {
+      if (!res.lifetime.blocked) {
+        aliasingInfos.push_back(&res);
+      }
+    }
+
+    constexpr size_t MB64 = 64ull * 1024ull * 1024ull;
+
+    // We want to place the longest lived resources first, so we can try to alias the shorter lived ones into them.
+    std::sort(aliasingInfos.begin(), aliasingInfos.end(), [](const ResourceInfo* a, const ResourceInfo* b) {
+      auto lifetime = a->lifetime.lastUsedPass() - a->lifetime.firstUsedPass();
+      auto lifetimeB = b->lifetime.lastUsedPass() - b->lifetime.firstUsedPass();
+
+      return lifetime > lifetimeB;
+    });
+
+    for (size_t i = 0; i < aliasingInfos.size(); ++i) {
+      auto& res = *aliasingInfos[i];
+
+      auto gpuAlloc = res.isBufferLike()
+                          ? rhi::RHI::get().getAllocInfo(
+                                rhi::BufferCreateInfo{res.bufferInfo.size, res.bufferInfo.usage, res.bufferInfo.type, res.name.c_str()})
+                          : rhi::RHI::get().getAllocInfo(rhi::ImageCreateInfo{rhi::ImageDim::e2D, res.format, res.size, res.imageUsage,
+                                                                              res.mipLevels, res.layers, res.name.c_str()});
+
+      res.allocInfo.alloc = 0;
+      res.allocInfo.offset = 0;
+      res.allocInfo.size = gpuAlloc.size;
+
+      for (auto placed : placedByOffset) {
+        if (placed->allocInfo.alloc > res.allocInfo.alloc) {
+          break; // No more placed resources in the same allocation, we can place this one here.
+        }
+
+        // If we can combine, we needn't adjust the offset as they do not collide.
+        if (res.lifetime.canCombineWith(placed->lifetime)) {
+          continue;
+        }
+
+        size_t start = res.allocInfo.offset;
+        size_t end = start + res.allocInfo.size;
+
+        size_t endB = placed->allocInfo.offset + placed->allocInfo.size;
+
+        auto overlaps = [](size_t startA, size_t endA, size_t startB, size_t endB) { return (startA < endB) && (startB < endA); };
+
+        if (overlaps(start, end, placed->allocInfo.offset, endB)) {
+          res.allocInfo.offset = roundToAlignment(endB, gpuAlloc.alignment);
+
+          // if (res.allocInfo.offset + res.allocInfo.size > MB64) {
+          //   ++res.allocInfo.alloc;
+          //   res.allocInfo.offset = 0;
+          // }
+        } else {
+          break; // Found a slot of it
+        }
+      }
+
+      // Find out where to insert this resource in the placedByOffset vector, so that it remains sorted by offset.
+      auto it = std::lower_bound(placedByOffset.begin(), placedByOffset.end(), &res, [](const ResourceInfo* a, const ResourceInfo* b) {
+        return a->allocInfo.alloc < b->allocInfo.alloc ||
+               (a->allocInfo.alloc == b->allocInfo.alloc && a->allocInfo.offset < b->allocInfo.offset);
+      });
+
+      placedByOffset.insert(it, &res);
+    }
+
+#ifndef NDEBUG
+    for (const auto infoPtr : aliasingInfos) {
+      auto& info = *infoPtr;
+
+      size_t absoluteOffset = info.allocInfo.alloc * MB64 + info.allocInfo.offset;
+
+      graph->aliasMap.items.push_back(
+          {info.name, info.lifetime.firstUsedPass(), info.lifetime.lastUsedPass(), absoluteOffset, info.allocInfo.size});
+      graph->aliasMap.totalSize = std::max(graph->aliasMap.totalSize, absoluteOffset + info.allocInfo.size);
+    }
+#endif
   }
 
   void RenderGraphBuilder::buildResources() {
     auto& rhi = rhi::RHI::get();
+
     auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
 
     auto& resources = graph->resources;
-    resources.images.clear();
-    resources.buffers.clear();
-    resources.nameToImage.clear();
-    resources.nameToBuffer.clear();
-    resources.imageHasHistory.clear();
-    resources.swapchainRelativeImages.clear();
-    resources.resolutionRelativeImages.clear();
 
     auto& buffers = resources.buffers;
     auto& images = resources.images;
@@ -433,12 +514,27 @@ namespace kt {
     auto& resolutionRelativeImages = resources.resolutionRelativeImages;
     auto& imageHistory = resources.imageHasHistory;
 
+    Vec<Vec<size_t>> aliasedIndices;
+    Vec<Vec<std::variant<rhi::BufferCreateInfo, rhi::ImageCreateInfo>>> aliasedResourceInfos;
+
     for (const auto& [idx, res] : physicalResourceInfos | std::views::enumerate) {
       if (res.isBufferLike()) {
-        auto result = rhi::Buffer::create({res.bufferInfo.size, res.bufferInfo.usage, res.bufferInfo.type, res.name.c_str()});
-        KT_REQUIRE(result.isOk(), "Failed to create buffer for resource '{}': {}", res.name, result.error());
-        auto& buf = result.value();
-        buffers.push_back(std::move(buf));
+        if (res.allocInfo.alloc == ~0ull) {
+          auto result = rhi::Buffer::create({res.bufferInfo.size, res.bufferInfo.usage, res.bufferInfo.type, res.name.c_str()});
+          KT_REQUIRE(result.isOk(), "Failed to create buffer for resource '{}': {}", res.name, result.error());
+          auto& buf = result.value();
+          buffers.push_back(std::move(buf));
+        } else {
+          if (aliasedIndices.size() <= res.allocInfo.alloc) {
+            aliasedIndices.resize(res.allocInfo.alloc + 1);
+            aliasedResourceInfos.resize(res.allocInfo.alloc + 1);
+          }
+
+          aliasedIndices[res.allocInfo.alloc].push_back(buffers.size());
+          buffers.push_back(rhi::Buffer{}); // Dummy to be filled in later with the aliased buffer.
+          aliasedResourceInfos[res.allocInfo.alloc].push_back(rhi::BufferCreateInfo{
+              res.allocInfo.size, res.bufferInfo.usage, res.bufferInfo.type, res.name.c_str(), {}, res.allocInfo.offset});
+        }
         if (!nameToBuffer.contains(res.name)) // Mapped buffers share a name, we want the index to point to the first one, not the last
           nameToBuffer[res.name] = buffers.size() - 1;
 
@@ -451,12 +547,31 @@ namespace kt {
         }
         KT_DEBUG("Created buffer {} in slot {}", res.name, buffers.size() - 1);
       } else {
-        auto result =
-            rhi::Image::create({rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, res.name.c_str()});
-        KT_REQUIRE(result.isOk(), "Failed to create image for resource '{}': {}", res.name, result.error());
-        auto& img = result.value();
-        images.push_back(std::move(img));
-        if (physicalImageHasHistory[static_cast<size_t>(idx)]) {
+        if (res.allocInfo.alloc == ~0ull) {
+          auto result =
+              rhi::Image::create({rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, res.name.c_str()});
+          KT_REQUIRE(result.isOk(), "Failed to create image for resource '{}': {}", res.name, result.error());
+          auto& img = result.value();
+          images.push_back(std::move(img));
+        } else {
+          if (aliasedIndices.size() <= res.allocInfo.alloc) {
+            aliasedIndices.resize(res.allocInfo.alloc + 1);
+            aliasedResourceInfos.resize(res.allocInfo.alloc + 1);
+          }
+
+          aliasedIndices[res.allocInfo.alloc].push_back(images.size());
+          images.push_back(rhi::Image{}); // Dummy to be filled in later with the aliased image.
+          aliasedResourceInfos[res.allocInfo.alloc].push_back(rhi::ImageCreateInfo{rhi::ImageDim::e2D,
+                                                                                   res.format,
+                                                                                   res.size,
+                                                                                   res.imageUsage,
+                                                                                   res.mipLevels,
+                                                                                   res.layers,
+                                                                                   res.name.c_str(),
+                                                                                   {},
+                                                                                   res.allocInfo.offset});
+        }
+        if (physicalImageHasHistory[static_cast<size_t>(idx)]) { // History images can't be aliased, so we're safe to directly access.
           imageHistory.push_back(true);
 
           if (res.imageUsage.has(rhi::ImageUsage::RenderTarget)) {
@@ -498,6 +613,26 @@ namespace kt {
 
     cmd.end();
 
-    rhi.submitGraphicsCmd(cmd);
+    graph->waitFor(rhi.submitGraphicsCmd(cmd));
+
+    for (size_t i = 0; i < aliasedResourceInfos.size(); ++i) {
+      if (aliasedResourceInfos[i].empty())
+        continue;
+
+      auto result = rhi.createAliasedResources(aliasedResourceInfos[i]);
+      if (result.isError()) {
+        _com_error err(result.error());
+        KT_ABORT("Failed to create aliased resources: {}", err.ErrorMessage());
+      }
+      auto& createdResources = result.value();
+
+      for (size_t j = 0; j < createdResources.size(); ++j) {
+        if (std::holds_alternative<rhi::Buffer>(createdResources[j])) {
+          buffers[aliasedIndices[i][j]] = std::move(std::get<rhi::Buffer>(createdResources[j]));
+        } else if (std::holds_alternative<rhi::Image>(createdResources[j])) {
+          images[aliasedIndices[i][j]] = std::move(std::get<rhi::Image>(createdResources[j]));
+        }
+      }
+    }
   }
 } // namespace kt

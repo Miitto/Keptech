@@ -6,6 +6,8 @@ namespace kt::phys {
     JPH_ASSERT(inLayer < Layers::NUM_LAYERS);
     return JPH::BroadPhaseLayer(static_cast<JPH::uint8>(inLayer));
   }
+
+#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
   const char* BPLayerInterface::GetBroadPhaseLayerName(JPH::BroadPhaseLayer inLayer) const {
     switch (inLayer.GetValue()) {
     case BroadPhaseLayers::eNonMoving:
@@ -17,6 +19,7 @@ namespace kt::phys {
       return "Unknown";
     }
   }
+#endif
 
   bool ObjectVsBroadPhaseLayerFilter::ShouldCollide(JPH::ObjectLayer inLayer1, JPH::BroadPhaseLayer inLayer2) const {
     return inLayer1 | inLayer2.GetValue();

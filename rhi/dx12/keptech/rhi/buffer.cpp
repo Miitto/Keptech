@@ -95,13 +95,18 @@ namespace kt::rhi {
       }
 #endif
 
+      self.resource->Release();
+
+      self.resource = nullptr;
       self.allocation.reset();
     }
   }
-  Buffer::operator ID3D12Resource*() const { return allocation ? allocation->GetResource() : nullptr; }
+  Buffer::operator ID3D12Resource*() const { return resource; }
 
-  Buffer::Buffer(Buffer&& other) noexcept : BufferBase(std::move(other)), mapPtr(other.mapPtr), allocation(std::move(other.allocation)) {
+  Buffer::Buffer(Buffer&& other) noexcept
+      : BufferBase(std::move(other)), mapPtr(other.mapPtr), allocation(std::move(other.allocation)), resource(other.resource) {
     other.mapPtr = nullptr;
+    other.resource = nullptr;
   }
 
   Buffer& Buffer::operator=(Buffer&& other) noexcept {
@@ -110,8 +115,10 @@ namespace kt::rhi {
 
       mapPtr = other.mapPtr;
       allocation = std::move(other.allocation);
+      resource = other.resource;
 
       other.mapPtr = nullptr;
+      other.resource = nullptr;
     }
     return *this;
   }
@@ -120,7 +127,8 @@ namespace kt::rhi {
   Allocation&& Buffer::dxTakeAllocation() { return std::move(allocation); }
 
   Buffer::Buffer(std::string name, size_t size, Bitflag<BufferUsage> usage, BufferType type, Allocation allocation)
-      : BufferBase(std::move(name), size, usage, type), allocation(allocation) {
+      : BufferBase(std::move(name), size, usage, type), allocation(allocation), resource(allocation->GetResource()) {
+    resource->AddRef();
     if (type != BufferType::Default) {
       CD3DX12_RANGE readRange(0, 0);
       if (type == BufferType::Readback) {
@@ -133,9 +141,7 @@ namespace kt::rhi {
     }
   }
 
-  ID3D12Resource* Buffer::operator->() const { return allocation->GetResource(); }
+  ID3D12Resource* Buffer::operator->() const { return resource; }
 
-  BufferBase::operator BufferRef(this const Buffer& self) {
-    return BufferRef(self.name.c_str(), self.allocation ? self.allocation->GetResource() : nullptr, self._size, self.mapPtr);
-  }
+  BufferBase::operator BufferRef(this const Buffer& self) { return BufferRef(self.name.c_str(), self.resource, self._size, self.mapPtr); }
 } // namespace kt::rhi

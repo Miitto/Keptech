@@ -29,10 +29,12 @@ namespace kt::rhi {
     /// @param arrayLayers The number of array layers for the image. Must be at least 1.
     /// @param name An optional name for the image, useful for debugging and profiling.
     /// @param flags Additional flags for the image creation.
+    /// @param offset The offset of the image in the allocation. Only used when using resource aliasing. Default is 0.
     constexpr ImageCreateInfo(ImageDim imageDim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mipLevels = 1,
-                              uint32_t arrayLayers = 1, const char* name = nullptr, Bitflag<ImageCreateFlags> flags = {}) noexcept
+                              uint32_t arrayLayers = 1, const char* name = nullptr, Bitflag<ImageCreateFlags> flags = {},
+                              size_t offset = 0) noexcept
         : imageDim(imageDim), format(format), extent(extent), usage(usage), mipLevels(mipLevels), arrayLayers(arrayLayers), name(name),
-          flags(flags) {}
+          flags(flags), offset(offset) {}
 
     ImageDim getImageDim() const noexcept { return imageDim; }
 
@@ -59,6 +61,8 @@ namespace kt::rhi {
 
     Bitflag<ImageCreateFlags> getFlags() const noexcept { return flags; }
 
+    size_t getOffset() const noexcept { return offset; }
+
   private:
     ImageDim imageDim;
     ImageFormat format;
@@ -68,6 +72,7 @@ namespace kt::rhi {
     uint32_t arrayLayers;
     const char* name = nullptr;
     Bitflag<ImageCreateFlags> flags{};
+    size_t offset = 0;
   };
 } // namespace kt::rhi
 

@@ -29,20 +29,20 @@ function(compile_shader target)
   foreach(source ${arg_SOURCES})
     set(IN_FILE ${BASE_DIR}/${source}.slang)
     if (arg_OUTPUT_DIR)
-      set(OUT_HEADER ${CMAKE_BINARY_DIR}/shaders/gen/shaders/${arg_OUTPUT_DIR}/${source}.h)
-      set(OUT_SOURCE ${CMAKE_BINARY_DIR}/shaders/gen/shaders/${arg_OUTPUT_DIR}/${source}.cpp)
+      set(OUT_HEADER ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${arg_OUTPUT_DIR}/${source}.h)
+      set(OUT_SOURCE ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${arg_OUTPUT_DIR}/${source}.cpp)
     else()
-      set(OUT_HEADER ${CMAKE_BINARY_DIR}/shaders/gen/shaders/${source}.h)
-      set(OUT_SOURCE ${CMAKE_BINARY_DIR}/shaders/gen/shaders/${source}.cpp)
+      set(OUT_HEADER ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${source}.h)
+      set(OUT_SOURCE ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${source}.cpp)
     endif()
 
     add_custom_command(
       OUTPUT ${OUT_HEADER} ${OUT_SOURCE}
       DEPENDS ${IN_FILE} ${KT_LIB_SHADER_FILES} Keptech_shader_embedder
       COMMAND Keptech_shader_embedder ${source} ${arg_NAMESPACE} ${IN_FILE} ${OUT_HEADER} ${OUT_SOURCE}
-      $<$<CONFIG:DEBUG>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RELWITHDEBINFO>:${KT_SHADER_OPT_LEVEL_RELEASE}>$<$<CONFIG:RELEASE>:${KT_SHADER_OPT_LEVEL_RELEASE}>
-      $<$<CONFIG:DEBUG>:d>$<$<CONFIG:RELWITHDEBINFO>:d>
-      COMMENT "Compiling shader [$<$<CONFIG:DEBUG>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RELWITHDEBINFO>:${KT_SHADER_OPT_LEVEL_RELEASE}>$<$<CONFIG:RELEASE>:${KT_SHADER_OPT_LEVEL_RELEASE}>] [$<$<CONFIG:DEBUG>:d>$<$<CONFIG:RELWITHDEBINFO>:d>]: ${IN_FILE} -> ${OUT_HEADER}"
+      $<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>>
+      $<$<CONFIG:Debug,RelWithDebInfo>:d>
+      COMMENT "Compiling shader [$<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>] [$<$<CONFIG:Debug,RelWithDebInfo>:d] ${IN_FILE} -> ${OUT_HEADER}"
       VERBATIM
     )
 
@@ -55,7 +55,7 @@ function(compile_shader target)
   add_library(${target}_shaders)
   target_link_libraries(${target}_shaders PUBLIC keptech::shaders)
 
-  target_sources(${target}_shaders PUBLIC FILE_SET HEADERS BASE_DIRS ${CMAKE_BINARY_DIR}/shaders/gen FILES ${OUT_HEADERS} PRIVATE ${OUT_SOURCES})
+  target_sources(${target}_shaders PUBLIC FILE_SET HEADERS BASE_DIRS "${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen" FILES ${OUT_HEADERS} PRIVATE ${OUT_SOURCES})
 
   if (NOT arg_LINK)
     set(arg_LINK PRIVATE)

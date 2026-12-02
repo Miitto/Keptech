@@ -1,5 +1,6 @@
 #include "debug.hpp"
 
+#include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include <imgui/imgui.h>
@@ -32,6 +33,8 @@ namespace kt {
   }
 
   void DebugPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2) {
+    KT_PROFILE_FUNCTION
+
     auto& debugImage = graph.getImage(debugImageIndex);
 
     {
@@ -57,9 +60,8 @@ namespace kt {
           }
           ImGui::EndCombo();
         }
-
-        ImGui::End();
       }
+      ImGui::End();
     }
 
     auto& srcImage = graph.getImage(debugView);

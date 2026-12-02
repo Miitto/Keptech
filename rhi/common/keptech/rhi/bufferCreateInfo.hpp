@@ -16,8 +16,8 @@ namespace kt::rhi {
 
   public:
     constexpr BufferCreateInfo(size_t size, Bitflag<BufferUsage> usage, BufferType type = BufferType::Default, const char* name = nullptr,
-                               Bitflag<BufferCreateFlags> flags = {}) noexcept
-        : size(size), usage(usage), type(type), name(name), flags(flags) {}
+                               Bitflag<BufferCreateFlags> flags = {}, size_t offset = 0) noexcept
+        : size(size), usage(usage), type(type), name(name), flags(flags), offset(offset) {}
 
     [[nodiscard]]
     const char* getName() const noexcept {
@@ -38,12 +38,15 @@ namespace kt::rhi {
 
     Bitflag<BufferCreateFlags> getFlags() const noexcept { return flags; }
 
+    size_t getOffset() const noexcept { return offset; }
+
   private:
     size_t size{};
     Bitflag<BufferUsage> usage = BufferUsage::None;
     BufferType type = BufferType::Default;
     const char* name = nullptr;
     Bitflag<BufferCreateFlags> flags{};
+    size_t offset = 0;
   };
 } // namespace kt::rhi
 

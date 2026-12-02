@@ -28,7 +28,7 @@ namespace kt {
       return queue;
     }
 
-    Vec<PassGroup> buildPassGroups(const Vec<std::unique_ptr<RenderPass>>& passes) {
+    Vec<PassGroup> buildPassGroups(std::span<std::unique_ptr<RenderPass>> passes) {
       QueueType queue = getRawQueue(passes.front()->getQueue());
       Vec<PassGroup> passGroups;
       PassGroup currentGroup{.queue = queue};
@@ -59,6 +59,50 @@ namespace kt {
     }
   } // namespace
 
+  void RenderGraphBuilder::clearBuildState() {
+    for (auto& resource : graph->virtualResources) {
+      resource->reset();
+    }
+
+    graph->graphicsQueuePassCount = 0;
+    graph->computeQueuePassCount = 0;
+    graph->historyFrame = 0;
+
+    graph->passDescriptors.clear();
+    graph->resources = {};
+    graph->passGroups.clear();
+    graph->finalLayouts.clear();
+    graph->activePassCount = 0;
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+      graph->buffersToDrop[i].clear();
+      graph->buffersToUpdate[i].clear();
+    }
+
+    for (auto& pass : graph->passes) {
+      pass->setIndex(~0u);
+
+      pass->barriers.pre.image.clear();
+      pass->barriers.pre.buffer.clear();
+      pass->barriers.post.image.clear();
+      pass->barriers.post.buffer.clear();
+
+      pass->requirements.invalidate.clear();
+      pass->requirements.flush.clear();
+
+      pass->colorAttachments.clear();
+      pass->depthStencilAttachment = {};
+      pass->extentSourceId = {};
+      pass->depthStencilAttachmentLayout = rhi::ImageLayout::Undefined;
+      pass->depthStencilLayout = rhi::ImageLayout::Undefined;
+    }
+
+#ifndef NDEBUG
+    graph->aliasMap.items.clear();
+    graph->aliasMap.totalSize = 0;
+#endif
+  }
+
   void RenderGraphBuilder::build() {
     graph->historyFrame = 0;
 
@@ -71,17 +115,10 @@ namespace kt {
     KT_REQUIRE(swapchainFormat != rhi::ImageFormat::Undefined, "Swapchain format must be set before baking the render graph.");
     KT_REQUIRE(!passes.empty(), "No passes have been added to the render graph. At least one pass must be added before baking.");
 
-    for (auto& resource : graph->virtualResources) {
-      resource->reset();
-    }
+    auto& rhi = RHI::get();
+    rhi.waitGraphicsIdle();
 
-    for (auto& clear : graph->imagesToUpdate) {
-      clear.clear();
-    }
-
-    for (auto& clear : graph->buffersToUpdate) {
-      clear.clear();
-    }
+    clearBuildState();
 
     auto& settings = graph->getSettings();
 
@@ -127,13 +164,12 @@ namespace kt {
 
     buildBarriers();
 
-    auto& rhi = RHI::get();
     buildResources();
 
     buildDescriptors();
 
     bakePasses();
-    graph->passGroups = buildPassGroups(graph->passes);
+    graph->passGroups = buildPassGroups(graph->activePasses());
 
     auto cmds = rhi.allocateGraphicsCommandBuffers(1);
     auto& cmd = cmds.front();
@@ -165,11 +201,14 @@ namespace kt {
       pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
     }
 
+    graph->graphicsQueuePassCount = 0;
+    graph->computeQueuePassCount = 0;
+
     for (const auto& group : graph->passGroups) {
       if (group.queue == QueueType::Graphics) {
-        graph->graphicsQueuePassCount += group.count;
+        ++graph->graphicsQueuePassCount;
       } else if (group.queue == QueueType::AsyncCompute) {
-        graph->computeQueuePassCount += group.count;
+        ++graph->computeQueuePassCount;
       } // Shouldn't be any normal compute queue groups as they have been compacted into the graphics queue groups.
     }
   }
@@ -178,7 +217,6 @@ namespace kt {
     auto& rhi = rhi::RHI::get();
 
     auto& passDescriptors = graph->passDescriptors;
-    passDescriptors.clear();
     passDescriptors.reserve(graph->activePassCount);
     auto& builtResources = graph->resources;
 
@@ -389,13 +427,11 @@ namespace kt {
         sets[frame].write(layout, writes);
       }
 
-      passDescriptors.push_back({.layout = layout, .sets = sets});
+      passDescriptors.push_back({.layout = layout, .sets = std::move(sets)});
     }
   }
 
   void RenderGraphBuilder::bakePasses() {
-    graph->passGroups.clear();
-
     auto& createdResources = graph->resources;
     for (const auto& [idx, passPtr] : graph->activePasses() | std::views::enumerate) {
       auto& pass = *passPtr;
@@ -483,11 +519,6 @@ namespace kt {
       }
 
       pass.extentSourceId = extentSourceId;
-      pass.passInterface = pass.getInterface();
-      pass.buildCb = std::move(pass.getBuildCallback());
-      pass.getClearDepthStencilCb = std::move(pass.getGetClearDepthStencilCallback());
-      pass.getClearColorCb = std::move(pass.getGetClearColorCallback());
-      pass.setDepthStencilLayout(pass.getDepthStencilLayout());
     }
   }
 

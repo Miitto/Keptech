@@ -41,10 +41,18 @@ function(KT_SETUP_WARNINGS TARGET)
   )
 endfunction()
 
+function(KT_SETUP_COMPILE_OPTIONS TARGET)
+  target_compile_options(${TARGET} PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-fdiagnostics-color=always $<$<CONFIG:Debug,RelWithDebInfo>:-g3 -O0> $<$<CONFIG:Release,MinSizeRel,Profile>:-O3>>
+    $<$<CXX_COMPILER_ID:MSVC>:/permissive- $<$<CONFIG:Debug,RelWithDebugInfo>:/ZI> $<$<CONFIG:Release,MinSizeRel,Profile>:/O3>>
+  )
+endfunction()
+
 function(KT_SETUP_TARGET target)
     cmake_parse_arguments(PARSE_ARGV 0 arg "INTERFACE" "" "")
     if (NOT arg_INTERFACE)
         KT_SETUP_WARNINGS(${target})
+        KT_SETUP_COMPILE_OPTIONS(${target})
     endif()
 endfunction()
 
