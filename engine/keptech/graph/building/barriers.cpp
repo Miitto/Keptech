@@ -378,7 +378,7 @@ namespace kt {
         auto& resInfo = resInfos[req.resourceId];
 
         // If this is the first time this aliased resource is used, then it is an aliasing barrier.
-        bool aliasing = res.allocInfo.alloc != 0ull && res.lifetime.firstUsedPass() == idx;
+        bool aliasing = res.allocInfo.alloc != ~0ull && res.lifetime.firstUsedPass() == idx;
 
         bool hOff = needsHandoff(pass.getQueue(), resInfo.queue);
         bool madeBarrier = false;
