@@ -8,6 +8,6 @@ namespace kt::rhi {
   glm::uvec3 ImageBase::getExtent() const { return extent; }
   const std::string& ImageBase::getName() const { return name; }
   Bitflag<ImageUsage> ImageBase::getUsage() const { return usage; }
-  void ImageBase::setTextureIndex(uint64_t index) { textureIndex = index; }
-  uint64_t ImageBase::getTextureIndex() const { return textureIndex; }
+  void ImageBase::setTextureIndex(TextureHandle index) { textureIndex = index; }
+  TextureHandle ImageBase::getTextureIndex() const { return textureIndex; }
 } // namespace kt::rhi

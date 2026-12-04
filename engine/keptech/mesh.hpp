@@ -55,8 +55,8 @@ namespace kt {
     uint32_t meshletVertexCount;
     uint32_t meshletTriangleCount;
 
-    /// Index of the material in the global material buffer
-    Material material;
+    /// Index of the default material in the global material buffer
+    Material defaultMaterial;
     kt::maths::Sphere boundingSphere;
     uint32_t id = ~0u;
   };

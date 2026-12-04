@@ -8,7 +8,6 @@
 #include "keptech/graph/graph.hpp"
 #include "keptech/mesh.hpp"
 
-
 namespace kt {
 
   void DataPass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -28,14 +27,17 @@ namespace kt {
     KT_PROFILE_FUNCTION
 
     auto& scene = Scene::active();
-    auto view = scene.view<Mesh, components::Transform>();
+    auto view = scene.view<Mesh, components::Material, components::Transform>();
     objects.clear();
     Vec<GpuObject> gpuObjects;
     gpuObjects.reserve(view.size_hint());
     objects.reserve(view.size_hint());
-    for (const auto& [entity, mesh, transform] : view.each()) {
-      for (auto& submesh : mesh.getSubmeshes()) {
-        gpuObjects.push_back({.modelMatrix = transform.getGlobal(), .meshIndex = submesh.id, .materialIndex = submesh.material.id});
+    for (const auto& [entity, mesh, material, transform] : view.each()) {
+      for (auto [idxI, submesh] : mesh.getSubmeshes() | std::views::enumerate) {
+        size_t idx = static_cast<size_t>(idxI);
+        gpuObjects.push_back({.modelMatrix = transform.getGlobal(),
+                              .meshIndex = submesh.id,
+                              .materialIndex = material.size() > idx ? material[idx].id : submesh.defaultMaterial.id});
         auto s = submesh;
         s.boundingSphere = s.boundingSphere.apply(transform.getGlobal());
         objects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
@@ -69,7 +71,6 @@ namespace kt {
       if (objectBuffer.size() < objectBufferSize) {
         graph.reallocateBuffer(objectsIndex, objectBufferSize, false);
       }
-      memcpy(objectBuffer.mapping(), gpuObjects.data(), objectBufferSize);
     }
     auto& objectBuffer = graph.getFrameBuffer(objectsIndex);
     memcpy(objectBuffer.mapping(), gpuObjects.data(), objectBufferSize);

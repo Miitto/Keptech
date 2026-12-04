@@ -26,13 +26,10 @@ public struct DeferredOutput {
 public bool valid<T>(DescriptorHandle<T> handle)
     where T : IOpaqueDescriptor {
   __target_switch {
+  case hlsl:
   case spirv: {
-    uint64_t handleValue = reinterpret<uint64_t>(handle);
-    return handleValue != ~0u;
-  }
-  case hlsl: {
-    uint64_t handleValue = reinterpret<uint64_t>(handle);
-    return handleValue != ~0u;
+    uint2 handleValue = reinterpret<uint2>(handle);
+    return handleValue.x != -1 && (T::kind != DescriptorKind::CombinedTextureSampler || handleValue.y != -1);
   }
   default: {
     static_assert(false, "DescriptorHandle is only supported on SPIR-V targets.");

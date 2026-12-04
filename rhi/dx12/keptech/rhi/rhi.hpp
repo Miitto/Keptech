@@ -102,7 +102,7 @@ namespace kt::rhi {
 
     DescriptorHeap<uint16_t> rtvHeap;
     DescriptorHeap<uint16_t> dsvHeap;
-    DescriptorHeap<uint64_t> cbvSrvUavHeap;
+    DescriptorHeap<uint32_t> cbvSrvUavHeap;
     DescriptorHeap<uint16_t> samplerHeap;
 
     ComPtr<ID3D12CommandSignature> drawIndirectSignature;

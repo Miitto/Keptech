@@ -126,10 +126,24 @@ namespace kt {
     auto& position = graph.getImage(positionIndex);
     auto& depth = graph.getImage(depthIndex);
 
+    if (drawCommandCount == 0) {
+      cmd.clearColorImage(albedo, {0, 0, 0, 1});
+      cmd.clearColorImage(normal, {0, 0, 0, 1});
+      cmd.clearColorImage(material, {0, 0, 0, 1});
+      cmd.clearColorImage(emissive, {0, 0, 0, 1});
+      cmd.clearColorImage(position, {0, 0, 0, 1});
+      cmd.clearDepthStencilImage(depth, 1.0f, 0);
+      return;
+    }
+
     cmd.bindGraphicsPipeline(pipeline);
-    cmd.bindGraphicsDescriptorSet(set);
     cmd.setViewport({static_cast<float>(framebufferSize.x), static_cast<float>(framebufferSize.y)});
     cmd.setScissor({framebufferSize.x, framebufferSize.y});
+
+    auto& buffers = kt::Buffers::get();
+
+    cmd.bindGraphicsDescriptorSet(set);
+    cmd.bindGraphicsDescriptorSet(buffers.descriptor, 1);
 
     std::array<rhi::CommandBuffer::ColorAttachmentDesc, 5> colorAttachments = {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = albedo, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
@@ -141,7 +155,6 @@ namespace kt {
     cmd.beginRendering(colorAttachments, rhi::CommandBuffer::DepthStencilAttachmentDesc{
                                              .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 1.0f, .clearStencil = 0});
 
-    auto& buffers = kt::Buffers::get();
     std::array<rhi::CommandBuffer::VertexBufferBinding, 2> vertexBindings = {
         rhi::CommandBuffer::VertexBufferBinding{.buffer = buffers.positions, .stride = sizeof(glm::vec3), .offset = 0},
         rhi::CommandBuffer::VertexBufferBinding{.buffer = buffers.vertexAttribs, .stride = sizeof(kt::VertexAttribs), .offset = 0},

@@ -122,7 +122,7 @@ namespace kt::rhi {
         }
       }
 
-      if (self.textureIndex != UINT64_MAX) {
+      if (self.textureIndex) {
         RHI::get().dxFreeSampledImage(self);
       }
 

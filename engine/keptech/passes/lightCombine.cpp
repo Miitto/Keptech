@@ -93,7 +93,7 @@ namespace kt {
 
     struct PushConstants {
       glm::vec2 invViewportSize;
-      uint64_t integratedBrdf;
+      rhi::TextureHandle integratedBrdf;
     } pushConstants{
         .invViewportSize = glm::vec2(1.0f) / glm::vec2(framebufferSize),
         .integratedBrdf = integratedBrdf.getTextureIndex(),

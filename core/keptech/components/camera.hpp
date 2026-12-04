@@ -34,9 +34,9 @@ namespace kt::components {
       glm::mat4 invViewMatrix{};
       glm::mat4 invViewProjectionMatrix{};
       maths::Frustum frustum{};
-      uint64_t envMapIndex = ~0ull;
-      uint64_t envMapIrrIndex = ~0ull;
-      uint64_t envMapPreFilterIndex = ~0ull;
+      glm::uvec2 envMapIndex = {-1u, -1u};
+      glm::uvec2 envMapIrrIndex = {-1u, -1u};
+      glm::uvec2 envMapPreFilterIndex = {-1u, -1u};
     };
 
     struct Params {

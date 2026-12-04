@@ -3,6 +3,7 @@
 #include "glm/ext/vector_uint3.hpp"
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "keptech/rhi/imageFormat.hpp"
+#include "keptech/rhi/textureHandle.hpp"
 #include <d3d12.h>
 #include <wrl/client.h>
 
@@ -13,7 +14,7 @@ namespace kt::rhi {
   public:
     ImageRef() = default;
     ImageRef(const char* name, ID3D12Resource* resource, ImageDim dimension, ImageFormat format, glm::uvec3 extent, uint32_t mips,
-             uint32_t layers, D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {}, uint64_t texIndex = ~0ul)
+             uint32_t layers, D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {}, TextureHandle texIndex = TextureHandle::invalid())
         : name(name), resource(resource), dimension(dimension), _format(format), _mips(mips), _layers(layers), _extent(extent),
           rtvDsvHandle(rtvDsvHandle), texIndex(texIndex) {}
     ImageRef(const ImageRef&) = default;
@@ -32,7 +33,7 @@ namespace kt::rhi {
 
     bool valid() const { return resource != nullptr; }
 
-    uint64_t getTextureIndex() const { return texIndex; }
+    TextureHandle getTextureIndex() const { return texIndex; }
 
     D3D12_CPU_DESCRIPTOR_HANDLE dxGetRtvDsvHandle() const { return rtvDsvHandle; }
 
@@ -47,6 +48,6 @@ namespace kt::rhi {
     uint32_t _layers = 1;
     glm::uvec3 _extent{};
     D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle{};
-    uint64_t texIndex = ~0ul;
+    TextureHandle texIndex = TextureHandle::invalid();
   };
 } // namespace kt::rhi

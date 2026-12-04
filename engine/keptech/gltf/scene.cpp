@@ -17,6 +17,15 @@ namespace kt::gltf {
 
       if (node.meshIndex != ~0u) {
         entity.addComponent<Mesh>(meshes[node.meshIndex]);
+
+        Vec<Material> materials;
+        auto& mesh = meshes[node.meshIndex];
+        materials.reserve(mesh.getSubmeshes().size());
+        for (auto& submesh : mesh.getSubmeshes()) {
+          materials.push_back(submesh.defaultMaterial);
+        }
+
+        entity.addComponent<components::Material>(std::move(materials));
       }
 
       for (auto& child : node.children) {

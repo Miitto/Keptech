@@ -1,8 +1,11 @@
 #pragma once
 
 #include "keptech/rhi/imageRef.hpp"
+#include "keptech/rhi/sync.hpp"
+#include "keptech/std/vec.hpp"
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
+#include <span>
 
 namespace kt::rhi {
   class Image;
@@ -12,12 +15,14 @@ namespace kt::rhi {
 namespace kt {
   enum class AlphaMode : uint8_t { Opaque, Mask, Blend };
 
+  struct GpuMaterial;
+
   struct Material {
-    rhi::ImageRef albedo;
-    rhi::ImageRef bump;
-    rhi::ImageRef emissive;
-    rhi::ImageRef metRough;
-    rhi::ImageRef ao;
+    rhi::ImageRef albedo{};
+    rhi::ImageRef bump{};
+    rhi::ImageRef emissive{};
+    rhi::ImageRef metRough{};
+    rhi::ImageRef ao{};
     glm::vec4 albedoFactor;
     glm::vec3 emissiveFactor;
     float metFactor = 0.f;
@@ -27,20 +32,25 @@ namespace kt {
     AlphaMode alphaMode = AlphaMode::Opaque;
     bool doubleSided = false;
     uint32_t id = ~0u;
+
+    rhi::CopyWaitValue upload();
+    static rhi::CopyWaitValue upload(std::span<Material> materials);
+
+    GpuMaterial toGpu() const;
   };
 
   namespace components {
-    using Material = Material;
+    using Material = Vec<Material>;
   }
 
   struct GpuMaterial {
-    uint64_t albedo = 0;
-    uint64_t bump = 0;
-    uint64_t emissive = 0;
-    uint64_t metRough = 0;
-    uint64_t ao = 0;
-    glm::vec4 albedoFactor;
-    glm::vec3 emissiveFactor;
+    rhi::TextureHandle albedo = rhi::TextureHandle::invalid();
+    rhi::TextureHandle bump = rhi::TextureHandle::invalid();
+    rhi::TextureHandle emissive = rhi::TextureHandle::invalid();
+    rhi::TextureHandle metRough = rhi::TextureHandle::invalid();
+    rhi::TextureHandle ao = rhi::TextureHandle::invalid();
+    glm::vec4 albedoFactor{1.f, 1.f, 1.f, 1.f};
+    glm::vec3 emissiveFactor{};
     float metFactor = 0.f;
     float roughFactor = 0.5f;
     float specFactor = 1.f;

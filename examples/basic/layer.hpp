@@ -55,9 +55,37 @@ public:
 
     dataPass.setEnvironmentMap(envMap);
 
-    auto sphere = scene.createEntity("Sphere");
+    auto sphereMesh = sphereUpload.scene.meshes[0];
 
-    sphereUpload.scene.addToEcsScene(scene, sphere.getHandle());
+    auto createSphere = [&](std::string name, glm::vec3 position, const kt::Material& material) {
+      auto entity = scene.createEntity(name);
+      entity.addComponent<kt::components::Transform>().getLocalMut().setPosition(position);
+      entity.addComponent<kt::Mesh>(sphereMesh);
+      kt::Vec<kt::Material> materialVec{material};
+      entity.addComponent<kt::components::Material>(materialVec);
+    };
+
+    auto createMaterial = [&](glm::vec4 albedo, float metallic, float roughness) {
+      kt::Material material{};
+      material.albedoFactor = albedo;
+      material.metFactor = metallic;
+      material.roughFactor = roughness;
+      return material;
+    };
+
+    std::array<kt::Material, 4> materials = {
+        createMaterial(glm::vec4{1.f, 0.f, 0.f, 1.f}, 0.0f, 0.5f),
+        createMaterial(glm::vec4{0.f, 1.f, 0.f, 1.f}, 0.5f, 0.5f),
+        createMaterial(glm::vec4{0.f, 0.f, 1.f, 1.f}, 1.0f, 0.5f),
+        createMaterial(glm::vec4{1.f, 1.f, 0.f, 1.f}, 0.5f, 0.1f),
+    };
+
+    kt::Material::upload(materials);
+
+    createSphere("Red Sphere", glm::vec3{-1.f, -1.f, 0.f}, materials[0]);
+    createSphere("Green Sphere", glm::vec3{1.f, -1.f, 0.f}, materials[1]);
+    createSphere("Blue Sphere", glm::vec3{-1.f, 1.f, 0.f}, materials[2]);
+    createSphere("Yellow Sphere", glm::vec3{1.f, 1.f, 0.f}, materials[3]);
 
     // Create an entity for a point light.
     lightEntity = scene.createEntity("Point Light");

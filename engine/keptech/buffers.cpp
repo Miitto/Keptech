@@ -1,6 +1,8 @@
 #include "buffers.hpp"
+#include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/descriptorInfo.hpp"
 #include "keptech/rhi/rhi.hpp"
+#include "keptech/rhi/rhi_impl.hpp"
 
 namespace kt {
   Buffers Buffers::instance;
@@ -79,6 +81,23 @@ namespace kt {
     reallocateMeshletTriangles(1000);
     reallocateSubmeshes(1000);
     reallocateMaterials(100);
+
+    rhi.oneshotCopy([&](rhi::CommandBuffer& cmd) -> rhi::SubmittedResources {
+      auto stagingRes =
+          rhi::Buffer::create({sizeof(GpuMaterial), rhi::BufferUsage::TransferSrc, rhi::BufferType::Staging, "KT Material Staging"});
+      KT_ASSERT(stagingRes, "Failed to create staging buffer for materials: {}", stagingRes.error());
+      auto stagingBuffer = std::move(stagingRes.value());
+
+      GpuMaterial defaultMaterial{};
+
+      memcpy(stagingBuffer.mapping(), &defaultMaterial, sizeof(GpuMaterial));
+
+      cmd.copyBufferRegion(materials, stagingBuffer, 0, 0, sizeof(GpuMaterial));
+
+      Vec<rhi::Buffer> buffersToCopy;
+      buffersToCopy.push_back(std::move(stagingBuffer));
+      return rhi::SubmittedResources{std::move(buffersToCopy)};
+    });
   }
 
   R<glm::vec3> Buffers::reallocatePositions(size_t newSize) {

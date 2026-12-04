@@ -15,6 +15,7 @@ target_sources(Keptech
     input.cpp
     ktxImageFile.cpp
     main.cpp
+    material.cpp
     stbCubeImageFile.cpp
     stbImageFile.cpp
 )

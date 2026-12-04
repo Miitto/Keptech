@@ -64,43 +64,9 @@ namespace kt::rhi {
       return imageRes.error();
     }
 
-    size_t index = self.m.cbvSrvUavHeap.count++;
-
     self.m.loadedTextures.push_back(std::move(imageRes.value()));
 
     auto& img = self.m.loadedTextures.back();
-
-    CD3DX12_CPU_DESCRIPTOR_HANDLE srvHandle =
-        CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
-                                      static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
-
-    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{
-        .Format = raw(img.format()),
-        .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-    };
-
-    switch (img.dim()) {
-    case ImageDim::e1D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
-      srvDesc.Texture1D.MipLevels = img.mips();
-      break;
-    case ImageDim::e2D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-      srvDesc.Texture2D.MipLevels = img.mips();
-      break;
-    case ImageDim::e3D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-      srvDesc.Texture3D.MipLevels = img.mips();
-      break;
-    case ImageDim::eCube:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-      srvDesc.TextureCube.MipLevels = img.mips();
-      break;
-    }
-
-    self.m.device->CreateShaderResourceView(img.dxresource().Get(), &srvDesc, srvHandle);
-
-    img.setTextureIndex(index);
 
     return static_cast<ImageRef>(img);
   }
@@ -179,7 +145,7 @@ namespace kt::rhi {
       return;
     }
 
-    uint64_t startIndex = set.dxGetHeapOffset();
+    uint32_t startIndex = set.dxGetHeapOffset();
     uint32_t count = set.dxGetCount();
 
     self.m.cbvSrvUavHeap.freeRanges.push_back({startIndex, count});
@@ -622,7 +588,7 @@ namespace kt::rhi {
   }
 
   void RHI::dxRegisterSampledImage(rhi::Image& img) {
-    if (img.getTextureIndex() != UINT64_MAX) {
+    if (img.getTextureIndex()) {
       DX_WARN("Image {} is already registered as a sampled image", img.getName());
       return;
     }
@@ -737,12 +703,12 @@ namespace kt::rhi {
 
   void RHI::dxUpdateSampledImage(rhi::Image& img) {
     DX_ASSERT(img.getUsage().has(kt::rhi::ImageUsage::Sampled), "Image {} is not a sampled img", img.getName());
-    DX_ASSERT(img.getTextureIndex() != UINT64_MAX, "Image {} is not registered as a sampled img", img.getName());
+    DX_ASSERT(img.getTextureIndex(), "Image {} is not registered as a sampled img", img.getName());
 
     auto index = img.getTextureIndex();
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE srvHandle =
-        CD3DX12_CPU_DESCRIPTOR_HANDLE(m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
+        CD3DX12_CPU_DESCRIPTOR_HANDLE(m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index.textureIndex()),
                                       static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
 
     auto format = raw(img.format());
@@ -839,11 +805,11 @@ namespace kt::rhi {
   }
 
   void RHI::dxFreeSampledImage(rhi::Image& img) {
-    DX_ASSERT(img.getTextureIndex() != UINT64_MAX, "Image {} is not registered as a sampled img", img.getName());
-    uint64_t freedIndex = img.getTextureIndex();
-    img.setTextureIndex(UINT64_MAX);
+    DX_ASSERT(img.getTextureIndex() != rhi::TextureHandle::invalid(), "Image {} is not registered as a sampled img", img.getName());
+    auto freedIndex = img.getTextureIndex();
+    img.setTextureIndex(rhi::TextureHandle::invalid());
 
-    m.cbvSrvUavHeap.freeRanges.push_back({freedIndex, 1});
+    m.cbvSrvUavHeap.freeRanges.push_back({freedIndex.textureIndex(), 1});
 
     packCbvSrvUavHeapFreeRanges();
   }

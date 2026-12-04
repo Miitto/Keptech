@@ -57,40 +57,34 @@ kt::DeferredOutput frag(VertexOutput input) {
   kt::DeferredOutput output;
 
   float3 normalSample = float3(0.f, 0.f, 1.f);
-  if (input.materialIndex != ~0u) {
-    kt::Material mat = engineBuffers.materials[input.materialIndex];
+  kt::Material mat = engineBuffers.materials[input.materialIndex];
 
-    float2 uv = float2(input.uvX, input.uvY);
+  float2 uv = float2(input.uvX, input.uvY);
 
-    output.albedo = mat.albedoFactor;
-    output.metallicRoughness = float4(mat.metFactor, mat.roughFactor, 0.f, 1.f);
-    output.emissiveAo = float4(mat.emissiveFactor, 1.f);
+  output.albedo = mat.albedoFactor;
+  output.metallicRoughness = float4(mat.metFactor, mat.roughFactor, 0.f, 1.f);
+  output.emissiveAo = float4(mat.emissiveFactor, 1.f);
 
-    if (kt::valid(mat.albedo)) {
-      output.albedo *= mat.albedo.Sample(kt::samplers::linearRepeat, uv);
-    }
+  if (kt::valid(mat.albedo)) {
+    output.albedo *= mat.albedo.Sample(kt::samplers::linearRepeat, uv);
+  }
 
-    if (output.albedo.a < mat.alphaCutoff) {
-      discard;
-    }
+  if (output.albedo.a < mat.alphaCutoff) {
+    discard;
+  }
 
-    if (kt::valid(mat.bump)) {
-      normalSample = mat.bump.Sample(kt::samplers::linearRepeat, uv).xyz * 2.0 - 1.0;
-    }
+  if (kt::valid(mat.bump)) {
+    normalSample = mat.bump.Sample(kt::samplers::linearRepeat, uv).xyz * 2.0 - 1.0;
+  }
 
-    if (kt::valid(mat.emissive)) {
-      output.emissiveAo.rgb *= mat.emissive.Sample(kt::samplers::linearRepeat, uv).rgb;
-    }
+  if (kt::valid(mat.emissive)) {
+    output.emissiveAo.rgb *= mat.emissive.Sample(kt::samplers::linearRepeat, uv).rgb;
+  }
 
-    if (kt::valid(mat.metRough)) {
-      float4 metallicRoughnessSample = mat.metRough.Sample(kt::samplers::linearRepeat, uv);
-      output.metallicRoughness.r *= metallicRoughnessSample.b;
-      output.metallicRoughness.g *= metallicRoughnessSample.g;
-    }
-  } else {
-    output.albedo = float4(1.f, 1.f, 1.f, 1.f);
-    output.metallicRoughness = float4(1.0f, 0.0f, 0.f, 1.f);
-    output.emissiveAo = float4(0.f, 0.f, 0.f, 1.f);
+  if (kt::valid(mat.metRough)) {
+    float4 metallicRoughnessSample = mat.metRough.Sample(kt::samplers::linearRepeat, uv);
+    output.metallicRoughness.r *= metallicRoughnessSample.b;
+    output.metallicRoughness.g *= metallicRoughnessSample.g;
   }
 
   float3x3 TBN = float3x3(normalize(input.tangent), normalize(input.bitangent), normalize(input.normal));

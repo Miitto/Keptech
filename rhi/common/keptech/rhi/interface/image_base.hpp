@@ -3,6 +3,7 @@
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/result.hpp"
+#include "keptech/rhi/textureHandle.hpp"
 
 namespace kt::rhi {
   class Image;
@@ -19,8 +20,8 @@ namespace kt::rhi {
     glm::uvec3 getExtent() const;
     const std::string& getName() const;
     Bitflag<ImageUsage> getUsage() const;
-    void setTextureIndex(uint64_t index);
-    uint64_t getTextureIndex() const;
+    void setTextureIndex(TextureHandle index);
+    TextureHandle getTextureIndex() const;
 
     void setName(this Image& self, const std::string& newName);
 
@@ -59,7 +60,7 @@ namespace kt::rhi {
     Bitflag<ImageUsage> usage{};
     uint32_t _mips = 1;
     uint32_t _layers = 1;
-    uint64_t textureIndex = UINT64_MAX;
+    TextureHandle textureIndex = TextureHandle::invalid();
     Bitflag<ImageCreateFlags> _flags = {};
   };
 } // namespace kt::rhi

@@ -523,7 +523,7 @@ namespace kt::rhi {
         .extent = {static_cast<float>(dst.extent().x), static_cast<float>(dst.extent().y)},
         .z = 0.f,
         .level = 0.f,
-        .src = src.getTextureIndex(),
+        .src = src.getTextureIndex().textureIndex(),
     };
 
     DX_ASSERT(pc.src != UINT64_MAX,

@@ -608,10 +608,15 @@ namespace kt::gltf {
             .meshletVertexOffset = static_cast<uint32_t>(in.meshlet.vertexOffset + bufs.meshletVertices.count()),
             .meshletTriangleOffset = static_cast<uint32_t>(in.meshlet.triangleOffset + bufs.meshletTriangles.count()),
             .vertexCount = in.vertex.count,
-            .material = in.materialIndex == ~0u ? Material{} : mats[in.materialIndex],
+            .defaultMaterial = in.materialIndex == ~0u ? Material{} : mats[in.materialIndex],
             .boundingSphere = in.boundingSphere,
             .id = meshId++,
         };
+
+        if (in.materialIndex == ~0u) {
+          submesh.defaultMaterial.id = 0;
+        }
+
         return submesh;
       });
 
