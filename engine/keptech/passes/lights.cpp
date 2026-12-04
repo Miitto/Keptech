@@ -28,7 +28,7 @@ namespace kt {
     self.addTextureInput("kt::albedo");
     self.addTextureInput("kt::normal");
     self.addTextureInput("kt::material");
-    self.addTextureInput("kt::depth");
+    self.addTextureInput("kt::position");
   }
 
   bool LightPass::validate(const RenderPass&, RenderGraph& graph) const {

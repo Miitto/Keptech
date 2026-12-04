@@ -11,7 +11,6 @@
 #include "shaders/keptech/integrateBrdf.h"
 #include "shaders/keptech/lightCombine.h"
 
-
 namespace kt {
 
   void LightCombinePass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -22,6 +21,7 @@ namespace kt {
     self.addTextureInput("kt::normal");
     self.addTextureInput("kt::emissive");
     self.addTextureInput("kt::material");
+    self.addTextureInput("kt::position");
     self.addTextureInput("kt::depth");
     self.addTextureInput("kt::lighting");
   }

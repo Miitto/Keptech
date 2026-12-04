@@ -9,14 +9,12 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/fxaa.h"
 
-
 namespace kt {
 
   void FxaaPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::antialiased", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(srcTexName);
-    self.addTextureInput("kt::depth");
   }
 
   void FxaaPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {

@@ -12,7 +12,6 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/geometry.h"
 
-
 namespace kt {
 
   void GeometryPass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -20,6 +19,7 @@ namespace kt {
     self.addColorOutput("kt::normal", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8_UNORM});
     self.addColorOutput("kt::emissive", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
+    self.addColorOutput("kt::position", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.setDepthStencilOutput("kt::depth", {.format = rhi::ImageFormat::D32_FLOAT});
 
     self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
@@ -50,6 +50,7 @@ namespace kt {
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
     emissiveIndex = graph.getImageIndex("kt::emissive");
+    positionIndex = graph.getImageIndex("kt::position");
     depthIndex = graph.getImageIndex("kt::depth");
     drawCommandsIndex = graph.getBufferIndex("kt::geom::drawCommands");
     cameraIndex = graph.getBufferIndex("kt::camera");
@@ -61,6 +62,7 @@ namespace kt {
           .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
           .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
           .addColorAttachment(kt::rhi::ImageFormat::R8G8_UNORM)
+          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
           .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
           .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
           .setName("Geometry");
@@ -121,6 +123,7 @@ namespace kt {
     auto& normal = graph.getImage(normalIndex);
     auto& material = graph.getImage(materialIndex);
     auto& emissive = graph.getImage(emissiveIndex);
+    auto& position = graph.getImage(positionIndex);
     auto& depth = graph.getImage(depthIndex);
 
     cmd.bindGraphicsPipeline(pipeline);
@@ -128,11 +131,12 @@ namespace kt {
     cmd.setViewport({static_cast<float>(framebufferSize.x), static_cast<float>(framebufferSize.y)});
     cmd.setScissor({framebufferSize.x, framebufferSize.y});
 
-    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 4> colorAttachments = {
+    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 5> colorAttachments = {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = albedo, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = normal, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = material, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = emissive, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
+        rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = position, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
     };
     cmd.beginRendering(colorAttachments, rhi::CommandBuffer::DepthStencilAttachmentDesc{
                                              .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 1.0f, .clearStencil = 0});

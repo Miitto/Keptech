@@ -19,7 +19,7 @@ StructuredBuffer<kt::PointLight> lightBuffer;
 Texture2D<float4> albedoTex;
 Texture2D<float4> normalTex;
 Texture2D<float4> metallicRoughnessTex;
-Texture2D<float> depthTex;
+Texture2D<float3> positionTex;
 
 uniform float2 invViewportSize;
 
@@ -58,11 +58,9 @@ float4 frag(v2f input) : SV_Target {
   let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
   let metallicRoughnessSample = metallicRoughnessTex.Sample(kt::samplers::linearClamp, uv);
   let normalSample = normalTex.Sample(kt::samplers::linearClamp, uv);
-  float depth = depthTex.Sample(kt::samplers::linearClamp, uv).r;
+  let positionSample = positionTex.Sample(kt::samplers::linearClamp, uv);
 
-  float3 ndc = { uv * 2.0 - 1.0, depth };
-  float4 invClip = camera.clipToWorld(float4(ndc, 1.0));
-  float3 world = invClip.xyz / invClip.w;
+  float3 world = positionSample;
 
   let toLight = light.position - world;
 

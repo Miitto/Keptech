@@ -7,6 +7,7 @@ struct VertexOutput {
   float3 tangent : TANGENT0;
   float uvY : TEXCOORD1;
   float3 bitangent : BITANGENT0;
+  float3 worldPosition : POSITION;
   nointerpolation uint materialIndex : MATERIAL_INDEX;
 };
 
@@ -33,6 +34,8 @@ VertexOutput vert(float3 position: POSITION, [vertexBuffer(1)] kt::VertexAttribs
   Object obj = buffers.objects[baseInstance];
 
   let worldPosition = mul(float4(position, 1.0), obj.modelMatrix);
+
+  output.worldPosition = worldPosition.xyz;
 
   output.position = buffers.camera.worldToClip(worldPosition);
   output.uvX = v.uv.x;
@@ -95,6 +98,8 @@ kt::DeferredOutput frag(VertexOutput input) {
 
   output.normal = float4(worldNormal, 1.f);
   output.normal.xyz = output.normal.xyz * 0.5 + 0.5; // We may be in a UNORM format depending on what is supported.
+
+  output.position = float4(input.worldPosition, 1.f);
 
   return output;
 }

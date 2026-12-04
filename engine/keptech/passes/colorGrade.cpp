@@ -15,7 +15,6 @@ namespace kt {
     self.addColorOutput("kt::colorGraded", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(srcTexName);
-    self.addTextureInput("kt::depth");
   }
 
   void ColorGradePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
