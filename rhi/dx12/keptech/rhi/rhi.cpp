@@ -588,7 +588,7 @@ namespace kt::rhi {
   }
 
   void RHI::dxRegisterSampledImage(rhi::Image& img) {
-    if (img.getTextureIndex()) {
+    if (img.getTextureHandle()) {
       DX_WARN("Image {} is already registered as a sampled image", img.getName());
       return;
     }
@@ -703,9 +703,9 @@ namespace kt::rhi {
 
   void RHI::dxUpdateSampledImage(rhi::Image& img) {
     DX_ASSERT(img.getUsage().has(kt::rhi::ImageUsage::Sampled), "Image {} is not a sampled img", img.getName());
-    DX_ASSERT(img.getTextureIndex(), "Image {} is not registered as a sampled img", img.getName());
+    DX_ASSERT(img.getTextureHandle(), "Image {} is not registered as a sampled img", img.getName());
 
-    auto index = img.getTextureIndex();
+    auto index = img.getTextureHandle();
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE srvHandle =
         CD3DX12_CPU_DESCRIPTOR_HANDLE(m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index.textureIndex()),
@@ -805,8 +805,8 @@ namespace kt::rhi {
   }
 
   void RHI::dxFreeSampledImage(rhi::Image& img) {
-    DX_ASSERT(img.getTextureIndex() != rhi::TextureHandle::invalid(), "Image {} is not registered as a sampled img", img.getName());
-    auto freedIndex = img.getTextureIndex();
+    DX_ASSERT(img.getTextureHandle() != rhi::TextureHandle::invalid(), "Image {} is not registered as a sampled img", img.getName());
+    auto freedIndex = img.getTextureHandle();
     img.setTextureIndex(rhi::TextureHandle::invalid());
 
     m.cbvSrvUavHeap.freeRanges.push_back({freedIndex.textureIndex(), 1});

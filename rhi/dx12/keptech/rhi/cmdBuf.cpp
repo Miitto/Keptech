@@ -517,13 +517,13 @@ namespace kt::rhi {
       glm::vec2 extent;
       float z;
       float level;
-      uint64_t src;
+      rhi::TextureHandle src;
     } pc{
         .offset = {},
         .extent = {static_cast<float>(dst.extent().x), static_cast<float>(dst.extent().y)},
         .z = 0.f,
         .level = 0.f,
-        .src = src.getTextureIndex().textureIndex(),
+        .src = src.getTextureHandle(),
     };
 
     DX_ASSERT(pc.src != UINT64_MAX,

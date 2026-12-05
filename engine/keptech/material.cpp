@@ -50,11 +50,11 @@ namespace kt {
 
   GpuMaterial Material::toGpu() const {
     return GpuMaterial{
-        .albedo = albedo.getTextureIndex(),
-        .bump = bump.getTextureIndex(),
-        .emissive = emissive.getTextureIndex(),
-        .metRough = metRough.getTextureIndex(),
-        .ao = ao.getTextureIndex(),
+        .albedo = albedo.getTextureHandle(),
+        .bump = bump.getTextureHandle(),
+        .emissive = emissive.getTextureHandle(),
+        .metRough = metRough.getTextureHandle(),
+        .ao = ao.getTextureHandle(),
         .albedoFactor = albedoFactor,
         .emissiveFactor = emissiveFactor,
         .metFactor = metFactor,

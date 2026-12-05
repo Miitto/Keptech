@@ -33,7 +33,7 @@ namespace kt::rhi {
 
     bool valid() const { return resource != nullptr; }
 
-    TextureHandle getTextureIndex() const { return texIndex; }
+    TextureHandle getTextureHandle() const { return texIndex; }
 
     D3D12_CPU_DESCRIPTOR_HANDLE dxGetRtvDsvHandle() const { return rtvDsvHandle; }
 

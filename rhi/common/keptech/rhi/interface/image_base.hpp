@@ -21,7 +21,7 @@ namespace kt::rhi {
     const std::string& getName() const;
     Bitflag<ImageUsage> getUsage() const;
     void setTextureIndex(TextureHandle index);
-    TextureHandle getTextureIndex() const;
+    TextureHandle getTextureHandle() const;
 
     void setName(this Image& self, const std::string& newName);
 
@@ -60,7 +60,7 @@ namespace kt::rhi {
     Bitflag<ImageUsage> usage{};
     uint32_t _mips = 1;
     uint32_t _layers = 1;
-    TextureHandle textureIndex = TextureHandle::invalid();
+    TextureHandle textureHandle = TextureHandle::invalid();
     Bitflag<ImageCreateFlags> _flags = {};
   };
 } // namespace kt::rhi

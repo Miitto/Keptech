@@ -122,7 +122,7 @@ namespace kt::rhi {
         }
       }
 
-      if (self.textureIndex) {
+      if (self.textureHandle) {
         RHI::get().dxFreeSampledImage(self);
       }
 
@@ -153,7 +153,7 @@ namespace kt::rhi {
                     self.usage.has(kt::rhi::ImageUsage::RenderTarget) ? RHI::get().dxGetRtvHandle(self.rtvDsvIndex)
                     : self.usage.has(ImageUsage::DepthStencil)        ? RHI::get().dxGetDsvHandle(self.rtvDsvIndex)
                                                                       : CD3DX12_CPU_DESCRIPTOR_HANDLE(),
-                    self.textureIndex);
+                    self.textureHandle);
   }
 
   Allocation Image::dxTakeAllocation() { return std::move(allocation); }

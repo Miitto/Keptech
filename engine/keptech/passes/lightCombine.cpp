@@ -96,7 +96,7 @@ namespace kt {
       rhi::TextureHandle integratedBrdf;
     } pushConstants{
         .invViewportSize = glm::vec2(1.0f) / glm::vec2(framebufferSize),
-        .integratedBrdf = integratedBrdf.getTextureIndex(),
+        .integratedBrdf = integratedBrdf.getTextureHandle(),
     };
     cmd.writeGraphicsPushConstants(pushConstants);
 

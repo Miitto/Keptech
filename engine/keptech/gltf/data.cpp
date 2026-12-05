@@ -768,11 +768,11 @@ namespace kt::gltf {
           .id = materialId++,
       };
       GpuMaterial gpuMaterial{
-          .albedo = resultMaterial.albedo.getTextureIndex(),
-          .bump = resultMaterial.bump.getTextureIndex(),
-          .emissive = resultMaterial.emissive.getTextureIndex(),
-          .metRough = resultMaterial.metRough.getTextureIndex(),
-          .ao = resultMaterial.ao.getTextureIndex(),
+          .albedo = resultMaterial.albedo.getTextureHandle(),
+          .bump = resultMaterial.bump.getTextureHandle(),
+          .emissive = resultMaterial.emissive.getTextureHandle(),
+          .metRough = resultMaterial.metRough.getTextureHandle(),
+          .ao = resultMaterial.ao.getTextureHandle(),
           .albedoFactor = glm::vec4(material.pbrData.baseColorFactor.x(), material.pbrData.baseColorFactor.y(),
                                     material.pbrData.baseColorFactor.z(), material.pbrData.baseColorFactor.w()),
           .emissiveFactor = glm::vec3(material.emissiveFactor.x(), material.emissiveFactor.y(), material.emissiveFactor.z()),

@@ -91,7 +91,7 @@ namespace kt {
 
     auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
     cmd.bindGraphicsPipeline(rhi.getCubeFromEquirectangularPipeline());
-    cmd.writeGraphicsPushConstants(envMapEqImage.getTextureIndex());
+    cmd.writeGraphicsPushConstants(envMapEqImage.getTextureHandle());
     auto ext = envMapImgRes.value().extent();
     auto extF = glm::vec2(ext);
     cmd.setViewport({extF.x, extF.y});
@@ -107,7 +107,7 @@ namespace kt {
 
     cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
     cmd.bindGraphicsPipeline(rhi.getConvoluteIrradiancePipeline());
-    cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureIndex());
+    cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());
     auto extIrr = envMapIrrRes.value().extent();
     auto extIrrF = glm::vec2(extIrr);
     cmd.setViewport({extIrrF.x, extIrrF.y});
@@ -121,7 +121,7 @@ namespace kt {
 
     cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
     cmd.bindGraphicsPipeline(rhi.getPreFilterPipeline());
-    cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureIndex());
+    cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());
     for (uint32_t mip = 0; mip < envMapPreFilterRes.value().mips(); ++mip) {
       auto mipWidth = envMapPreFilterRes.value().extent().x >> mip;
       auto mipHeight = envMapPreFilterRes.value().extent().y >> mip;
