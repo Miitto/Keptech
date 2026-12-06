@@ -104,6 +104,8 @@ namespace kt {
   RenderPass& RenderPass::clearDependencies() {
     colorOutputs.clear();
     colorInputs.clear();
+    blitOutputs.clear();
+    blitInputs.clear();
     historyInputs.clear();
     storageImageOutputs.clear();
     storageImageInputs.clear();
@@ -205,6 +207,8 @@ namespace kt {
   }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getColorOutputs() const { return colorOutputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getColorInputs() const { return colorInputs; }
+  [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getBlitOutputs() const { return blitOutputs; }
+  [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getBlitInputs() const { return blitInputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getHistoryInputs() const { return historyInputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getStorageImageOutputs() const { return storageImageOutputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getStorageImageInputs() const { return storageImageInputs; }
@@ -318,9 +322,6 @@ namespace kt {
     auto& res = graph->getTextureResource(n);
     res.setAttachmentInfo(info).addImageUsage(rhi::ImageUsage::RenderTarget).addQueue(queue).writtenInPass(id);
 
-    if (info.mipLevels > 1)
-      res.addImageUsage(rhi::ImageUsage::TransferDst).addImageUsage(rhi::ImageUsage::TransferSrc);
-
     colorOutputs.push_back(&res);
 
     if (!input.empty()) {
@@ -329,6 +330,26 @@ namespace kt {
       colorInputs.push_back(&inputRes);
     } else {
       colorInputs.push_back(nullptr);
+    }
+
+    return res;
+  }
+
+  RenderTextureResource& RenderPass::addBlitOutput(const std::string& n, const AttachmentInfo& info, const std::string& input) {
+    KT_ASSERT(queue == QueueType::Graphics,
+              "Blit outputs can only be used in graphics passes"); // TODO: Support compute blit operations in DX12.
+    LOG("Adding blit output '{}' to pass '{}' from '{}'", name, this->name, input.empty() ? "nothing" : input.c_str());
+    auto& res = graph->getTextureResource(n);
+    res.setAttachmentInfo(info).addImageUsage(rhi::ImageUsage::BlitDst).addQueue(queue).writtenInPass(id);
+
+    blitOutputs.push_back(&res);
+
+    if (!input.empty()) {
+      auto& inputRes = graph->getTextureResource(input);
+      inputRes.addImageUsage(rhi::ImageUsage::BlitSrc).addQueue(queue).readInPass(id);
+      blitInputs.push_back(&inputRes);
+    } else {
+      blitInputs.push_back(nullptr);
     }
 
     return res;

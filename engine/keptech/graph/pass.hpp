@@ -111,8 +111,11 @@ namespace kt {
     RenderTextureResource& setDepthStencilOutput(const std::string& name, const AttachmentInfo& info);
     /// Adds a color attachment output for this pass. Will alias with the input and use VK_LOAD_OP_LOAD if the input name is provided.
     /// The attachment index is determined by the order of addition.
-    /// @note The input must be added prior to baking, and the input and output must share the same AttachmentInfo.
     RenderTextureResource& addColorOutput(const std::string& name, const AttachmentInfo& info, const std::string& input = "");
+
+    /// Adds a blit output for this pass.
+    RenderTextureResource& addBlitOutput(const std::string& name, const AttachmentInfo& info, const std::string& input = "");
+
     /// Add a texture that is used from last frame.
     RenderTextureResource& addHistoryInput(const std::string& name);
 
@@ -188,6 +191,8 @@ namespace kt {
 
     [[nodiscard]] const Vec<RenderTextureResource*>& getColorOutputs() const;
     [[nodiscard]] const Vec<RenderTextureResource*>& getColorInputs() const;
+    [[nodiscard]] const Vec<RenderTextureResource*>& getBlitOutputs() const;
+    [[nodiscard]] const Vec<RenderTextureResource*>& getBlitInputs() const;
     [[nodiscard]] const Vec<RenderTextureResource*>& getHistoryInputs() const;
     [[nodiscard]] const Vec<RenderTextureResource*>& getStorageImageOutputs() const;
     [[nodiscard]] const Vec<RenderTextureResource*>& getStorageImageInputs() const;
@@ -225,6 +230,8 @@ namespace kt {
 
     Vec<RenderTextureResource*> colorOutputs;
     Vec<RenderTextureResource*> colorInputs;
+    Vec<RenderTextureResource*> blitOutputs;
+    Vec<RenderTextureResource*> blitInputs;
     Vec<RenderTextureResource*> historyInputs;
     Vec<RenderTextureResource*> storageImageOutputs;
     Vec<RenderTextureResource*> storageImageInputs;

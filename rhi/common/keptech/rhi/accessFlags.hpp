@@ -32,6 +32,8 @@ namespace kt::rhi {
     ShaderSampledRead = ACCESS(VK_ACCESS_SHADER_SAMPLED_READ_BIT, 0),
     ShaderStorageRead = ACCESS(VK_ACCESS_SHADER_STORAGE_READ_BIT, 0),
     ShaderStorageWrite = ACCESS(VK_ACCESS_SHADER_STORAGE_WRITE_BIT, 0),
+    BlitSrcRead = ACCESS(VK_ACCESS_TRANSFER_READ_BIT, 0),
+    BlitDstWrite = ACCESS(VK_ACCESS_TRANSFER_WRITE_BIT, 0),
   };
 }
 

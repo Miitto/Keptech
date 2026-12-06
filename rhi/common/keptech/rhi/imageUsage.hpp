@@ -28,6 +28,9 @@ namespace kt::rhi {
     Storage = F(VK_IMAGE_USAGE_STORAGE_BIT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS),
     TransferSrc = F(VK_IMAGE_USAGE_TRANSFER_SRC_BIT, BIT(17)),
     TransferDst = F(VK_IMAGE_USAGE_TRANSFER_DST_BIT, BIT(18)),
+    BlitSrc = F(TransferSrc, Sampled),
+    BlitDst = F(TransferDst, RenderTarget),
+    MipGen = F(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS),
   };
 
   RawImageUsage raw(ImageUsage usage);

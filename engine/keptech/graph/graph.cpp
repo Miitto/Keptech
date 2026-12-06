@@ -93,7 +93,7 @@ namespace kt {
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
           runPassBarriers(cmd, pass->getBarriers().pre);
           glm::uvec2 framebufferSize =
-              pass->getQueue() == QueueType::Graphics ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
+              pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
           pass->execute(cmd, descriptorSet, framebufferSize);
           runPassBarriers(cmd, pass->getBarriers().post);
         }
@@ -140,9 +140,11 @@ namespace kt {
     auto& backSource = getBackbufferImage();
     auto swp = rhi.getSwapchainImage();
 
-    rhi::ImageLayout optimalBlitSrc = rhi::CommandBuffer::getOptimalBlitSrcLayout();
+    cmd.transitionImage(swp, rhi::ImageLayout::Present, rhi::ImageLayout::BlitDst);
 
-    cmd.blitImage(backSource, optimalBlitSrc, optimalBlitSrc, swp, ImageLayout::Present, ImageLayout::RenderTarget);
+    cmd.blitImage(backSource, swp);
+
+    cmd.transitionImageMaybeSame(backSource, rhi::ImageLayout::BlitDst, rhi::ImageLayout::RenderTarget);
 
     rhi.endFrame(cmd);
 

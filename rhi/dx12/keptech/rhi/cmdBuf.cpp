@@ -9,6 +9,7 @@
 #include "pipeline.hpp"
 #include "rhi.hpp"
 #include <WinPixEventRuntime/pix3.h>
+#include <glm/ext/vector_float2.hpp>
 
 #ifndef KT_DISABLE_STATS
 #define STATS_INC(x) ++(RHI::get().getStats().x)
@@ -20,8 +21,8 @@ namespace kt::rhi {
   CommandBuffer& CommandBufferBase::bindGraphicsPipeline(this CommandBuffer& self, const Pipeline& pipeline) {
     self.cmdList->SetPipelineState(pipeline.pipelineState.Get());
     std::array<ID3D12DescriptorHeap*, 2> heaps = {
-        rhi::RHI::get().dxGetMembers().samplerHeap.heap.Get(),
-        rhi::RHI::get().dxGetMembers().cbvSrvUavHeap.heap.Get(),
+        rhi::RHI::get().dxGetMembers().samplerHeap.getHeap(),
+        rhi::RHI::get().dxGetMembers().cbvSrvUavHeap.getHeap(),
     };
     self.cmdList->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
     self.cmdList->SetGraphicsRootSignature(pipeline.rootSignature.Get());
@@ -34,16 +35,22 @@ namespace kt::rhi {
   }
 
   CommandBuffer& CommandBufferBase::bindComputePipeline(this CommandBuffer& self, const Pipeline& pipeline) {
-    self.cmdList->SetPipelineState(pipeline.pipelineState.Get());
-    std::array<ID3D12DescriptorHeap*, 2> heaps = {rhi::RHI::get().dxGetMembers().cbvSrvUavHeap.heap.Get(),
-                                                  rhi::RHI::get().dxGetMembers().samplerHeap.heap.Get()};
-    self.cmdList->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
-    self.cmdList->SetComputeRootSignature(pipeline.rootSignature.Get());
-    self.cPipeline = &pipeline;
-
-    STATS_INC(pipelineSwitches);
+    self.dxBindComputePipeline(pipeline, true);
 
     return self;
+  }
+
+  void CommandBuffer::dxBindComputePipeline(const rhi::Pipeline& pipeline, bool bindDescriptorHeaps) {
+    cmdList->SetPipelineState(pipeline.pipelineState.Get());
+    if (bindDescriptorHeaps) {
+      std::array<ID3D12DescriptorHeap*, 2> heaps = {rhi::RHI::get().dxGetMembers().cbvSrvUavHeap.getHeap(),
+                                                    rhi::RHI::get().dxGetMembers().samplerHeap.getHeap()};
+      cmdList->SetDescriptorHeaps(static_cast<UINT>(heaps.size()), heaps.data());
+    }
+    cmdList->SetComputeRootSignature(pipeline.rootSignature.Get());
+    cPipeline = &pipeline;
+
+    STATS_INC(pipelineSwitches);
   }
 
   CommandBuffer& CommandBufferBase::clearColorImage(this CommandBuffer& self, const rhi::ImageRef& image,
@@ -318,6 +325,13 @@ namespace kt::rhi {
     return self;
   }
 
+  CommandBuffer& CommandBufferBase::dispatch(this CommandBuffer& self, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
+    DX_ASSERT(groupCountX > 0 && groupCountY > 0 && groupCountZ > 0, "Dispatch group counts must be greater than 0: ({}, {}, {})",
+              groupCountX, groupCountY, groupCountZ);
+    self.cmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
+    return self;
+  }
+
   CommandBuffer& CommandBufferBase::setViewport(this CommandBuffer& self, const maths::Viewport& viewport) {
     D3D12_VIEWPORT dxViewport{
         .TopLeftX = viewport.x,
@@ -493,22 +507,13 @@ namespace kt::rhi {
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::blitImage(this CommandBuffer& self, const rhi::ImageRef& src, rhi::ImageLayout srcImageStart,
-                                              rhi::ImageLayout srcImageEnd, const rhi::ImageRef& dst, rhi::ImageLayout dstImageStart,
-                                              rhi::ImageLayout dstImageEnd) {
+  CommandBuffer& CommandBufferBase::blitImage(this CommandBuffer& self, const rhi::ImageRef& src, const rhi::ImageRef& dst) {
     DX_ASSERT(src.dxGetResource() != nullptr, "Source image resource is null");
     DX_ASSERT(dst.dxGetResource() != nullptr, "Destination image resource is null");
     auto evt = self.scopedEvent("Blit Image", {255, 255, 0});
 
     auto& rhi = RHI::get();
     auto& pipeline = rhi.dxGetBlitPipeline(dst.format());
-
-    if (srcImageStart != ImageLayout::ShaderReadOnly) {
-      self.transitionImage(src, srcImageStart, ImageLayout::ShaderReadOnly);
-    }
-    if (dstImageStart != ImageLayout::RenderTarget) {
-      self.transitionImage(dst, dstImageStart, ImageLayout::RenderTarget);
-    }
 
     self.bindGraphicsPipeline(pipeline);
 
@@ -571,21 +576,102 @@ namespace kt::rhi {
 
     self.cmdList->EndRenderPass();
 
-    if (srcImageEnd != ImageLayout::ShaderReadOnly) {
-      self.transitionImage(src, ImageLayout::ShaderReadOnly, srcImageEnd);
-    }
-
-    if (dstImageEnd != ImageLayout::RenderTarget) {
-      self.transitionImage(dst, ImageLayout::RenderTarget, dstImageEnd);
-    }
-
     return self;
   }
 
-  rhi::ImageLayout CommandBufferBase::getOptimalBlitSrcLayout() { return rhi::ImageLayout::ShaderReadOnly; }
+  CommandBuffer& CommandBufferBase::generateMips(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout startLayout,
+                                                 ImageLayout endLayout) {
+    DX_ASSERT(image.dxGetResource() != nullptr, "Image resource is null");
+    auto evt = self.scopedEvent("Generate Mipmaps", {0, 255, 255});
 
-  rhi::ImageLayout CommandBufferBase::getOptimalBlitDstLayout() { return rhi::ImageLayout::RenderTarget; }
-  rhi::ImageUsage CommandBufferBase::getBlitSrcUsage() { return rhi::ImageUsage::Sampled; }
+    DX_ASSERT(image.usage().has(ImageUsage::MipGen), "Image must have usage including `kt::rhi::ImageUsage::MipGen` to generate mipmaps");
+
+    auto res = image.dxGetResource();
+
+    auto& rhi = RHI::get();
+    auto& pipeline = rhi.dxGetGenMipsPipeline();
+
+    uint32_t descriptorsNeeded = image.mips() * 2;
+
+    auto heapRes = DescriptorHeap::create(descriptorsNeeded, DescriptorHeapType::CbvSrvUav);
+
+    DX_ASSERT(heapRes.isOk(), "Failed to create descriptor heap for mipmap generation");
+
+    auto& heap = heapRes.value();
+    heap.setName(L"Generate Mips Descriptor Heap");
+
+    heap.allocate(descriptorsNeeded);
+
+    std::array<ID3D12DescriptorHeap*, 2> heaps = {heap.getHeap(), rhi.dxGetMembers().samplerHeap.getHeap()};
+    self.cmdList->SetDescriptorHeaps(2, heaps.data());
+
+    self.dxBindComputePipeline(pipeline, false);
+
+    glm::vec2 baseExtent(static_cast<float>(image.extent().x), static_cast<float>(image.extent().y));
+
+    if (startLayout != ImageLayout::Storage) {
+      D3D12_RESOURCE_BARRIER barrierStart = CD3DX12_RESOURCE_BARRIER::Transition(res, raw(startLayout), raw(ImageLayout::Storage));
+      self.cmdList->ResourceBarrier(1, &barrierStart);
+    }
+
+    Vec<D3D12_RESOURCE_BARRIER> barriers(image.layers());
+
+    for (uint32_t topMip = 0; topMip < image.mips() - 1; ++topMip) {
+      for (uint32_t layer = 0; layer < image.layers(); ++layer) {
+        barriers[layer] = CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                               D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                                                               topMip + (layer * image.mips()));
+      }
+      self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
+
+      uint32_t dstMip = topMip + 1;
+      glm::uvec2 mipExtentU = {image.extent().x >> dstMip, image.extent().y >> dstMip};
+      glm::vec2 mipExtent = mipExtentU;
+      auto texelSize = 1.f / mipExtent;
+
+      uint32_t srvIndex = topMip * 2;
+      uint32_t uavIndex = srvIndex + 1;
+
+      D3D12_CPU_DESCRIPTOR_HANDLE srvHandleForMip = heap.getCpuHandle(srvIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE);
+      D3D12_SHADER_RESOURCE_VIEW_DESC srvDescForMip = image.dxGetSrvDesc(topMip, 1, 0, 6, true);
+
+      rhi.dxGetDevice()->CreateShaderResourceView(res, &srvDescForMip, srvHandleForMip);
+
+      D3D12_CPU_DESCRIPTOR_HANDLE uavHandleForMip = heap.getCpuHandle(uavIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE);
+      D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = image.dxGetUavDesc(dstMip, 0, image.layers());
+      rhi.dxGetDevice()->CreateUnorderedAccessView(res, nullptr, &uavDesc, uavHandleForMip);
+
+      struct PushConstants {
+        glm::uvec2 dstSize;
+        glm::vec2 texelSize;
+      } mipInfo{mipExtentU, texelSize};
+
+      self.writeComputePushConstants(mipInfo);
+
+      self->SetComputeRootDescriptorTable(0, heap.getGpuHandle(srvIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE));
+
+      self.dispatch(static_cast<uint32_t>(std::ceil(mipExtent.x / 8.f)), static_cast<uint32_t>(std::ceil(mipExtent.y / 8.f)),
+                    image.layers());
+    }
+
+    for (uint32_t layer = 0; layer < image.layers(); ++layer) {
+      barriers[layer] = CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                                             D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                                                             (image.mips() - 1) + (layer * image.mips()));
+    }
+
+    self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
+
+    if (endLayout != ImageLayout::Storage) {
+      D3D12_RESOURCE_BARRIER barrierEnd =
+          CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, raw(endLayout));
+      self.cmdList->ResourceBarrier(1, &barrierEnd);
+    }
+
+    rhi.dxSubmitDescriptorHeap(std::move(heap));
+
+    return self;
+  }
 
   void CommandBufferBase::marker(this CommandBuffer& self, const std::string& name, glm::u8vec3 color) {
     PIXSetMarker(self.cmdList.Get(), PIX_COLOR(color.r, color.g, color.b), name.c_str());

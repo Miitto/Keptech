@@ -96,6 +96,11 @@ namespace kt::rhi {
 
     CommandBuffer& endRendering(this CommandBuffer& self);
 
+    CommandBuffer& dispatch(this CommandBuffer& self, uint32_t groupCountX, uint32_t groupCountY = 1, uint32_t groupCountZ = 1);
+
+    /// Same as transitionImage, but only performs the transition if the old and new layouts are different.
+    CommandBuffer& transitionImageMaybeSame(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout,
+                                            ImageLayout newLayout);
     CommandBuffer& transitionImage(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout, ImageLayout newLayout);
 
     struct ImageLayoutTransition {
@@ -112,16 +117,16 @@ namespace kt::rhi {
     CommandBuffer& aliasingBarrier(this CommandBuffer& self, std::span<const rhi::ImageRef> images,
                                    std::span<const rhi::BufferRef> buffers);
 
-    static rhi::ImageLayout getOptimalBlitSrcLayout();
-    static rhi::ImageLayout getOptimalBlitDstLayout();
-    static rhi::ImageUsage getBlitSrcUsage();
+    /// Blits the contents of the source image to the destination image. Source image needs to be in `ImageLayout::BlitSrc` and destination
+    /// image needs to be in `ImageLayout::BlitDst`.
+    CommandBuffer& blitImage(this CommandBuffer& self, const rhi::ImageRef& src, const rhi::ImageRef& dst);
 
-    /// Blits the contents of the source image to the destination image. Requires that the source image is in the TransferSrc layout and the
-    /// destination image is in the TransferDst layout.
-    /// @note DX12: Requires that the source and destination images have the same dimensions and format.
-    CommandBuffer& blitImage(this CommandBuffer& self, const rhi::ImageRef& src, rhi::ImageLayout srcLayoutStart,
-                             rhi::ImageLayout srcLayoutEnd, const rhi::ImageRef& dst, rhi::ImageLayout dstLayoutStart,
-                             rhi::ImageLayout dstLayoutEnd);
+    /// Generates mipmaps for the given image.
+    /// @param image The image to generate mipmaps for.
+    /// @param layoutStart The layout of the image before generating mipmaps.
+    /// @param layoutEnd The desired layout of the image after generating mipmaps.
+    CommandBuffer& generateMips(this CommandBuffer& self, const rhi::ImageRef& image, rhi::ImageLayout layoutStart,
+                                rhi::ImageLayout layoutEnd = rhi::ImageLayout::ShaderReadOnly);
 
     CommandBuffer& copyBufferRegion(this CommandBuffer& self, const rhi::BufferRef& dst, const rhi::BufferRef& src, size_t dstOffset,
                                     size_t srcOffset, size_t size);

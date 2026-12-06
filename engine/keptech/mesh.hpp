@@ -37,27 +37,27 @@ namespace kt {
 
   struct Submesh {
     /// Number of indices in the submesh.
-    uint32_t indexCount;
+    uint32_t indexCount = 0;
     /// Index of the first index in the submesh in the global index buffer.
-    uint32_t indexOffset;
+    uint32_t indexOffset = 0;
     /// Index of the first vertex in the submesh in the global vertex buffer.
-    int32_t vertexOffset;
+    int32_t vertexOffset = 0;
     /// Index of the first meshlet in the submesh in the global meshlet buffer.
-    uint32_t meshletOffset;
+    uint32_t meshletOffset = 0;
     /// Number of meshlets in the submesh
-    uint32_t meshletCount;
+    uint32_t meshletCount = 0;
     /// Index of the first meshlet vertex in the submesh in the global meshlet vertex buffer
-    uint32_t meshletVertexOffset;
+    uint32_t meshletVertexOffset = 0;
     /// Index of the first meshlet triangle in the submesh in the global meshlet triangle buffer
-    uint32_t meshletTriangleOffset;
+    uint32_t meshletTriangleOffset = 0;
 
-    uint32_t vertexCount;
-    uint32_t meshletVertexCount;
-    uint32_t meshletTriangleCount;
+    uint32_t vertexCount = 0;
+    uint32_t meshletVertexCount = 0;
+    uint32_t meshletTriangleCount = 0;
 
     /// Index of the default material in the global material buffer
-    Material defaultMaterial;
-    kt::maths::Sphere boundingSphere;
+    Material defaultMaterial{};
+    kt::maths::Sphere boundingSphere{};
     uint32_t id = ~0u;
   };
 

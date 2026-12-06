@@ -14,6 +14,7 @@
 #include "keptech/rhi/imgui.hpp"
 #include "pipelineBuilder.hpp"
 #include "shaders/keptech/rhi/blit.h"
+#include "shaders/keptech/rhi/generateMips.h"
 #include <d3d12.h>
 #include <iostream>
 #ifndef NDEBUG
@@ -98,44 +99,10 @@ namespace kt::rhi {
     }
 #endif
 
-    // Do we have a free range big enough?
-    for (auto& range : self.m.cbvSrvUavHeap.freeRanges) {
-      if (range.count >= c) {
-        range.count -= c;
+    uint32_t index = self.m.cbvSrvUavHeap.allocate(c);
 
-        auto index = range.startIndex;
-
-        auto cpuHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(),
-                                                       static_cast<INT>(index), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
-        auto gpuHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetGPUDescriptorHandleForHeapStart(),
-                                                       static_cast<INT>(index), static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
-        if (range.count == 0) {
-          // Remove the range if it's now empty.
-          range = self.m.cbvSrvUavHeap.freeRanges.back();
-          self.m.cbvSrvUavHeap.freeRanges.pop_back();
-        } else {
-          range.startIndex += c;
-        }
-
-        return DescriptorSet{cpuHandle, gpuHandle, c, static_cast<uint32_t>(index)};
-      }
-    }
-
-    // TODO: Reallocate heap.
-    DX_ASSERT(self.m.cbvSrvUavHeap.count <= self.m.cbvSrvUavHeap.capacity,
-              "Descriptor pool overflow: allocated {} descriptors, but capacity is {}", self.m.cbvSrvUavHeap.count,
-              self.m.cbvSrvUavHeap.capacity);
-
-    DX_DEBUG("Allocated {} descriptors from descriptor pool ({} used, {} remaining)", c, self.m.cbvSrvUavHeap.count,
-             self.m.cbvSrvUavHeap.capacity - self.m.cbvSrvUavHeap.count);
-
-    auto index = self.m.cbvSrvUavHeap.count;
-    self.m.cbvSrvUavHeap.count += c;
-
-    auto cpuHandle = CD3DX12_CPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
-                                                   static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
-    auto gpuHandle = CD3DX12_GPU_DESCRIPTOR_HANDLE(self.m.cbvSrvUavHeap.heap->GetGPUDescriptorHandleForHeapStart(), static_cast<INT>(index),
-                                                   static_cast<uint32_t>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+    auto cpuHandle = self.m.cbvSrvUavHeap.getCpuHandle(index, CBV_SRV_UAV_DESCRIPTOR_SIZE);
+    auto gpuHandle = self.m.cbvSrvUavHeap.getGpuHandle(index, CBV_SRV_UAV_DESCRIPTOR_SIZE);
 
     return DescriptorSet{cpuHandle, gpuHandle, c, static_cast<uint32_t>(index)};
   }
@@ -148,27 +115,7 @@ namespace kt::rhi {
     uint32_t startIndex = set.dxGetHeapOffset();
     uint32_t count = set.dxGetCount();
 
-    self.m.cbvSrvUavHeap.freeRanges.push_back({startIndex, count});
-
-    self.packCbvSrvUavHeapFreeRanges();
-  }
-
-  void RHI::packCbvSrvUavHeapFreeRanges() {
-    std::sort(m.cbvSrvUavHeap.freeRanges.begin(), m.cbvSrvUavHeap.freeRanges.end(),
-              [](const auto& a, const auto& b) { return a.startIndex < b.startIndex; });
-
-    for (size_t i = 0; i < m.cbvSrvUavHeap.freeRanges.size() - 1; ++i) {
-      auto& current = m.cbvSrvUavHeap.freeRanges[i];
-      auto& next = m.cbvSrvUavHeap.freeRanges[i + 1];
-
-      if (current.startIndex + current.count == next.startIndex) {
-        current.count += next.count;
-        m.cbvSrvUavHeap.freeRanges.erase(m.cbvSrvUavHeap.freeRanges.begin() + static_cast<ptrdiff_t>(i + 1));
-        --i;
-      }
-    }
-
-    m.cbvSrvUavHeap.freeRanges.retain([](const auto& range) { return range.count > 0; });
+    self.m.cbvSrvUavHeap.freeRange(startIndex, count);
   }
 
   void RhiBase::newFrame(this RHI& self) {
@@ -191,6 +138,7 @@ namespace kt::rhi {
 
     frame.buffersToDrop.clear();
     frame.imagesToDrop.clear();
+    frame.descriptorHeapsToDrop.clear();
 
     uint64_t fenceValue = self.m.fence.currentValue();
 
@@ -437,6 +385,7 @@ namespace kt::rhi {
       for (auto& frame : m.frames) {
         frame.buffersToDrop.clear();
         frame.imagesToDrop.clear();
+        frame.descriptorHeapsToDrop.clear();
       }
 
       m.submittedGraphicsCmds = {};
@@ -452,13 +401,14 @@ namespace kt::rhi {
       m.convoluteIrradiancePipeline.destroy();
       m.cubeFromEquirectangularPipeline.destroy();
       m.preFilterPipeline.destroy();
+      m.genMipsPipelines.destroy();
       m.blitPipelines.clear();
 
       m.imGui.srvHeap.Reset();
-      m.dsvHeap.heap.Reset();
-      m.rtvHeap.heap.Reset();
-      m.cbvSrvUavHeap.heap.Reset();
-      m.samplerHeap.heap.Reset();
+      m.dsvHeap.destroy();
+      m.rtvHeap.destroy();
+      m.cbvSrvUavHeap.destroy();
+      m.samplerHeap.destroy();
 
       m.drawIndexedIndirectSignature.Reset();
       m.drawIndirectSignature.Reset();
@@ -510,6 +460,7 @@ namespace kt::rhi {
             self.m.swapchain.backbuffers[self.m.imageIndex].Get(),
             ImageDim::e2D,
             ImageFormat::R8G8B8A8_UNORM,
+            ImageUsage::RenderTarget | ImageUsage::Sampled,
             {self.m.swapchain.size, 1},
             1,
             1,
@@ -518,17 +469,13 @@ namespace kt::rhi {
   glm::uvec2 RhiBase::getSwapchainSize(this const RHI& self) { return self.m.swapchain.size; }
 
   CD3DX12_CPU_DESCRIPTOR_HANDLE RHI::dxGetRtvHandle(uint16_t index) const {
-    if (index >= m.rtvHeap.count) {
-      DX_ABORT("Invalid RTV index {}. Max count is {}", index, m.rtvHeap.count);
-    }
-    return {m.rtvHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), static_cast<UINT>(RTV_DESCRIPTOR_SIZE)};
+    DX_ASSERT(index < m.rtvHeap.getCount(), "Invalid RTV index {}. Max count is {}", index, m.rtvHeap.getCount());
+    return m.rtvHeap.getCpuHandle(index, RTV_DESCRIPTOR_SIZE);
   }
 
   CD3DX12_CPU_DESCRIPTOR_HANDLE RHI::dxGetDsvHandle(uint16_t index) const {
-    if (index >= m.dsvHeap.count) {
-      DX_ABORT("Invalid DSV index {}. Max count is {}", index, m.dsvHeap.count);
-    }
-    return {m.dsvHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), static_cast<UINT>(DSV_DESCRIPTOR_SIZE)};
+    DX_ASSERT(index < m.dsvHeap.getCount(), "Invalid DSV index {}. Max count is {}", index, m.dsvHeap.getCount());
+    return m.dsvHeap.getCpuHandle(index, DSV_DESCRIPTOR_SIZE);
   }
 
   Pipeline& RHI::dxGetBlitPipeline(ImageFormat format) {
@@ -548,6 +495,8 @@ namespace kt::rhi {
     return m.blitPipelines[format];
   }
 
+  Pipeline& RHI::dxGetGenMipsPipeline() { return m.genMipsPipelines; }
+
   void RHI::dxRegisterRenderTargetImage(rhi::Image& image) {
     KT_PROFILE_FUNCTION
 
@@ -556,33 +505,11 @@ namespace kt::rhi {
       return;
     }
 
-    if (m.rtvHeap.freeRanges.empty()) {
-      image.dxSetRtvDsvIndex(m.rtvHeap.count);
-      m.rtvHeap.count += image.mips();
+    auto needed = image.dxNeededRtvDsvDescriptors();
 
-      dxUpdateRenderTargetImage(image);
-      return;
-    }
+    uint32_t index = m.rtvHeap.allocate(needed);
 
-    for (auto& range : m.rtvHeap.freeRanges) {
-      if (range.count >= image.mips()) {
-        image.dxSetRtvDsvIndex(range.startIndex);
-
-        range.count -= image.mips();
-        if (range.count == 0) {
-          range = m.rtvHeap.freeRanges.back();
-          m.rtvHeap.freeRanges.pop_back();
-        } else {
-          range.startIndex += image.mips();
-        }
-
-        dxUpdateRenderTargetImage(image);
-        return;
-      }
-    }
-
-    image.dxSetRtvDsvIndex(m.rtvHeap.count);
-    m.rtvHeap.count += image.mips();
+    image.dxSetRtvDsvIndex(index);
 
     dxUpdateRenderTargetImage(image);
   }
@@ -593,24 +520,9 @@ namespace kt::rhi {
       return;
     }
 
-    for (auto& range : m.cbvSrvUavHeap.freeRanges) {
-      if (range.count >= 1) {
-        img.setTextureIndex(range.startIndex);
+    uint32_t index = m.cbvSrvUavHeap.allocate(1);
 
-        --range.count;
-        if (range.count == 0) {
-          range = m.cbvSrvUavHeap.freeRanges.back();
-          m.cbvSrvUavHeap.freeRanges.pop_back();
-        } else {
-          ++range.startIndex;
-        }
-
-        dxUpdateSampledImage(img);
-        return;
-      }
-    }
-
-    img.setTextureIndex(m.cbvSrvUavHeap.count++);
+    img.setTextureIndex(index);
     dxUpdateSampledImage(img);
   }
 
@@ -620,25 +532,11 @@ namespace kt::rhi {
       return;
     }
 
-    for (auto& range : m.dsvHeap.freeRanges) {
-      if (range.count >= image.mips()) {
-        image.dxSetRtvDsvIndex(range.startIndex);
+    uint32_t needed = image.dxNeededRtvDsvDescriptors();
 
-        range.count -= image.mips();
-        if (range.count == 0) {
-          range = m.dsvHeap.freeRanges.back();
-          m.dsvHeap.freeRanges.pop_back();
-        } else {
-          range.startIndex += image.mips();
-        }
+    uint32_t index = m.dsvHeap.allocate(needed);
 
-        dxUpdateDepthStencilImage(image);
-        return;
-      }
-    }
-
-    image.dxSetRtvDsvIndex(m.dsvHeap.count);
-    m.dsvHeap.count += image.mips();
+    image.dxSetRtvDsvIndex(index);
 
     dxUpdateDepthStencilImage(image);
   }
@@ -647,41 +545,57 @@ namespace kt::rhi {
     DX_ASSERT(image.dxGetRtvDsvIndex() != 65535, "Image {} is not registered as a render target", image.getName());
     DX_ASSERT(image.getUsage().has(kt::rhi::ImageUsage::RenderTarget), "Image {} is not a render target", image.getName());
 
-    CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle(m.rtvHeap.heap->GetCPUDescriptorHandleForHeapStart(),
-                                            static_cast<INT>(image.dxGetRtvDsvIndex()), static_cast<UINT>(RTV_DESCRIPTOR_SIZE));
+    CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle = m.rtvHeap.getCpuHandle(image.dxGetRtvDsvIndex(), RTV_DESCRIPTOR_SIZE);
 
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{
         .Format = raw(image.format()),
     };
 
-    for (auto mip = 0u; mip < image.mips(); ++mip) {
-      switch (image.dim()) {
-      case ImageDim::e1D:
-        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1D;
-        rtvDesc.Texture1D.MipSlice = mip;
-        break;
-      case ImageDim::e2D:
-        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-        rtvDesc.Texture2D.MipSlice = mip;
-        rtvDesc.Texture2D.PlaneSlice = 0;
-        break;
-      case ImageDim::e3D:
-        rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE3D;
-        rtvDesc.Texture3D.MipSlice = mip;
-        rtvDesc.Texture3D.FirstWSlice = 0;
-        rtvDesc.Texture3D.WSize = image.getExtent().z;
-        break;
-      case ImageDim::eCube:
+    // Add a descriptor for each mip level for the whole cubemap.
+    if (image.dim() == ImageDim::eCube) {
+      for (auto mip = 0u; mip < image.mips(); ++mip) {
         rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
         rtvDesc.Texture2DArray.MipSlice = mip;
         rtvDesc.Texture2DArray.FirstArraySlice = 0;
         rtvDesc.Texture2DArray.ArraySize = 6;
         rtvDesc.Texture2DArray.PlaneSlice = 0;
-        break;
-      }
 
-      m.device->CreateRenderTargetView(image.dxresource().Get(), &rtvDesc, rtvHandle);
-      rtvHandle.Offset(1, static_cast<UINT>(RTV_DESCRIPTOR_SIZE));
+        m.device->CreateRenderTargetView(image.dxresource().Get(), &rtvDesc, rtvHandle);
+        rtvHandle.Offset(1, static_cast<UINT>(RTV_DESCRIPTOR_SIZE));
+      }
+    }
+
+    for (auto layer = 0u; layer < image.layers(); ++layer) {
+      for (auto mip = 0u; mip < image.mips(); ++mip) {
+        switch (image.dim()) {
+        case ImageDim::e1D:
+          rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1D;
+          rtvDesc.Texture1D.MipSlice = mip;
+          break;
+        case ImageDim::e2D:
+          rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+          rtvDesc.Texture2D.MipSlice = mip;
+          rtvDesc.Texture2D.PlaneSlice = 0;
+          break;
+        case ImageDim::e3D:
+          rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE3D;
+          rtvDesc.Texture3D.MipSlice = mip;
+          rtvDesc.Texture3D.FirstWSlice = 0;
+          rtvDesc.Texture3D.WSize = image.getExtent().z;
+          break;
+        case ImageDim::eCube:
+          // Adds a descriptor for each mip for each face of the cubemap.
+          rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
+          rtvDesc.Texture2DArray.MipSlice = mip;
+          rtvDesc.Texture2DArray.FirstArraySlice = layer;
+          rtvDesc.Texture2DArray.ArraySize = 1;
+          rtvDesc.Texture2DArray.PlaneSlice = 0;
+          break;
+        }
+
+        m.device->CreateRenderTargetView(image.dxresource().Get(), &rtvDesc, rtvHandle);
+        rtvHandle.Offset(1, static_cast<UINT>(RTV_DESCRIPTOR_SIZE));
+      }
     }
   }
 
@@ -689,8 +603,7 @@ namespace kt::rhi {
     DX_ASSERT(image.getUsage().has(kt::rhi::ImageUsage::DepthStencil), "Image {} is not a depth stencil", image.getName());
     DX_ASSERT(image.dxGetRtvDsvIndex() != 65535, "Image {} is not registered as a depth stencil", image.getName());
 
-    CD3DX12_CPU_DESCRIPTOR_HANDLE dsvHandle(m.dsvHeap.heap->GetCPUDescriptorHandleForHeapStart(),
-                                            static_cast<INT>(image.dxGetRtvDsvIndex()), static_cast<UINT>(DSV_DESCRIPTOR_SIZE));
+    CD3DX12_CPU_DESCRIPTOR_HANDLE dsvHandle = m.dsvHeap.getCpuHandle(image.dxGetRtvDsvIndex(), DSV_DESCRIPTOR_SIZE);
 
     D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
     dsvDesc.Format = raw(image.format());
@@ -707,51 +620,9 @@ namespace kt::rhi {
 
     auto index = img.getTextureHandle();
 
-    CD3DX12_CPU_DESCRIPTOR_HANDLE srvHandle =
-        CD3DX12_CPU_DESCRIPTOR_HANDLE(m.cbvSrvUavHeap.heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index.textureIndex()),
-                                      static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));
+    CD3DX12_CPU_DESCRIPTOR_HANDLE srvHandle = m.cbvSrvUavHeap.getCpuHandle(index.textureIndex(), CBV_SRV_UAV_DESCRIPTOR_SIZE);
 
-    auto format = raw(img.format());
-    switch (format) {
-    case DXGI_FORMAT_D32_FLOAT:
-      format = DXGI_FORMAT_R32_FLOAT;
-      break;
-    case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-      format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-      break;
-    case DXGI_FORMAT_D24_UNORM_S8_UINT:
-      format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
-      break;
-    case DXGI_FORMAT_D16_UNORM:
-      format = DXGI_FORMAT_R16_UNORM;
-      break;
-    default:
-      break;
-    }
-
-    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{
-        .Format = format,
-        .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-    };
-
-    switch (img.dim()) {
-    case ImageDim::e1D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
-      srvDesc.Texture1D.MipLevels = img.mips();
-      break;
-    case ImageDim::e2D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-      srvDesc.Texture2D.MipLevels = img.mips();
-      break;
-    case ImageDim::e3D:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-      srvDesc.Texture3D.MipLevels = img.mips();
-      break;
-    case ImageDim::eCube:
-      srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-      srvDesc.TextureCube.MipLevels = img.mips();
-      break;
-    }
+    auto srvDesc = img.dxGetSrvDesc();
 
     m.device->CreateShaderResourceView(img.dxresource().Get(), &srvDesc, srvHandle);
   }
@@ -763,21 +634,9 @@ namespace kt::rhi {
     uint16_t freedIndex = image.dxGetRtvDsvIndex();
     image.dxSetRtvDsvIndex(65535);
 
-    for (auto& range : m.rtvHeap.freeRanges) {
-      if (freedIndex + image.mips() == range.startIndex) {
-        // Merge with the next range
-        range.startIndex = freedIndex;
-        range.count += image.mips();
-        return;
-      } else if (range.startIndex + range.count == freedIndex) {
-        // Merge with the previous range
-        range.count += image.mips();
-        return;
-      }
-    }
+    uint32_t needed = image.dxNeededRtvDsvDescriptors();
 
-    // Otherwise, add a new free range
-    m.rtvHeap.freeRanges.push_back({freedIndex, static_cast<uint16_t>(image.mips())});
+    m.rtvHeap.freeRange(freedIndex, needed);
   }
 
   void RHI::dxFreeDepthStencilImage(rhi::Image& image) {
@@ -787,21 +646,9 @@ namespace kt::rhi {
     uint16_t freedIndex = image.dxGetRtvDsvIndex();
     image.dxSetRtvDsvIndex(65535);
 
-    for (auto& range : m.dsvHeap.freeRanges) {
-      if (freedIndex + image.mips() == range.startIndex) {
-        // Merge with the next range
-        range.startIndex = freedIndex;
-        range.count += image.mips();
-        return;
-      } else if (range.startIndex + range.count == freedIndex) {
-        // Merge with the previous range
-        range.count += image.mips();
-        return;
-      }
-    }
+    uint32_t needed = image.dxNeededRtvDsvDescriptors();
 
-    // Otherwise, add a new free range
-    m.dsvHeap.freeRanges.push_back({freedIndex, static_cast<uint16_t>(image.mips())});
+    m.dsvHeap.freeRange(freedIndex, needed);
   }
 
   void RHI::dxFreeSampledImage(rhi::Image& img) {
@@ -809,9 +656,7 @@ namespace kt::rhi {
     auto freedIndex = img.getTextureHandle();
     img.setTextureIndex(rhi::TextureHandle::invalid());
 
-    m.cbvSrvUavHeap.freeRanges.push_back({freedIndex.textureIndex(), 1});
-
-    packCbvSrvUavHeapFreeRanges();
+    m.cbvSrvUavHeap.freeRange(freedIndex.textureIndex(), 1);
   }
 
   GraphicsWaitValue RhiBase::submitGraphicsCmd(this RHI& self, CommandBuffer& cmd, GraphicsWaitValue waitFor,
@@ -938,6 +783,8 @@ namespace kt::rhi {
   void RhiBase::submitImageToDrop(this RHI& self, Image&& image) {
     self.m.frames[self.m.frameIndex].imagesToDrop.emplace_back(std::move(image));
   }
+
+  void RHI::dxSubmitDescriptorHeap(DescriptorHeap&& heap) { m.frames[m.frameIndex].descriptorHeapsToDrop.emplace_back(std::move(heap)); }
 
   RhiBase::LiveMemInfo RhiBase::getLiveVramInfo(this const RHI& self) {
     DXGI_QUERY_VIDEO_MEMORY_INFO memInfo = {};

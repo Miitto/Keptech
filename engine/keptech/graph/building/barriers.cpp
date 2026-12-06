@@ -134,6 +134,24 @@ namespace kt {
         }
       }
 
+      for (auto* input : pass.getBlitInputs()) {
+        if (!input)
+          continue;
+
+        KT_REQUIRE(!COMPUTE_QUEUES.intersects(pass.getQueue()), "Pass '{}': Blit inputs cannot be used in a compute pass", pass.getName(),
+                   input->getName()); // TODO: Support compute blit operations in DX12.
+
+        auto& req = getInvalidAccess(input->getPhysicalId(), false);
+        req.access |= rhi::AccessFlags::BlitSrcRead | rhi::AccessFlags::BlitDstWrite;
+        req.stages |= rhi::PipelineStageFlags::Blit;
+
+        KT_REQUIRE(req.layout == rhi::ImageLayout::Undefined,
+                   "Pass '{}': Blit input '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
+                   "pass multiple times.",
+                   pass.getName(), input->getName(), req.layout);
+        req.layout = rhi::ImageLayout::BlitSrc;
+      }
+
       for (auto* output : pass.getColorOutputs()) {
         KT_REQUIRE(!COMPUTE_QUEUES.intersects(pass.getQueue()), "Pass '{}': Color outputs cannot be used in a compute pass", pass.getName(),
                    output->getName());
@@ -155,6 +173,21 @@ namespace kt {
               pass.getName(), output->getName(), req.layout);
           req.layout = rhi::ImageLayout::RenderTarget;
         }
+      }
+
+      for (auto* output : pass.getBlitOutputs()) {
+        KT_REQUIRE(!COMPUTE_QUEUES.intersects(pass.getQueue()), "Pass '{}': Blit outputs cannot be used in a compute pass", pass.getName(),
+                   output->getName()); // TODO: Support compute blit operations in DX12.
+
+        auto& req = getFlushAccess(output->getPhysicalId());
+        req.access |= rhi::AccessFlags::BlitSrcRead | rhi::AccessFlags::BlitDstWrite;
+        req.stages |= rhi::PipelineStageFlags::Blit;
+
+        KT_REQUIRE(req.layout == rhi::ImageLayout::Undefined,
+                   "Pass '{}': Blit output '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
+                   "pass multiple times.",
+                   pass.getName(), output->getName(), req.layout);
+        req.layout = rhi::ImageLayout::BlitDst;
       }
 
       for (auto* output : pass.getStorageImageOutputs()) {
@@ -355,9 +388,7 @@ namespace kt {
     auto backbufferPhysId = graph->virtualResources[graph->resourceNameToId.at(graph->backbufferSource)]->getPhysicalId();
     auto& backbufferResInfo = resInfos[backbufferPhysId];
 
-    rhi::ImageLayout optimalBlitSrc = rhi::CommandBuffer::getOptimalBlitSrcLayout();
-
-    backbufferResInfo.layout = optimalBlitSrc;
+    backbufferResInfo.layout = rhi::ImageLayout::BlitSrc;
 
     for (const auto& [idx, resInfo] : resInfos | std::views::enumerate) {
       auto& res = physicalResourceInfos[static_cast<size_t>(idx)];
@@ -491,7 +522,7 @@ namespace kt {
         .srcAccess = backbufferResInfo.access,
         .dstAccess = rhi::AccessFlags::TransferRead,
         .oldLayout = backbufferResInfo.layout,
-        .newLayout = optimalBlitSrc,
+        .newLayout = rhi::ImageLayout::BlitSrc,
     };
     KT_ASSERT(backbufferResInfo.lastUsedInPass < graph->activePassCount,
               "Backbuffer resource was never used in any pass. This should have been caught earlier.");

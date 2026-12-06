@@ -3,7 +3,9 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/rhi/convoluteIrradiance.h"
 #include "shaders/keptech/rhi/cubeFromEquirectangular.h"
+#include "shaders/keptech/rhi/generateMips.h"
 #include "shaders/keptech/rhi/preFilterEnvMap.h"
+
 
 namespace kt::rhi {
   std::expected<void, std::string> RHI::initPipelines() {
@@ -49,6 +51,18 @@ namespace kt::rhi {
       }
 
       m.preFilterPipeline = std::move(pipelineRes.value());
+    }
+
+    {
+      PipelineBuilder builder{};
+
+      builder.setShader(::shaders::kt::generateMips).setName("KT Generate Mips");
+      auto pipelineRes = builder.build();
+      if (!pipelineRes) {
+        return std::unexpected(fmt::format("Failed to create generate mips pipeline: {}", pipelineRes.error()));
+      }
+
+      m.genMipsPipelines = std::move(pipelineRes.value());
     }
 
     return {};

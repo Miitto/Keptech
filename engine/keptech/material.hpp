@@ -23,8 +23,8 @@ namespace kt {
     rhi::ImageRef emissive{};
     rhi::ImageRef metRough{};
     rhi::ImageRef ao{};
-    glm::vec4 albedoFactor;
-    glm::vec3 emissiveFactor;
+    glm::vec4 albedoFactor{};
+    glm::vec3 emissiveFactor{};
     float metFactor = 0.f;
     float roughFactor = 0.5f;
     float specFactor = 1.f;

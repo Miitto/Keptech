@@ -104,6 +104,13 @@ namespace kt::rhi {
       case shaders::ShaderResourceType::Texture3DArray:
       case shaders::ShaderResourceType::TextureCube:
         return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+      case shaders::ShaderResourceType::RWTexture1D:
+      case shaders::ShaderResourceType::RWTexture1DArray:
+      case shaders::ShaderResourceType::RWTexture2D:
+      case shaders::ShaderResourceType::RWTexture2DArray:
+      case shaders::ShaderResourceType::RWTexture3D:
+      case shaders::ShaderResourceType::RWTexture3DArray:
+      case shaders::ShaderResourceType::RWTextureCube:
       case shaders::ShaderResourceType::RWStorageBuffer:
         return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
       case shaders::ShaderResourceType::Sampler:

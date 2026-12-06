@@ -56,6 +56,11 @@ namespace kt {
         dependPassesRecursive(pass, passStack, input->getWritePasses(), stackCount, false, false);
     }
 
+    for (auto* input : pass.getBlitInputs()) {
+      if (input)
+        dependPassesRecursive(pass, passStack, input->getWritePasses(), stackCount, false, false);
+    }
+
     for (auto& input : pass.getGenericTextureInputs()) {
       dependPassesRecursive(pass, passStack, input.texture->getWritePasses(), stackCount, false, false);
     }

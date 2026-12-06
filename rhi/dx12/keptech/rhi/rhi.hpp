@@ -6,9 +6,10 @@
 #include <wrl.h>
 
 #include "d3dx12.h"
-#include "helpers/imGuiDescriptorAlloc.hpp"
 #include "keptech/rhi/dx/constants.hpp"
 #include "keptech/rhi/dx/fence.hpp"
+#include "keptech/rhi/helpers/descriptorHeap.hpp"
+#include "keptech/rhi/helpers/imGuiDescriptorAlloc.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/interface/rhi_base.hpp"
 #include "keptech/rhi/pipeline.hpp"
@@ -59,24 +60,13 @@ namespace kt::rhi {
     uint64_t fenceValue = 0;
     Vec<Buffer> buffersToDrop;
     Vec<Image> imagesToDrop;
+    Vec<DescriptorHeap> descriptorHeapsToDrop;
   };
 
   struct Queues {
     ComPtr<ID3D12CommandQueue> graphics;
     ComPtr<ID3D12CommandQueue> compute;
     ComPtr<ID3D12CommandQueue> copy;
-  };
-
-  template <typename T> struct DescriptorHeap {
-    struct Range {
-      T startIndex = 0;
-      T count = 0;
-    };
-
-    ComPtr<ID3D12DescriptorHeap> heap;
-    T count = 0;
-    T capacity = 0;
-    Vec<Range> freeRanges;
   };
 
   struct Members {
@@ -100,10 +90,10 @@ namespace kt::rhi {
 
     DxImGui imGui;
 
-    DescriptorHeap<uint16_t> rtvHeap;
-    DescriptorHeap<uint16_t> dsvHeap;
-    DescriptorHeap<uint32_t> cbvSrvUavHeap;
-    DescriptorHeap<uint16_t> samplerHeap;
+    DescriptorHeap rtvHeap;
+    DescriptorHeap dsvHeap;
+    DescriptorHeap cbvSrvUavHeap;
+    DescriptorHeap samplerHeap;
 
     ComPtr<ID3D12CommandSignature> drawIndirectSignature;
     ComPtr<ID3D12CommandSignature> drawIndexedIndirectSignature;
@@ -131,6 +121,7 @@ namespace kt::rhi {
     Pipeline cubeFromEquirectangularPipeline{};
     Pipeline convoluteIrradiancePipeline{};
     Pipeline preFilterPipeline{};
+    Pipeline genMipsPipelines{};
   };
 
   using VertexBufferView = D3D12_VERTEX_BUFFER_VIEW;
@@ -162,10 +153,13 @@ namespace kt::rhi {
     void dxUpdateBuffer(rhi::Buffer& buffer);
 
     Pipeline& dxGetBlitPipeline(ImageFormat format);
+    Pipeline& dxGetGenMipsPipeline();
 
     Pipeline& getCubeFromEquirectangularPipeline() { return m.cubeFromEquirectangularPipeline; }
     Pipeline& getConvoluteIrradiancePipeline() { return m.convoluteIrradiancePipeline; }
     Pipeline& getPreFilterPipeline() { return m.preFilterPipeline; }
+
+    void dxSubmitDescriptorHeap(DescriptorHeap&& heap);
 
     RHI() = default;
     RHI(const RHI&) = delete;
@@ -187,8 +181,6 @@ namespace kt::rhi {
     std::expected<void, std::string> initSamplers();
     std::expected<void, std::string> initPipelines();
     void populateGpuInfo();
-
-    void packCbvSrvUavHeapFreeRanges();
 
     Members m;
   };

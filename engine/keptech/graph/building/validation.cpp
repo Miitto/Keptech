@@ -35,6 +35,9 @@ namespace kt {
       KT_REQUIRE(pass.getColorOutputs().size() == pass.getColorInputs().size(), "Pass '{}': Size of color inputs and outputs must match",
                  pass.getName());
 
+      KT_REQUIRE(pass.getBlitOutputs().size() == pass.getBlitInputs().size(), "Pass '{}': Size of blit inputs and outputs must match",
+                 pass.getName());
+
       KT_REQUIRE(pass.getStorageImageOutputs().size() == pass.getStorageImageInputs().size(),
                  "Pass '{}': Size of storage image inputs and outputs must match", pass.getName());
 
@@ -42,7 +45,7 @@ namespace kt {
                  "Pass '{}': Size of storage inputs and outputs must match", pass.getName());
 
       if (pass.getQueue() == QueueType::Graphics) {
-        KT_REQUIRE(!pass.getColorOutputs().empty() || pass.getDepthStencilOutput() != nullptr,
+        KT_REQUIRE(!pass.getColorOutputs().empty() || !pass.getBlitOutputs().empty() || pass.getDepthStencilOutput() != nullptr,
                    "Graphics Pass {} does not output any color or depth/stencil attachments.", pass.getName());
       }
 
@@ -73,6 +76,36 @@ namespace kt {
                    input->getName());
         KT_REQUIRE(output->getAttachmentInfo().size == input->getAttachmentInfo().size,
                    "Pass '{}': Color output '{}' and input '{}' must have the same size", pass.getName(), output->getName(),
+                   input->getName());
+      }
+
+      for (const auto& [idx, output] : pass.getBlitOutputs() | std::views::enumerate) {
+        auto* input = pass.getBlitInputs()[static_cast<size_t>(idx)];
+        if (!input)
+          continue;
+
+        KT_REQUIRE(
+            input->getAttachmentInfo().format != rhi::ImageFormat::Undefined,
+            "Pass '{}': Blit input '{}' must have a defined format. You may have forgotten to add this image as an output elsewhere.",
+            pass.getName(), input->getName());
+
+        KT_REQUIRE(output->getAttachmentInfo().format == input->getAttachmentInfo().format,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same format. {} vs {}", pass.getName(), output->getName(),
+                   input->getName(), output->getAttachmentInfo().format, input->getAttachmentInfo().format);
+        KT_REQUIRE(output->getAttachmentInfo().samples == input->getAttachmentInfo().samples,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same sample count", pass.getName(), output->getName(),
+                   input->getName());
+        KT_REQUIRE(output->getAttachmentInfo().layers == input->getAttachmentInfo().layers,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same layer count", pass.getName(), output->getName(),
+                   input->getName());
+        KT_REQUIRE(output->getAttachmentInfo().mipLevels == input->getAttachmentInfo().mipLevels,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same mip level count", pass.getName(), output->getName(),
+                   input->getName());
+        KT_REQUIRE(output->getAttachmentInfo().sizeType == input->getAttachmentInfo().sizeType,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same size type", pass.getName(), output->getName(),
+                   input->getName());
+        KT_REQUIRE(output->getAttachmentInfo().size == input->getAttachmentInfo().size,
+                   "Pass '{}': Blit output '{}' and input '{}' must have the same size", pass.getName(), output->getName(),
                    input->getName());
       }
 

@@ -177,10 +177,10 @@ namespace kt::rhi {
     m.drawIndirectSignature->SetName(L"Draw Indirect Command Signature");
     m.drawIndexedIndirectSignature->SetName(L"Draw Indexed Indirect Command Signature");
 
-    m.dsvHeap.heap->SetName(L"DSV Descriptor Heap");
-    m.rtvHeap.heap->SetName(L"RTV Descriptor Heap");
-    m.samplerHeap.heap->SetName(L"Sampler Descriptor Heap");
-    m.cbvSrvUavHeap.heap->SetName(L"CBV/SRV/UAV Descriptor Heap");
+    m.dsvHeap.setName(L"DSV Descriptor Heap");
+    m.rtvHeap.setName(L"RTV Descriptor Heap");
+    m.samplerHeap.setName(L"Sampler Descriptor Heap");
+    m.cbvSrvUavHeap.setName(L"CBV/SRV/UAV Descriptor Heap");
     m.imGui.srvHeap->SetName(L"ImGui SRV Descriptor Heap");
 #endif
 
@@ -354,43 +354,30 @@ namespace kt::rhi {
   }
 
   std::expected<void, std::string> RHI::initDescriptorHeaps() {
-    m.rtvHeap.capacity = 300; // TODO: Make this configurable
-    D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc = {
-        .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
-        .NumDescriptors = m.rtvHeap.capacity,
-        .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
-        .NodeMask = 0,
-    };
-    DX_MAKE(m.device->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&m.rtvHeap.heap)), "Failed to create RTV descriptor heap");
+    auto rtvRes = DescriptorHeap::create(300, DescriptorHeapType::Rtv);
+    if (!rtvRes) {
+      return std::unexpected("Failed to create RTV descriptor heap");
+    }
 
-    m.dsvHeap.capacity = 100; // TODO: Make this configurable
-    D3D12_DESCRIPTOR_HEAP_DESC dsvHeapDesc = {
-        .Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
-        .NumDescriptors = m.dsvHeap.capacity,
-        .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE,
-        .NodeMask = 0,
-    };
-    DX_MAKE(m.device->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&m.dsvHeap.heap)), "Failed to create DSV descriptor heap");
+    auto dsvRes = DescriptorHeap::create(100, DescriptorHeapType::Dsv);
+    if (!dsvRes) {
+      return std::unexpected("Failed to create DSV descriptor heap");
+    }
 
-    m.cbvSrvUavHeap.capacity = 1000; // TODO: Make this configurable
-    D3D12_DESCRIPTOR_HEAP_DESC cbvSrvUavHeapDesc = {
-        .Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-        .NumDescriptors = static_cast<UINT>(m.cbvSrvUavHeap.capacity),
-        .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-        .NodeMask = 0,
-    };
-    DX_MAKE(m.device->CreateDescriptorHeap(&cbvSrvUavHeapDesc, IID_PPV_ARGS(&m.cbvSrvUavHeap.heap)),
-            "Failed to create CBV_SRV_UAV descriptor heap");
+    auto cbvSrvUavRes = DescriptorHeap::create(1000, DescriptorHeapType::CbvSrvUav);
+    if (!cbvSrvUavRes) {
+      return std::unexpected("Failed to create CBV/SRV/UAV descriptor heap");
+    }
 
-    m.samplerHeap.capacity = 100; // TODO: Make this configurable
-    D3D12_DESCRIPTOR_HEAP_DESC samplerHeapDesc = {
-        .Type = D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
-        .NumDescriptors = m.samplerHeap.capacity,
-        .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-        .NodeMask = 0,
-    };
-    DX_MAKE(m.device->CreateDescriptorHeap(&samplerHeapDesc, IID_PPV_ARGS(&m.samplerHeap.heap)),
-            "Failed to create sampler descriptor heap");
+    auto samplerRes = DescriptorHeap::create(100, DescriptorHeapType::Sampler);
+    if (!samplerRes) {
+      return std::unexpected("Failed to create sampler descriptor heap");
+    }
+
+    m.rtvHeap = std::move(rtvRes.value());
+    m.dsvHeap = std::move(dsvRes.value());
+    m.cbvSrvUavHeap = std::move(cbvSrvUavRes.value());
+    m.samplerHeap = std::move(samplerRes.value());
 
     return {};
   }
@@ -402,7 +389,7 @@ namespace kt::rhi {
         .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
         .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
         .MipLODBias = 0.0f,
-        .MaxAnisotropy = 1,
+        .MaxAnisotropy = 0,
         .ComparisonFunc = D3D12_COMPARISON_FUNC_NONE,
         .BorderColor = {D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK, D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK,
                         D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK, D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK},
@@ -410,7 +397,8 @@ namespace kt::rhi {
         .MaxLOD = D3D12_FLOAT32_MAX,
     };
 
-    CD3DX12_CPU_DESCRIPTOR_HANDLE samplerHandle(m.samplerHeap.heap->GetCPUDescriptorHandleForHeapStart());
+    m.samplerHeap.allocate(9); // 3 filters * 3 address modes
+    CD3DX12_CPU_DESCRIPTOR_HANDLE samplerHandle(m.samplerHeap.getCpuHandle(0, SAMPLER_DESCRIPTOR_SIZE));
 
     auto makeSampler = [&](D3D12_FILTER filter, D3D12_TEXTURE_ADDRESS_MODE addressMode) {
       samplerDesc.Filter = filter;
@@ -430,8 +418,6 @@ namespace kt::rhi {
     makeSet(D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT);
     makeSet(D3D12_FILTER_MIN_MAG_MIP_LINEAR);
     makeSet(D3D12_FILTER_MIN_MAG_MIP_POINT);
-
-    m.samplerHeap.count += 9; // 3 filters * 3 address modes
 
     return {};
   }

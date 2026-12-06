@@ -4,7 +4,6 @@
 #include <d3d12.h>
 #include <wrl.h>
 
-
 namespace kt::rhi {
   class BufferRef;
   class DescriptorSet;
@@ -24,6 +23,8 @@ namespace kt::rhi {
     operator ID3D12CommandList* const*();
 
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList10>& ComPtr();
+
+    void dxBindComputePipeline(const rhi::Pipeline& pipeline, bool bindDescriptorHeaps = true);
 
   private:
     Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator;

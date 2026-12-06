@@ -127,13 +127,14 @@ namespace kt::shader_processor {
       case slang::TypeReflection::Kind::Resource: {
         auto shape = typeLayout->getResourceShape();
         bool isTexArray = (shape & SLANG_TEXTURE_ARRAY_FLAG) != 0;
+        auto access = typeLayout->getResourceAccess();
+        bool isWriteable = (access == SLANG_RESOURCE_ACCESS_WRITE || access == SLANG_RESOURCE_ACCESS_READ_WRITE);
+
         auto baseShape = shape & SLANG_RESOURCE_BASE_SHAPE_MASK;
         switch (baseShape) {
         case SLANG_STRUCTURED_BUFFER: {
           auto elementTypeLayout = typeLayout->getElementTypeLayout();
           size_t stride = elementTypeLayout->getStride();
-          auto access = typeLayout->getResourceAccess();
-          bool isWriteable = (access == SLANG_RESOURCE_ACCESS_WRITE || access == SLANG_RESOURCE_ACCESS_READ_WRITE);
           shaders::ShaderResourceType resourceType =
               isWriteable ? shaders::ShaderResourceType::RWStorageBuffer : shaders::ShaderResourceType::StorageBuffer;
 
@@ -167,9 +168,14 @@ namespace kt::shader_processor {
             resources->sets.resize(offset.space + 1);
           }
 
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture1DArray : shaders::ShaderResourceType::RWTexture1D
+              : isTexArray ? shaders::ShaderResourceType::Texture1DArray
+                           : shaders::ShaderResourceType::Texture1D;
+
           resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
               .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = isTexArray ? shaders::ShaderResourceType::Texture1DArray : shaders::ShaderResourceType::Texture1D,
+              .type = resourceType,
               .binding = static_cast<uint32_t>(offset.value),
               .count = 1,
               .isPush = false,
@@ -181,9 +187,14 @@ namespace kt::shader_processor {
             resources->sets.resize(offset.space + 1);
           }
 
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture2DArray : shaders::ShaderResourceType::RWTexture2D
+              : isTexArray ? shaders::ShaderResourceType::Texture2DArray
+                           : shaders::ShaderResourceType::Texture2D;
+
           resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
               .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = isTexArray ? shaders::ShaderResourceType::Texture2DArray : shaders::ShaderResourceType::Texture2D,
+              .type = resourceType,
               .binding = static_cast<uint32_t>(offset.value),
               .count = 1,
               .isPush = false,
@@ -195,9 +206,14 @@ namespace kt::shader_processor {
             resources->sets.resize(offset.space + 1);
           }
 
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture3DArray : shaders::ShaderResourceType::RWTexture3D
+              : isTexArray ? shaders::ShaderResourceType::Texture3DArray
+                           : shaders::ShaderResourceType::Texture3D;
+
           resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
               .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = isTexArray ? shaders::ShaderResourceType::Texture3DArray : shaders::ShaderResourceType::Texture3D,
+              .type = resourceType,
               .binding = static_cast<uint32_t>(offset.value),
               .count = 1,
               .isPush = false,
@@ -212,7 +228,7 @@ namespace kt::shader_processor {
 
           resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
               .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = shaders::ShaderResourceType::TextureCube,
+              .type = isWriteable ? shaders::ShaderResourceType::RWTextureCube : shaders::ShaderResourceType::TextureCube,
               .binding = static_cast<uint32_t>(offset.value),
               .count = 1,
               .isPush = false,

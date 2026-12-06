@@ -27,6 +27,9 @@ float4 frag(CubeG2F input) : SV_Target {
   var totalWeight = 0.0;
   var prefilteredColor = float3(0.0);
 
+  uint width, height, mips;
+  src.GetDimensions(0, width, height, mips);
+
   for (var i = 0; i < SAMPLE_COUNT; ++i) {
     let Xi = hammersley(i, SAMPLE_COUNT);
     let H = kt::importanceSampleGGX(Xi, normal, roughness);
@@ -34,7 +37,16 @@ float4 frag(CubeG2F input) : SV_Target {
 
     let NdotL = max(dot(normal, L), 0.0);
     if (NdotL > 0.0) {
-      prefilteredColor += src.Sample(sampler, -L).rgb * NdotL;
+
+      let NdotH = max(dot(normal, H), 0.0);
+      let HdotV = max(dot(H, V), 0.0);
+      let D = kt::distributionGGX(NdotH, roughness);
+      let pdf = (D * NdotH / (4 * HdotV)) + 0.0001;
+      let saTexel = 4 * PI / (6 * width * width);
+      let saSample = 1 / (float(SAMPLE_COUNT) * pdf + 0.0001);
+      let mipLevel = roughness == 0.0 ? 0.0 : 0.5 * log2(saSample / saTexel);
+
+      prefilteredColor += src.SampleLevel(sampler, -L, mipLevel).rgb * NdotL;
       totalWeight += NdotL;
     }
   }

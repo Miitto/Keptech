@@ -6,6 +6,7 @@
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "rhi.hpp"
 #include <D3D12MemAlloc.h>
+#include <d3d12.h>
 
 namespace kt::rhi {
   void ImageBase::setName(this Image& self, const std::string& newName) {
@@ -38,6 +39,8 @@ namespace kt::rhi {
 
     auto desc = Image::dxGetResourceDesc(info);
 
+    auto mips = desc.MipLevels;
+
     D3D12MA::ALLOCATION_DESC allocDesc{
         .HeapType = D3D12_HEAP_TYPE_DEFAULT,
     };
@@ -47,8 +50,8 @@ namespace kt::rhi {
                                                                      IID_NULL, NULL)),
                "Failed to create image resource");
 
-    Image i(info.getName(), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), info.getMipLevels(),
-            info.getArrayLayers(), Allocation::unique(allocation));
+    Image i(info.getName(), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), mips, info.getArrayLayers(),
+            Allocation::unique(allocation));
 
     i.setName(info.getName());
 
@@ -149,7 +152,7 @@ namespace kt::rhi {
 
   ImageBase::operator ImageRef(this const Image& self) {
 
-    return ImageRef(self.name.c_str(), self.dxresource().Get(), self._dim, self._format, self.extent, self._mips, self._layers,
+    return ImageRef(self.name.c_str(), self.dxresource().Get(), self._dim, self._format, self.usage, self.extent, self._mips, self._layers,
                     self.usage.has(kt::rhi::ImageUsage::RenderTarget) ? RHI::get().dxGetRtvHandle(self.rtvDsvIndex)
                     : self.usage.has(ImageUsage::DepthStencil)        ? RHI::get().dxGetDsvHandle(self.rtvDsvIndex)
                                                                       : CD3DX12_CPU_DESCRIPTOR_HANDLE(),
@@ -218,5 +221,147 @@ namespace kt::rhi {
                                           mipLevels, 1, 0, raw(info.getUsage().as_enum()));
     }
     return desc;
+  }
+
+  uint32_t Image::dxNeededRtvDsvDescriptors() const {
+    if (_dim == ImageDim::eCube) {
+      return (_layers + 1) * _mips;
+    }
+
+    return _layers * _mips;
+  }
+
+  namespace {
+    D3D12_SHADER_RESOURCE_VIEW_DESC getSrvDesc(ImageDim dim, ImageFormat ktFormat, uint32_t mips, uint32_t layers, uint32_t mipLevel,
+                                               uint32_t mipCount, uint32_t layer, uint32_t layerCount, bool cubeToArray) {
+      if (mipCount == 0) {
+        mipCount = mips - mipLevel;
+      }
+      if (layerCount == 0) {
+        layerCount = layers - layer;
+      }
+
+      if (cubeToArray && dim == ImageDim::eCube) {
+        dim = ImageDim::e2D;
+      }
+
+      auto format = raw(ktFormat);
+      switch (format) {
+      case DXGI_FORMAT_D32_FLOAT:
+        format = DXGI_FORMAT_R32_FLOAT;
+        break;
+      case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
+        format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+        break;
+      case DXGI_FORMAT_D24_UNORM_S8_UINT:
+        format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+        break;
+      case DXGI_FORMAT_D16_UNORM:
+        format = DXGI_FORMAT_R16_UNORM;
+        break;
+      default:
+        break;
+      }
+
+      D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{
+          .Format = format,
+          .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+      };
+
+      bool isArray = layerCount > 1;
+
+      switch (dim) {
+      case ImageDim::e1D:
+        srvDesc.ViewDimension = isArray ? D3D12_SRV_DIMENSION_TEXTURE1DARRAY : D3D12_SRV_DIMENSION_TEXTURE1D;
+        srvDesc.Texture1DArray.MostDetailedMip = mipLevel;
+        srvDesc.Texture1DArray.MipLevels = mipCount;
+        srvDesc.Texture1DArray.FirstArraySlice = layer;
+        srvDesc.Texture1DArray.ArraySize = layerCount;
+        break;
+
+      case ImageDim::e2D:
+        srvDesc.ViewDimension = isArray ? D3D12_SRV_DIMENSION_TEXTURE2DARRAY : D3D12_SRV_DIMENSION_TEXTURE2D;
+        srvDesc.Texture2DArray.MostDetailedMip = mipLevel;
+        srvDesc.Texture2DArray.MipLevels = mipCount;
+        srvDesc.Texture2DArray.FirstArraySlice = layer;
+        srvDesc.Texture2DArray.ArraySize = layerCount;
+        srvDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+      case ImageDim::e3D:
+        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
+        srvDesc.Texture3D.MostDetailedMip = mipLevel;
+        srvDesc.Texture3D.MipLevels = mipCount;
+        break;
+      case ImageDim::eCube:
+        srvDesc.ViewDimension = isArray ? D3D12_SRV_DIMENSION_TEXTURECUBEARRAY : D3D12_SRV_DIMENSION_TEXTURECUBE;
+        srvDesc.TextureCubeArray.MostDetailedMip = mipLevel;
+        srvDesc.TextureCubeArray.MipLevels = mipCount;
+        srvDesc.TextureCubeArray.First2DArrayFace = layer;
+        srvDesc.TextureCubeArray.NumCubes = layerCount / 6;
+        break;
+      }
+      return srvDesc;
+    }
+
+    D3D12_UNORDERED_ACCESS_VIEW_DESC getUavDesc(ImageDim dim, ImageFormat ktFormat, uint32_t wSize, uint32_t mipLevel, uint32_t layer,
+                                                uint32_t layerCount) {
+      D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc{
+          .Format = raw(ktFormat),
+      };
+
+      bool isArray = layerCount > 1;
+
+      switch (dim) {
+      case ImageDim::e1D:
+        uavDesc.ViewDimension = isArray ? D3D12_UAV_DIMENSION_TEXTURE1DARRAY : D3D12_UAV_DIMENSION_TEXTURE1D;
+        uavDesc.Texture1DArray.MipSlice = mipLevel;
+        uavDesc.Texture1DArray.FirstArraySlice = layer;
+        uavDesc.Texture1DArray.ArraySize = layerCount;
+        break;
+
+      case ImageDim::e2D:
+        uavDesc.ViewDimension = isArray ? D3D12_UAV_DIMENSION_TEXTURE2DARRAY : D3D12_UAV_DIMENSION_TEXTURE2D;
+        uavDesc.Texture2DArray.MipSlice = mipLevel;
+        uavDesc.Texture2DArray.FirstArraySlice = layer;
+        uavDesc.Texture2DArray.ArraySize = layerCount;
+        uavDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+
+      case ImageDim::e3D:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
+        uavDesc.Texture3D.MipSlice = mipLevel;
+        uavDesc.Texture3D.FirstWSlice = 0;
+        uavDesc.Texture3D.WSize = wSize;
+        break;
+
+      case ImageDim::eCube:
+        uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
+        uavDesc.Texture2DArray.MipSlice = mipLevel;
+        uavDesc.Texture2DArray.FirstArraySlice = layer;
+        uavDesc.Texture2DArray.ArraySize = layerCount;
+        uavDesc.Texture2DArray.PlaneSlice = 0;
+        break;
+      }
+      return uavDesc;
+    }
+  } // namespace
+
+  D3D12_SHADER_RESOURCE_VIEW_DESC Image::dxGetSrvDesc(uint32_t mipLevel, uint32_t mipCount, uint32_t layer, uint32_t layerCount,
+                                                      bool cubeToArray) const {
+    return getSrvDesc(_dim, _format, _mips, _layers, mipLevel, mipCount, layer, layerCount, cubeToArray);
+  }
+
+  D3D12_UNORDERED_ACCESS_VIEW_DESC Image::dxGetUavDesc(uint32_t mipLevel, uint32_t layer, uint32_t layerCount) const {
+    return getUavDesc(_dim, _format, extent.z, mipLevel, layer, layerCount);
+  }
+
+  D3D12_SHADER_RESOURCE_VIEW_DESC ImageRef::dxGetSrvDesc(uint32_t mipLevel, uint32_t mipCount, uint32_t layer, uint32_t layerCount,
+                                                         bool cubeToArray) const {
+    return getSrvDesc(dimension, _format, _mips, _layers, mipLevel, mipCount, layer, layerCount, cubeToArray);
+  }
+
+  D3D12_UNORDERED_ACCESS_VIEW_DESC ImageRef::dxGetUavDesc(uint32_t mipLevel, uint32_t layer, uint32_t layerCount) const {
+    return getUavDesc(dimension, _format, _extent.z, mipLevel, layer, layerCount);
   }
 } // namespace kt::rhi

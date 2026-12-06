@@ -160,6 +160,29 @@ namespace kt {
         physicalResourceInfos[input.getPhysicalId()].lifetime.readFrom(pass.getIndex());
       }
 
+      for (const auto& [jdxL, inputPtr] : pass.getBlitInputs() | std::views::enumerate) {
+        if (!inputPtr)
+          continue;
+        size_t jdx = static_cast<size_t>(jdxL);
+        auto& input = *inputPtr;
+
+        if (!input.getPhysicalId().used()) {
+          physicalResourceInfos.push_back(getResourceInfo(input));
+          input.setPhysicalId(physId++);
+        } else {
+          updateImage(input.getPhysicalId(), input.getUsedQueues(), input.getImageUsage(), hasHistory(input.getPhysicalId()));
+        }
+
+        KT_REQUIRE(!pass.getBlitOutputs()[jdx]->getPhysicalId().used(),
+                   "Pass '{}': Cannot alias blit output '{}'. Physical ID already claimed.", pass.getName(),
+                   pass.getBlitOutputs()[jdx]->getName());
+        KT_DEBUG("Pass '{}': Aliasing blit output '{}' to input '{}'.", pass.getName(), pass.getBlitOutputs()[jdx]->getName(),
+                 input.getName());
+        pass.getBlitOutputs()[jdx]->setPhysicalId(input.getPhysicalId());
+
+        physicalResourceInfos[input.getPhysicalId()].lifetime.readFrom(pass.getIndex());
+      }
+
       for (const auto& [jdxL, inputPtr] : pass.getStorageImageInputs() | std::views::enumerate) {
         if (!inputPtr)
           continue;
@@ -209,8 +232,19 @@ namespace kt {
 
       for (auto* output : pass.getColorOutputs()) {
         if (graph->settings.flags.has(RenderGraphSettingsFlags::RenderTargetsBlitable)) {
-          output->addImageUsage(rhi::CommandBuffer::getBlitSrcUsage());
+          output->addImageUsage(rhi::ImageUsage::BlitSrc);
         }
+        if (!output->getPhysicalId().used()) {
+          physicalResourceInfos.push_back(getResourceInfo(*output));
+          output->setPhysicalId(physId++);
+        } else {
+          updateImage(output->getPhysicalId(), output->getUsedQueues(), output->getImageUsage(), hasHistory(output->getPhysicalId()));
+        }
+
+        physicalResourceInfos[output->getPhysicalId()].lifetime.writtenFrom(pass.getIndex());
+      }
+
+      for (auto* output : pass.getBlitOutputs()) {
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
           output->setPhysicalId(physId++);
@@ -223,7 +257,7 @@ namespace kt {
 
       for (auto* output : pass.getStorageImageOutputs()) {
         if (graph->settings.flags.has(RenderGraphSettingsFlags::RenderTargetsBlitable)) {
-          output->addImageUsage(rhi::CommandBuffer::getBlitSrcUsage());
+          output->addImageUsage(rhi::ImageUsage::BlitSrc);
         }
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
@@ -312,7 +346,7 @@ namespace kt {
       auto& backbufferVirt = *graph->virtualResources[backbufferIt->second];
       auto& backbufferPhys = physicalResourceInfos[backbufferVirt.getPhysicalId()];
 
-      backbufferPhys.imageUsage |= rhi::CommandBuffer::getBlitSrcUsage();
+      backbufferPhys.imageUsage |= rhi::ImageUsage::BlitSrc;
       backbufferPhys.lifetime.readFrom(graph->activePassCount);
     }
 

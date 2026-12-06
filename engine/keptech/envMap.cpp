@@ -33,8 +33,8 @@ namespace kt {
     auto envMapImgRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
                                            kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
                                            {4096, 4096, 1},
-                                           kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
-                                           1,
+                                           kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget | kt::rhi::ImageUsage::MipGen,
+                                           kt::rhi::MIP_LEVELS_AUTO,
                                            6,
                                            "Driveway_Cube"});
     if (!envMapImgRes) {
@@ -79,6 +79,7 @@ namespace kt {
         uint32_t width = envMapEqFile.getWidth();
         uint32_t height = envMapEqFile.getHeight();
         size_t layerSize = envMapEqFile.getLayerSize();
+
         for (size_t i = 0; i < envMapEqFile.getLayerCount(); ++i) {
           cmd.copyBufferToImage(stagingBuffer, envMapEqImage, width, height, i, 0, i * layerSize);
         }
@@ -90,21 +91,25 @@ namespace kt {
     })();
 
     auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
+
+    cmd.transitionImage(envMapEqImage, kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::ShaderReadOnly);
+
+    // Convert equirectangular to cubemap
     cmd.bindGraphicsPipeline(rhi.getCubeFromEquirectangularPipeline());
     cmd.writeGraphicsPushConstants(envMapEqImage.getTextureHandle());
     auto ext = envMapImgRes.value().extent();
     auto extF = glm::vec2(ext);
     cmd.setViewport({extF.x, extF.y});
     cmd.setScissor({ext.x, ext.y});
-
     cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
     kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDesc{
         .imageRef = envMapImgRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
     cmd.beginRendering({&colorAttachmentDesc, 1});
     cmd.draw(3);
     cmd.endRendering();
-    cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.generateMips(envMapImgRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
 
+    // Generate irradiance map
     cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
     cmd.bindGraphicsPipeline(rhi.getConvoluteIrradiancePipeline());
     cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());
@@ -119,6 +124,7 @@ namespace kt {
     cmd.endRendering();
     cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
 
+    // Generate prefiltered environment map
     cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
     cmd.bindGraphicsPipeline(rhi.getPreFilterPipeline());
     cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());

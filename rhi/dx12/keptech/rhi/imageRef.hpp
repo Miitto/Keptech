@@ -13,10 +13,11 @@ namespace kt::rhi {
   class ImageRef {
   public:
     ImageRef() = default;
-    ImageRef(const char* name, ID3D12Resource* resource, ImageDim dimension, ImageFormat format, glm::uvec3 extent, uint32_t mips,
-             uint32_t layers, D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {}, TextureHandle texIndex = TextureHandle::invalid())
-        : name(name), resource(resource), dimension(dimension), _format(format), _mips(mips), _layers(layers), _extent(extent),
-          rtvDsvHandle(rtvDsvHandle), texIndex(texIndex) {}
+    ImageRef(const char* name, ID3D12Resource* resource, ImageDim dimension, ImageFormat format, Bitflag<ImageUsage> usage,
+             glm::uvec3 extent, uint32_t mips, uint32_t layers, D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {},
+             TextureHandle texIndex = TextureHandle::invalid())
+        : name(name), resource(resource), dimension(dimension), _format(format), _usage(usage), _mips(mips), _layers(layers),
+          _extent(extent), rtvDsvHandle(rtvDsvHandle), texIndex(texIndex) {}
     ImageRef(const ImageRef&) = default;
     ImageRef& operator=(const ImageRef&) = default;
     ImageRef(ImageRef&&) = default;
@@ -30,6 +31,7 @@ namespace kt::rhi {
     uint32_t mips() const { return _mips; }
     uint32_t layers() const { return _layers; }
     glm::uvec3 extent() const { return _extent; }
+    Bitflag<ImageUsage> usage() const { return _usage; }
 
     bool valid() const { return resource != nullptr; }
 
@@ -39,11 +41,16 @@ namespace kt::rhi {
 
     ID3D12Resource* dxGetResource() const { return resource; }
 
+    D3D12_SHADER_RESOURCE_VIEW_DESC dxGetSrvDesc(uint32_t mipLevel = 0, uint32_t mipCount = 0, uint32_t layer = 0, uint32_t layerCount = 0,
+                                                 bool cubeToArray = false) const;
+    D3D12_UNORDERED_ACCESS_VIEW_DESC dxGetUavDesc(uint32_t mipLevel = 0, uint32_t layer = 0, uint32_t layerCount = 1) const;
+
   private:
     const char* name = nullptr;
     ID3D12Resource* resource = nullptr;
     ImageDim dimension = ImageDim::e2D;
     ImageFormat _format = ImageFormat::Undefined;
+    Bitflag<ImageUsage> _usage{};
     uint32_t _mips = 1;
     uint32_t _layers = 1;
     glm::uvec3 _extent{};

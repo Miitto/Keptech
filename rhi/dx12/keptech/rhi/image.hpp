@@ -26,6 +26,12 @@ namespace kt::rhi {
 
     static D3D12_RESOURCE_DESC dxGetResourceDesc(const ImageCreateInfo& info);
 
+    uint32_t dxNeededRtvDsvDescriptors() const;
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC dxGetSrvDesc(uint32_t mipLevel = 0, uint32_t mipCount = 0, uint32_t layer = 0, uint32_t layerCount = 0,
+                                                 bool cubeToArray = false) const;
+    D3D12_UNORDERED_ACCESS_VIEW_DESC dxGetUavDesc(uint32_t mipLevel = 0, uint32_t layer = 0, uint32_t layerCount = 1) const;
+
     Image() = default;
     Image(const Image&) = delete;
     Image& operator=(const Image&) = delete;

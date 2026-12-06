@@ -9,6 +9,14 @@ namespace kt::rhi {
     }
   }
 
+  CommandBuffer& CommandBufferBase::transitionImageMaybeSame(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout,
+                                                             ImageLayout newLayout) {
+    if (oldLayout != newLayout) {
+      self.transitionImage(image, oldLayout, newLayout);
+    }
+    return self;
+  }
+
   CommandBufferBase::ScopedEvent CommandBufferBase::scopedEvent(this CommandBuffer& self, const std::string& name, glm::u8vec3 color) {
     self.beginEvent(name, color);
     return ScopedEvent(&self);

@@ -25,10 +25,9 @@ public float calculatePointLightOcclusion(float3 worldToLight, float distToLight
   // return shadow;
 }
 
-public float distributionGGX(float3 N, float3 H, float roughness) {
+public float distributionGGX(float NdotH, float roughness) {
   float a = roughness * roughness;
   float a2 = a * a;
-  float NdotH = max(dot(N, H), 0.0);
   float NdotH2 = NdotH * NdotH;
 
   float num = a2;
@@ -37,6 +36,8 @@ public float distributionGGX(float3 N, float3 H, float roughness) {
 
   return num / denom;
 }
+
+public float distributionGGX(float3 N, float3 H, float roughness) { return distributionGGX(max(dot(N, H), 0.0), roughness); }
 
 public float3 fresnelSchlick(float cosTheta, float3 F0) { return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0); }
 

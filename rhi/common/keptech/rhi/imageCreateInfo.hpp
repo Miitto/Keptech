@@ -18,6 +18,8 @@ namespace kt::rhi {
     EngineImage = 1 << 7,
   };
 
+  constexpr uint32_t MIP_LEVELS_AUTO = 0;
+
   class ImageCreateInfo {
   public:
     /// Creates an ImageCreateInfo object with the specified parameters.

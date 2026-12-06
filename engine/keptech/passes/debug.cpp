@@ -7,7 +7,7 @@
 
 namespace kt {
   void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
-    self.addColorOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
+    self.addBlitOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::Blit);
 
@@ -72,8 +72,9 @@ namespace kt {
     }
 
     auto srcLayout = graph.getFinalLayout(debugView);
+    cmdBuf.transitionImageMaybeSame(srcImage, srcLayout, rhi::ImageLayout::BlitSrc);
 
-    cmdBuf.blitImage(srcImage, srcLayout, srcLayout, debugImage, rhi::ImageLayout::RenderTarget, rhi::ImageLayout::RenderTarget);
+    cmdBuf.blitImage(srcImage, debugImage);
   }
 
   void DebugPass::addToGraph(RenderGraph& graph) {
