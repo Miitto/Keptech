@@ -93,6 +93,6 @@ kt::DeferredOutput frag(VertexOutput input) {
   output.normal = kt::Normal(worldNormal);
 
   output.position = float4(input.worldPosition, 1.f);
-  output.motion = float4(0.f, 0.f, 0.f, 0.f);
+  output.motion = float4(0.f, 0.f, 0.f, 0.f);  //This is a stub. Actual output is difference in screenspace of object between this and last frame.
   return output;
 }

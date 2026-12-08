@@ -52,6 +52,7 @@ namespace kt {
     materialIndex = graph.getImageIndex("kt::material");
     emissiveIndex = graph.getImageIndex("kt::emissive");
     positionIndex = graph.getImageIndex("kt::position");
+    motionIndex = graph.getImageIndex("kt::motion");
     depthIndex = graph.getImageIndex("kt::depth");
     drawCommandsIndex = graph.getBufferIndex("kt::geom::drawCommands");
     cameraIndex = graph.getBufferIndex("kt::camera");
@@ -64,6 +65,7 @@ namespace kt {
           .addColorAttachment(kt::rhi::ImageFormat::R16G16_FLOAT)
           .addColorAttachment(kt::rhi::ImageFormat::R8G8_UNORM)
           .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+          .addColorAttachment(kt::rhi::ImageFormat::R16G16B16A16_FLOAT)
           .addColorAttachment(kt::rhi::ImageFormat::R16G16B16A16_FLOAT)
           .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
           .setName("Geometry");
@@ -126,6 +128,7 @@ namespace kt {
     auto& emissive = graph.getImage(emissiveIndex);
     auto& position = graph.getImage(positionIndex);
     auto& depth = graph.getImage(depthIndex);
+    auto& motion = graph.getImage(motionIndex);
 
     if (drawCommandCount == 0) {
       cmd.clearColorImage(albedo, {0, 0, 0, 1});
@@ -133,6 +136,7 @@ namespace kt {
       cmd.clearColorImage(material, {0, 0, 0, 1});
       cmd.clearColorImage(emissive, {0, 0, 0, 1});
       cmd.clearColorImage(position, {0, 0, 0, 1});
+      cmd.clearColorImage(motion, {0, 0, 0, 1});
       cmd.clearDepthStencilImage(depth, 1.0f, 0);
       return;
     }
@@ -146,12 +150,13 @@ namespace kt {
     cmd.bindGraphicsDescriptorSet(set);
     cmd.bindGraphicsDescriptorSet(buffers.descriptor, 1);
 
-    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 5> colorAttachments = {
+    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 6> colorAttachments = {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = albedo, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = normal, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = material, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = emissive, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = position, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
+        rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = motion, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}}
     };
     cmd.beginRendering(colorAttachments, rhi::CommandBuffer::DepthStencilAttachmentDesc{
                                              .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 1.0f, .clearStencil = 0});
