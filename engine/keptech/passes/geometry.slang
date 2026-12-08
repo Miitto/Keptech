@@ -97,8 +97,8 @@ kt::DeferredOutput frag(VertexOutput input) {
   output.normal.xyz = kt::Normal(worldNormal).pack();
 
   uint flags = 0;
-
   output.albedo.a = half(kt::packMaterialFlags(flags));
 
+  output.motion = float4(0.f, 0.f, 0.f, 0.f);
   return output;
 }

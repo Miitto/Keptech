@@ -24,6 +24,7 @@ namespace kt {
     size_t normalIndex = 0;
     size_t materialIndex = 0;
     size_t emissiveIndex = 0;
+    size_t motionIndex = 0;
     size_t depthIndex = 0;
     size_t drawCommandsIndex = 0;
 

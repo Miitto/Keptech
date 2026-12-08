@@ -26,6 +26,7 @@ public struct DeferredOutput {
   public half4 material : SV_Target2;
   /// The emissive color of the surface. Will be re-used for light accumulation.
   public float3 emissive : SV_Target3;
+  public float4 motion : SV_Target4;
 };
 
 public bool valid<T>(DescriptorHandle<T> handle)
