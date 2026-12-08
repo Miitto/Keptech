@@ -1,7 +1,8 @@
 find_package(SDL3 QUIET)
 
-if (NOT SDL3_FOUND)
-  message(STATUS "Downloading SDL3")
+MESSAGE(CHECK_START "Looking for system SDL3 library")
+if (NOT ${SDL3_FOUND})
+  message(CHECK_FAIL "SDL3 library not found, fetching from source")
   # SDL logs a lot of stuff to the console, so we temporarily set the log level to WARNING to avoid cluttering the output
   cmake_language(GET_MESSAGE_LOG_LEVEL PRE_SDL_FETCH_LOG_LEVEL)
   set(CMAKE_MESSAGE_LOG_LEVEL "WARNING")
@@ -16,6 +17,8 @@ if (NOT SDL3_FOUND)
   FetchContent_MakeAvailable(sdl)
   set(CMAKE_MESSAGE_LOG_LEVEL ${PRE_SDL_FETCH_LOG_LEVEL})
   set(SDL3_FOUND TRUE)
+else()
+  message(CHECK_PASS "SDL3 library found")
 endif()
 
 function(link_sdl TARGET_NAME ACCESS)

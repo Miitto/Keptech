@@ -36,6 +36,7 @@ function(target_copy_redist_dependencies target_name)
                     TARGET ${target_name}
                     POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${src}" "$<TARGET_FILE_DIR:${target_name}>/${dst}"
+                    COMMENT "Copying redist file ${src} to $<TARGET_FILE_DIR:${target_name}>/${dst}"
                 )
 
                 cmake_path(GET dst PARENT_PATH dst_dir)
