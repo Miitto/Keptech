@@ -21,6 +21,7 @@ public struct DeferredOutput {
   public float4 metallicRoughness : SV_Target2;
   public float4 emissiveAo : SV_Target3;
   public float4 position : SV_Target4;
+  public float4 motion : SV_Target5;
 };
 
 public bool valid<T>(DescriptorHandle<T> handle)

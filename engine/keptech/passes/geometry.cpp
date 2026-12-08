@@ -20,6 +20,7 @@ namespace kt {
     self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8_UNORM});
     self.addColorOutput("kt::emissive", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.addColorOutput("kt::position", {.format = rhi::ImageFormat::R16G16B16A16_FLOAT});
+    self.addColorOutput("kt::motion", {.format = rhi::ImageFormat::R16G16B16A16_FLOAT});
     self.setDepthStencilOutput("kt::depth", {.format = rhi::ImageFormat::D32_FLOAT});
 
     self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
