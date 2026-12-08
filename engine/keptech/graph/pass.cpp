@@ -3,6 +3,7 @@
 #include "graph.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
+#include "keptech/rhi/rhi.hpp"
 #include "passInterface.hpp"
 #include <algorithm>
 
@@ -169,7 +170,11 @@ namespace kt {
     LOG("Adding mapped buffer input '{}' to pass '{}'", name, this->name);
     auto& res = graph->getBufferResource(n);
 
-    res.setBufferInfo({.size = size, .type = BufferType::GpuMapped}).writtenInPass(id);
+    auto& rhi = RHI::get();
+
+    auto type = rhi.getGPUInfo().reBar ? BufferType::GpuMapped : BufferType::Staging;
+
+    res.setBufferInfo({.size = size, .type = type}).writtenInPass(id);
 
     mappedBuffers.push_back(&res);
 
