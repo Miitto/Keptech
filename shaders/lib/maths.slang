@@ -36,3 +36,27 @@ public float radicalInverseVdC(uint bits) {
 public float2 hammersley(uint i, uint N) { return float2(float(i) / float(N), radicalInverseVdC(i)); }
 
 public float luminance(float3 color) { return dot(color, float3(0.299, 0.587, 0.114)); }
+
+public float2 normalToOctahedron(float3 n) {
+  n /= (abs(n.x) + abs(n.y) + abs(n.z));
+  n.xy = select(n.z >= 0.0, n.xy, (1.0 - abs(n.yx)) * float2(sign(n.x), sign(n.y)));
+  return n.xy * 0.5 + 0.5;
+}
+
+public float3 octahedronToNormal(float2 e) {
+  float3 n = float3(e.xy * 2.0 - 1.0, 1.0 - abs(e.x * 2.0 - 1.0) - abs(e.y * 2.0 - 1.0));
+  float t = clamp(-n.z, 0.0, 1.0);
+  n.xy += select(n.xy >= 0.0, -t, t);
+  return normalize(n);
+}
+
+public namespace kt {
+public struct Normal {
+  float2 octahedron;
+
+  public __init(float2 octahedron) { this.octahedron = octahedron; }
+  public __init(float4 normal) { octahedron = normalToOctahedron(normal.xyz); }
+  public __init(float3 normal) { octahedron = normalToOctahedron(normal); }
+  public float3 getVector() { return octahedronToNormal(octahedron); }
+}
+}

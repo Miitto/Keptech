@@ -256,7 +256,7 @@ namespace kt {
       }
 
       for (auto* output : pass.getStorageImageOutputs()) {
-        if (graph->settings.flags.has(RenderGraphSettingsFlags::RenderTargetsBlitable)) {
+        if (graph->settings.flags.has(RenderGraphSettingsFlags::StorageImagesBlitable)) {
           output->addImageUsage(rhi::ImageUsage::BlitSrc);
         }
         if (!output->getPhysicalId().used()) {

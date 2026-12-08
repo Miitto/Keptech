@@ -62,7 +62,11 @@ namespace kt {
     }
 
     for (auto& input : pass.getGenericTextureInputs()) {
-      dependPassesRecursive(pass, passStack, input.texture->getWritePasses(), stackCount, false, false);
+      auto gennedIt = std::find(pass.getGeneratedImages().begin(), pass.getGeneratedImages().end(), input.texture);
+
+      dependPassesRecursive(pass, passStack, input.texture->getWritePasses(), stackCount, false,
+                            // If we generated this texture, ignore self as it will be written to by the pass itself.
+                            gennedIt != pass.getGeneratedImages().end());
     }
 
     for (auto* input : pass.getStorageImageInputs()) {
@@ -81,9 +85,12 @@ namespace kt {
 
     for (auto& input : pass.getGenericBufferInputs()) {
       auto mappedIt = std::find(pass.getMappedBuffers().begin(), pass.getMappedBuffers().end(), input.buffer);
+      auto gennedIt = std::find(pass.getGeneratedBuffers().begin(), pass.getGeneratedBuffers().end(), input.buffer);
       dependPassesRecursive(
           pass, passStack, input.buffer->getWritePasses(), stackCount, true,
-          mappedIt != pass.getMappedBuffers().end()); // Ignore self if this buffer is mapped, as it will be written to by the pass itself.
+          mappedIt != pass.getMappedBuffers().end() ||
+              gennedIt != pass.getGeneratedBuffers()
+                              .end()); // Ignore self if this buffer is mapped or generated, as it will be written to by the pass itself.
     }
 
     dependPassesRecursive(pass, passStack, pass.getProxyPasses(), stackCount, true, false);

@@ -86,7 +86,7 @@ namespace kt::rhi {
           .BeginningAccess = {},
           .EndingAccess = {},
       };
-      renderTargetDescs[i].cpuDescriptor.ptr += (colorAttachments[i].mipLevel * RTV_DESCRIPTOR_SIZE);
+      renderTargetDescs[i].cpuDescriptor.ptr += static_cast<size_t>(colorAttachments[i].mipLevel * RTV_DESCRIPTOR_SIZE);
 
       switch (colorAttachments[i].loadOp) {
       case LoadOp::Load:
@@ -242,6 +242,12 @@ namespace kt::rhi {
   CommandBuffer& CommandBufferBase::bindGraphicsDescriptorSet(this CommandBuffer& self, const DescriptorSet& set, uint32_t setIndex) {
     DX_ASSERT(set.dxGetGpuHandle().ptr != 0, "Descriptor set GPU handle is null");
     self.cmdList->SetGraphicsRootDescriptorTable(setIndex, set.dxGetGpuHandle());
+    return self;
+  }
+
+  CommandBuffer& CommandBufferBase::bindComputeDescriptorSet(this CommandBuffer& self, const DescriptorSet& set, uint32_t setIndex) {
+    DX_ASSERT(set.dxGetGpuHandle().ptr != 0, "Descriptor set GPU handle is null");
+    self.cmdList->SetComputeRootDescriptorTable(setIndex, set.dxGetGpuHandle());
     return self;
   }
 

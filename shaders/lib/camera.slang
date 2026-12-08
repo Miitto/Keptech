@@ -17,8 +17,10 @@ public struct Camera {
   TextureCube.Handle environmentMapPreFilter;
 
   public float4 worldToCamera(float4 worldPosition) { return mul(worldPosition, viewMatrix); }
+  public float3 worldToCameraRot(float3 worldDirection) { return mul(worldDirection, (float3x3)viewMatrix); }
 
   public float4 cameraToWorld(float4 cameraPosition) { return mul(cameraPosition, inverseViewMatrix); }
+  public float3 cameraToWorldRot(float3 cameraDirection) { return mul(cameraDirection, (float3x3)inverseViewMatrix); }
 
   public float4 cameraToClip(float4 cameraPosition) { return mul(cameraPosition, projectionMatrix); }
 
@@ -27,6 +29,8 @@ public struct Camera {
   public float4 worldToClip(float4 worldPosition) { return mul(worldPosition, viewProjectionMatrix); }
 
   public float4 clipToWorld(float4 clipPosition) { return mul(clipPosition, inverseViewProjectionMatrix); }
+
+  public float ndcDepthToViewDepth(float ndcDepth) { return projectionMatrix[3][2] / (ndcDepth - projectionMatrix[2][2]); }
 
   public property float3 position {
     get { return inverseViewMatrix[3].xyz; }

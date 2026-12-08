@@ -115,53 +115,20 @@ namespace kt::rhi {
     uint32_t descriptorIndex = 0;
     for (const auto& range : ranges) {
       if (range.BaseShaderRegister == binding) {
-        if (imageType == DescriptorWriteImageType::Sampled) {
-          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, descriptorIndex + arrayIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE);
+        switch (imageType) {
+        case DescriptorWriteImageType::Sampled: {
+          auto handle =
+              CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
 
-          auto format = raw(image.format());
-          switch (format) {
-          case DXGI_FORMAT_D32_FLOAT:
-            format = DXGI_FORMAT_R32_FLOAT;
-            break;
-          case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
-            format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-            break;
-          case DXGI_FORMAT_D24_UNORM_S8_UINT:
-            format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
-            break;
-          case DXGI_FORMAT_D16_UNORM:
-            format = DXGI_FORMAT_R16_UNORM;
-            break;
-          default:
-            break;
-          }
-
-          D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{
-              .Format = format,
-              .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-          };
-
-          switch (image.dim()) {
-          case ImageDim::e1D:
-            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE1D;
-            srvDesc.Texture1D.MipLevels = image.mips();
-            break;
-          case ImageDim::e2D:
-            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-            srvDesc.Texture2D.MipLevels = image.mips();
-            break;
-          case ImageDim::e3D:
-            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-            srvDesc.Texture3D.MipLevels = image.mips();
-            break;
-          case ImageDim::eCube:
-            srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-            srvDesc.TextureCube.MipLevels = image.mips();
-            break;
-          }
+          auto srvDesc = image.dxGetSrvDesc();
           device->CreateShaderResourceView(image.dxGetResource(), &srvDesc, handle);
-        } else {
-          DX_ABORT("Unknown image type for descriptor write");
+        } break;
+        case DescriptorWriteImageType::Storage: {
+          auto handle =
+              CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
+          auto uavDesc = image.dxGetUavDesc();
+          device->CreateUnorderedAccessView(image.dxGetResource(), nullptr, &uavDesc, handle);
+        } break;
         }
       }
       descriptorIndex += range.NumDescriptors;
@@ -184,8 +151,13 @@ namespace kt::rhi {
       case DescriptorType::SampledImage:
         write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Sampled, info.image);
         break;
-      default:
-        DX_ABORT("Unsupported descriptor type for write: {}", static_cast<int>(info.type));
+      case DescriptorType::StorageImage:
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Storage, info.image);
+        break;
+      case DescriptorType::Sampler:
+      case DescriptorType::CombinedImageSampler:
+        DX_ABORT("Sampler and CombinedImageSampler descriptor types are not supported in this implementation.");
+        break;
       }
     }
   }

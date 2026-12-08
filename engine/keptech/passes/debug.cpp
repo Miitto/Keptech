@@ -11,7 +11,8 @@ namespace kt {
 
     self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::Blit);
 
-    b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable;
+    b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable |
+                             RenderGraphSettingsFlags::StorageImagesBlitable;
   }
 
   void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool) {
@@ -24,7 +25,7 @@ namespace kt {
     for (size_t i = 0; i < images.size(); ++i) {
       // Get render targets, but only take the index of first image if it has history (the render graph will give the correct image from the
       // first index).
-      if (images[i].getUsage().has(rhi::ImageUsage::RenderTarget) && (i == 0 || !histories[i - 1])) {
+      if (images[i].getUsage().intersects(rhi::ImageUsage::RenderTarget | rhi::ImageUsage::Storage) && (i == 0 || !histories[i - 1])) {
         renderTargets.push_back(i);
       }
     }

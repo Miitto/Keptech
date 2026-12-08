@@ -77,6 +77,7 @@ namespace kt::rhi {
     CommandBuffer& pushGraphicsStorageBuffer(this CommandBuffer& self, const BufferRef& buffer, uint32_t binding, size_t offset = 0);
 
     CommandBuffer& bindGraphicsDescriptorSet(this CommandBuffer& self, const DescriptorSet& set, uint32_t setIndex = 0);
+    CommandBuffer& bindComputeDescriptorSet(this CommandBuffer& self, const DescriptorSet& set, uint32_t setIndex = 0);
 
     CommandBuffer& draw(this CommandBuffer& self, uint32_t vertexCount, uint32_t instanceCount = 1, uint32_t firstVertex = 0,
                         uint32_t firstInstance = 0);

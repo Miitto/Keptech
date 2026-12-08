@@ -8,10 +8,12 @@ namespace kt::rhi {
     case ImageFormat::R8_UNORM:
       return 1;
     case ImageFormat::R8G8_UNORM:
+    case ImageFormat::R16_FLOAT:
       return 2;
     case ImageFormat::R8G8B8_UNORM:
       return 3;
     case ImageFormat::R8G8B8A8_UNORM:
+    case ImageFormat::R16G16_FLOAT:
       return 4;
     case ImageFormat::R16G16B16A16_FLOAT:
       return 8;
@@ -42,35 +44,27 @@ namespace kt::rhi {
 
 fmt::format_context::iterator fmt::formatter<kt::rhi::ImageFormat>::format(const kt::rhi::ImageFormat& format,
                                                                            fmt::format_context& ctx) const {
-  std::string_view name;
+#define FMT(x)                                                                                                                             \
+  case kt::rhi::ImageFormat::x:                                                                                                            \
+    return fmt::formatter<std::string_view>::format(#x, ctx);
   switch (format) {
-  case kt::rhi::ImageFormat::R8G8B8A8_UNORM:
-    name = "R8G8B8A8_UNORM";
-    break;
-  case kt::rhi::ImageFormat::R16G16B16A16_FLOAT:
-    name = "R16G16B16A16_FLOAT";
-    break;
-  case kt::rhi::ImageFormat::R11G11B10_FLOAT:
-    name = "R11G11B10_FLOAT";
-    break;
-  case kt::rhi::ImageFormat::D16_UNORM:
-    name = "D16_UNORM";
-    break;
-  case kt::rhi::ImageFormat::D32_FLOAT:
-    name = "D32_FLOAT";
-    break;
-  case kt::rhi::ImageFormat::BC4_UNORM:
-    name = "BC4_UNORM";
-    break;
-  case kt::rhi::ImageFormat::BC5_UNORM:
-    name = "BC5_UNORM";
-    break;
-  case kt::rhi::ImageFormat::BC7_UNORM:
-    name = "BC7_UNORM";
-    break;
-  case kt::rhi::ImageFormat::Undefined:
-    name = "Undefined";
-    break;
+    FMT(R8_UNORM)
+    FMT(R8G8_UNORM)
+    FMT(R8G8B8_UNORM)
+    FMT(R8G8B8A8_UNORM)
+    FMT(R16G16B16A16_FLOAT)
+    FMT(R11G11B10_FLOAT)
+    FMT(D16_UNORM)
+    FMT(D32_FLOAT)
+    FMT(BC3_UNORM)
+    FMT(BC4_UNORM)
+    FMT(BC5_UNORM)
+    FMT(BC7_UNORM)
+    FMT(R32_FLOAT)
+    FMT(R32G32_FLOAT)
+    FMT(R32G32B32_FLOAT)
+    FMT(R32G32B32A32_FLOAT)
+    FMT(R16_FLOAT)
+    FMT(R16G16_FLOAT)
   }
-  return fmt::formatter<std::string_view>::format(name, ctx);
 }

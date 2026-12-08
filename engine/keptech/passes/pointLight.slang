@@ -17,7 +17,7 @@ ConstantBuffer<kt::Camera> camera;
 StructuredBuffer<kt::PointLight> lightBuffer;
 
 Texture2D<float4> albedoTex;
-Texture2D<float4> normalTex;
+Texture2D<float2> normalTex;
 Texture2D<float4> metallicRoughnessTex;
 Texture2D<float3> positionTex;
 
@@ -57,7 +57,7 @@ float4 frag(v2f input) : SV_Target {
 
   let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
   let metallicRoughnessSample = metallicRoughnessTex.Sample(kt::samplers::linearClamp, uv);
-  let normalSample = normalTex.Sample(kt::samplers::linearClamp, uv);
+  let normalSample = kt::Normal(normalTex.Sample(kt::samplers::linearClamp, uv));
   let positionSample = positionTex.Sample(kt::samplers::linearClamp, uv);
 
   float3 world = positionSample;
@@ -80,7 +80,7 @@ float4 frag(v2f input) : SV_Target {
 
   radiance *= shadow;
 
-  let normal = normalize(normalSample.xyz * 2.0 - 1.0);
+  let normal = normalize(normalSample.getVector());
 
   let incident = normalize(toLight);
   let viewDir = normalize(camera.position - world);

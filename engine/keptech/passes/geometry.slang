@@ -90,8 +90,7 @@ kt::DeferredOutput frag(VertexOutput input) {
   float3x3 TBN = float3x3(normalize(input.tangent), normalize(input.bitangent), normalize(input.normal));
   float3 worldNormal = normalize(mul(normalSample, TBN));
 
-  output.normal = float4(worldNormal, 1.f);
-  output.normal.xyz = output.normal.xyz * 0.5 + 0.5; // We may be in a UNORM format depending on what is supported.
+  output.normal = kt::Normal(worldNormal);
 
   output.position = float4(input.worldPosition, 1.f);
 

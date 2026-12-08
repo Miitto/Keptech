@@ -123,7 +123,6 @@ namespace kt {
     auto& settings = graph->getSettings();
 
     if (settings.optimizeForVendor == OptimizeForVendor::Auto) {
-      auto& rhi = rhi::RHI::get();
       switch (rhi.getGPUInfo().vendor) {
       case GpuVendor::Intel:
         KT_DEBUG("Optimizing render graph for Intel GPUs.");
@@ -171,6 +170,15 @@ namespace kt {
     bakePasses();
     graph->passGroups = buildPassGroups(graph->activePasses());
 
+    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", graph->passes.size(),
+             graph->resources.images.size(), graph->resources.buffers.size());
+
+    graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
+
+    for (const auto& [idx, pass] : graph->passes | std::views::enumerate) {
+      pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
+    }
+
     auto cmds = rhi.allocateGraphicsCommandBuffers(1);
     auto& cmd = cmds.front();
 
@@ -188,18 +196,7 @@ namespace kt {
     cmd.transitionImages(its);
 
     cmd.end();
-
     rhi.submitGraphicsCmd(cmd);
-    rhi.waitGraphicsIdle();
-
-    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", graph->passes.size(),
-             graph->resources.images.size(), graph->resources.buffers.size());
-
-    graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
-
-    for (const auto& [idx, pass] : graph->passes | std::views::enumerate) {
-      pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
-    }
 
     graph->graphicsQueuePassCount = 0;
     graph->computeQueuePassCount = 0;
@@ -211,6 +208,7 @@ namespace kt {
         ++graph->computeQueuePassCount;
       } // Shouldn't be any normal compute queue groups as they have been compacted into the graphics queue groups.
     }
+    rhi.waitGraphicsIdle();
   }
 
   void RenderGraphBuilder::buildDescriptors() {
@@ -490,6 +488,24 @@ namespace kt {
             .loadOp = loadOp,
             .storeOp = storeOp,
         });
+      }
+
+      if (extentSourceId.unused()) {
+        for (uint32_t i = 0; i < pass.getStorageImageOutputs().size(); ++i) {
+          auto* output = pass.getStorageImageOutputs()[i];
+          auto* input = pass.getStorageImageInputs()[i];
+
+          if (output) {
+            KT_DEBUG("Pass '{}': Storage output '{}' is the extent source", pass.getName(), output->getName());
+            extentSourceId = getResId(output->getPhysicalId());
+            break;
+          }
+          if (input) {
+            KT_DEBUG("Pass '{}': Storage input '{}' is the extent source", pass.getName(), input->getName());
+            extentSourceId = getResId(input->getPhysicalId());
+            break;
+          }
+        }
       }
 
       pass.depthStencilAttachment = {

@@ -117,7 +117,9 @@ namespace kt {
           auto& pass = passes[passIdx++];
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
           runPassBarriers(cmd, pass->getBarriers().pre);
-          pass->execute(cmd, descriptorSet, {});
+          glm::uvec2 framebufferSize =
+              pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
+          pass->execute(cmd, descriptorSet, framebufferSize);
           runPassBarriers(cmd, pass->getBarriers().post);
         }
         cmd.end();
@@ -220,6 +222,16 @@ namespace kt {
         FORMAT_MEM("Engine Buffers", stats.engineBufferCount, stats.engineBufferMemUsage);
         FORMAT_MEM("Engine Images", stats.engineImageCount, stats.engineImageMemUsage);
 #endif
+        ImGui::EndTabItem();
+      }
+
+      if (ImGui::BeginTabItem("Passes")) {
+        for (const auto& pass : passes) {
+          if (pass->hasDebugUi()) {
+            ImGui::SeparatorText(pass->getName().c_str());
+            pass->debugUi();
+          }
+        }
         ImGui::EndTabItem();
       }
       ImGui::EndTabBar();

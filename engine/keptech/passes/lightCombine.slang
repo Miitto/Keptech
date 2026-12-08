@@ -7,11 +7,12 @@ kt::PosUv vert(uint vid: SV_VertexID) { return kt::fullscreenTri(vid); }
 ConstantBuffer<kt::Camera> camera;
 
 Texture2D<float4> albedoTex;
-Texture2D<float4> normalTex;
+Texture2D<float2> normalTex;
 Texture2D<float4> emissiveTex;
 Texture2D<float4> metallicRoughnessTex;
 Texture2D<float3> positionTex;
-Texture2D<float3> depthTex;
+Texture2D<float> depthTex;
+Texture2D<float> ssaoTex;
 Texture2D<float4> lightingTex;
 
 uniform float2 invViewportSize;
@@ -25,9 +26,10 @@ float4 frag(kt::PosUv input) : SV_Target {
 
   let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
   let metallicRoughnessSample = metallicRoughnessTex.Sample(kt::samplers::linearClamp, uv);
-  let normalSample = normalTex.Sample(kt::samplers::linearClamp, uv);
+  let normalSample = kt::Normal(normalTex.Sample(kt::samplers::linearClamp, uv));
   let positionSample = positionTex.Sample(kt::samplers::linearClamp, uv);
-  let depth = depthTex.Sample(kt::samplers::linearClamp, uv).r;
+  let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
+  let ssao = ssaoTex.Sample(kt::samplers::linearClamp, uv);
   let lightingSample = lightingTex.Sample(kt::samplers::linearClamp, uv);
 
   if (depth >= 1.0) {
@@ -36,7 +38,7 @@ float4 frag(kt::PosUv input) : SV_Target {
 
   float3 world = positionSample;
 
-  let normal = normalize(normalSample.rgb * 2.0 - 1.0);
+  let normal = normalize(normalSample.getVector());
 
   float3 viewDir = normalize(camera.position - world);
   float3 reflectDir = reflect(-viewDir, normal);
@@ -62,7 +64,7 @@ float4 frag(kt::PosUv input) : SV_Target {
 
   float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
 
-  float3 ambient = (kD * diffuse + specular) /* * ao */;
+  float3 ambient = (kD * diffuse + specular) * ssao;
 
   float3 lit = ambient + lightingSample.rgb;
   return float4(lit, 1.0);

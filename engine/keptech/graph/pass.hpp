@@ -150,6 +150,9 @@ namespace kt {
     RenderBufferResource& addMappedBuffer(const std::string& name, size_t size);
     RenderBufferResource& addStagingBuffer(const std::string& name, size_t size);
 
+    RenderBufferResource& addGeneratedBuffer(const std::string& name, const BufferInfo& info);
+    RenderTextureResource& addGeneratedImage(const std::string& name, const AttachmentInfo& info);
+
     /// Makes an explicit dependency on another pass without any resource usage. This is useful for synchronizing passes that share
     /// resources not tracked by the render graph.
     RenderPass& addProxyPass(const std::string& name, QueueType queue = QueueType::Graphics);
@@ -185,6 +188,8 @@ namespace kt {
     [[nodiscard]] std::function<bool(rhi::DepthClearValue*)>& getGetClearDepthStencilCallback();
     RenderPass& setGetClearColorCallback(std::function<bool(unsigned, rhi::ColorClearValue*)> cb);
     [[nodiscard]] std::function<bool(unsigned, rhi::ColorClearValue*)>& getGetClearColorCallback();
+    bool hasDebugUi() const;
+    void debugUi();
 
     bool getClearColor(uint32_t attachmentIndex, rhi::ColorClearValue* value = nullptr) const;
     bool getClearDepthStencil(rhi::DepthClearValue* value = nullptr) const;
@@ -200,6 +205,8 @@ namespace kt {
     [[nodiscard]] const Vec<RenderBufferResource*>& getStorageInputs() const;
     [[nodiscard]] const Vec<RenderBufferResource*>& getTransferOutputs() const;
     [[nodiscard]] const Vec<RenderBufferResource*>& getMappedBuffers() const;
+    [[nodiscard]] const Vec<RenderTextureResource*>& getGeneratedImages() const;
+    [[nodiscard]] const Vec<RenderBufferResource*>& getGeneratedBuffers() const;
     [[nodiscard]] RenderTextureResource* getDepthStencilInput() const;
     [[nodiscard]] RenderTextureResource* getDepthStencilOutput() const;
     [[nodiscard]] const Vec<AccessedTextureResource>& getGenericTextureInputs() const;
@@ -240,7 +247,9 @@ namespace kt {
     Vec<RenderBufferResource*> transferOutputs;
     Vec<RenderBufferResource*> mappedBuffers;
     Vec<AccessedTextureResource> genericTexture;
+    Vec<RenderTextureResource*> generatedImages;
     Vec<AccessedBufferResource> genericBuffers;
+    Vec<RenderBufferResource*> generatedBuffers;
     RenderTextureResource* depthStencilInput = nullptr;
     RenderTextureResource* depthStencilOutput = nullptr;
     std::unordered_set<PassId> proxyPasses;

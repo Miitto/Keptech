@@ -8,6 +8,7 @@ target_sources(Keptech
     lightCombine.cpp
     lights.cpp
     skybox.cpp
+    ssao.cpp
 )
 
 compile_shader(Keptech
@@ -25,4 +26,6 @@ compile_shader(Keptech
     pointLight
     lightCombine
     skybox
+    ssao
+    ssaoBlur
 )

@@ -115,22 +115,14 @@ namespace kt {
     }
     [[nodiscard]] Bitflag<rhi::ImageUsage> getImageUsage() const { return usage; }
 
-    RenderTextureResource& setTransient(bool t) {
-      this->transient = t;
-      return *this;
-    }
-    [[nodiscard]] bool isTransient() const { return transient; }
-
     void reset() override {
       RenderResource::reset();
       info = {};
       usage = rhi::ImageUsage::None;
-      transient = false;
     }
 
   private:
     AttachmentInfo info{};
     Bitflag<rhi::ImageUsage> usage = rhi::ImageUsage::None;
-    bool transient = false;
   };
 } // namespace kt

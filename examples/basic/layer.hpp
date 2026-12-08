@@ -21,6 +21,7 @@
 #include "keptech/passes/lightCombine.hpp"
 #include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
+#include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
 
 class ExampleLayer : public kt::Layer {
@@ -126,6 +127,7 @@ public:
     dataPass.addToGraph(builder);
     geomPass.addToGraph(builder);
     lightPass.addToGraph(builder);
+    ssaoPass.addToGraph(builder);
     lightCombinePass.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
@@ -189,6 +191,7 @@ private:
   kt::DataPass dataPass{};
   kt::GeometryPass geomPass{};
   kt::LightPass lightPass{};
+  kt::SsaoPass ssaoPass{};
   kt::LightCombinePass lightCombinePass{};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};

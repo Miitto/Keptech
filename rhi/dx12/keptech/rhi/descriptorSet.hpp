@@ -11,16 +11,9 @@ namespace kt::rhi {
   class DescriptorLayout;
   using RawDescriptorSet = D3D12_GPU_DESCRIPTOR_HANDLE;
 
-  enum class DescriptorWriteBufferType : uint8_t {
-    Uniform,
-    Storage,
-    RWStorage,
-  };
+  enum class DescriptorWriteBufferType : uint8_t { Uniform, Storage, RWStorage };
 
-  enum class DescriptorWriteImageType : uint8_t {
-    Sampled,
-    Storage,
-  };
+  enum class DescriptorWriteImageType : uint8_t { Sampled, Storage };
 
   struct DescriptorWriteInfo {
     uint32_t binding;

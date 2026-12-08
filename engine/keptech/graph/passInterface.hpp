@@ -59,6 +59,15 @@ namespace kt {
     /// Called before the pass is executed. This is where you should update any resources that are used by the pass.
     virtual void prepare(RenderGraph& graph) {}
 
+    /// @brief Called to determine if the pass has a debug UI.
+    /// @return True if the pass has a debug UI, false otherwise.
+    virtual bool hasDebugUi() const { return false; }
+
+    /// @brief Called to display the debug UI for the pass. An ImGui window will have already been created for the pass, so you can just add
+    /// your UI elements to it.
+    /// @param graph The render graph.
+    virtual void debugUi(RenderGraph& graph) {}
+
     /// @brief Called when the pass is executed. This is where you should record the commands for the pass.
     /// @param cmd The command buffer to record commands to.
     /// @param descriptorSet The descriptor set for the pass. This is populated with the resources that were specified during setup

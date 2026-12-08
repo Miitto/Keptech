@@ -29,6 +29,8 @@ namespace kt {
     DontCombineResources = DontReuseResources | DontAliasResources,
     /// Ensure that render targets are blitable.
     RenderTargetsBlitable = 1 << 2,
+    /// Ensure that storage image outputs are blitable.
+    StorageImagesBlitable = 1 << 3,
   };
 
   enum class OptimizeForVendor : uint8_t {

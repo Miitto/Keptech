@@ -381,6 +381,9 @@ namespace kt::shader_processor {
       for (size_t space = 0; space < resources.sets.size(); ++space) {
         auto& resourceSet = resources.sets[space];
         SHDR_INFO("{}Space {}: {} resources", indentStr, space, resourceSet.resources.size());
+        for (auto& resource : resourceSet.resources) {
+          SHDR_INFO("{}> Binding {}: {} ({})", indentStr, resource.binding, resource.name, resource.type);
+        }
       }
     };
 

@@ -23,7 +23,72 @@ namespace kt {
     self.addTextureInput("kt::material");
     self.addTextureInput("kt::position");
     self.addTextureInput("kt::depth");
+    self.addTextureInput("kt::ssao");
     self.addTextureInput("kt::lighting");
+  }
+
+  bool LightCombinePass::validate(const RenderPass&, RenderGraph& graph) const {
+    bool errored = false;
+    if (!graph.hasBufferResource("kt::camera")) {
+      KT_ERROR(
+          "Light Combine pass requires a buffer resource named 'kt::camera'. Either add kt::DataPass or manage the camera buffer resource "
+          "manually.");
+      errored = true;
+    }
+    if (!graph.hasTextureResource("kt::albedo")) {
+      KT_ERROR("Light Combine pass requires an image resource named 'kt::albedo'. Either add kt::GeometryPass or manage the albedo image "
+               "resource "
+               "manually.");
+      errored = true;
+    }
+    if (!graph.hasTextureResource("kt::normal")) {
+      KT_ERROR("Light Combine pass requires an image resource named 'kt::normal'. Either add kt::GeometryPass or manage the normal image "
+               "resource "
+               "manually.");
+      errored = true;
+    }
+    if (!graph.hasTextureResource("kt::emissive")) {
+      KT_ERROR(
+          "Light Combine pass requires an image resource named 'kt::emissive'. Either add kt::GeometryPass or manage the emissive image "
+          "resource manually.");
+      errored = true;
+    }
+
+    if (!graph.hasTextureResource("kt::material")) {
+      KT_ERROR(
+          "Light Combine pass requires an image resource named 'kt::material'. Either add kt::GeometryPass or manage the material image "
+          "resource manually.");
+      errored = true;
+    }
+
+    if (!graph.hasTextureResource("kt::position")) {
+      KT_ERROR(
+          "Light Combine pass requires an image resource named 'kt::position'. Either add kt::GeometryPass or manage the position image "
+          "resource manually.");
+      errored = true;
+    }
+
+    if (!graph.hasTextureResource("kt::depth")) {
+      KT_ERROR("Light Combine pass requires an image resource named 'kt::depth'. Either add kt::GeometryPass or manage the depth image "
+               "resource manually.");
+      errored = true;
+    }
+
+    if (!graph.hasTextureResource("kt::ssao")) {
+      KT_ERROR("Light Combine pass requires an image resource named 'kt::ssao'. Either add an SSAO pass (such as the kt::SsaoPass combo) "
+               "or manage the ssao image "
+               "resource manually.");
+      errored = true;
+    }
+
+    if (!graph.hasTextureResource("kt::lighting")) {
+      KT_ERROR(
+          "Light Combine pass requires an image resource named 'kt::lighting'. Either add kt::LightingPass or manage the lighting image "
+          "resource manually.");
+      errored = true;
+    }
+
+    return !errored;
   }
 
   void LightCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {

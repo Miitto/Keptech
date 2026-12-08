@@ -131,29 +131,28 @@ fmt::format_context::iterator fmt::formatter<InputRate>::format(const InputRate&
 }
 
 fmt::format_context::iterator fmt::formatter<ShaderResourceType>::format(ShaderResourceType srt, fmt::format_context& ctx) const {
+
+#define FMT(x)                                                                                                                             \
+  case ShaderResourceType::x:                                                                                                              \
+    return fmt::format_to(ctx.out(), #x);
   switch (srt) {
-  case ShaderResourceType::UniformBuffer:
-    return fmt::format_to(ctx.out(), "UniformBuffer");
-  case ShaderResourceType::StorageBuffer:
-    return fmt::format_to(ctx.out(), "StorageBuffer");
-  case ShaderResourceType::RWStorageBuffer:
-    return fmt::format_to(ctx.out(), "RWStorageBuffer");
-  case ShaderResourceType::Texture1D:
-    return fmt::format_to(ctx.out(), "Texture1D");
-  case ShaderResourceType::Texture2D:
-    return fmt::format_to(ctx.out(), "Texture2D");
-  case ShaderResourceType::Texture3D:
-    return fmt::format_to(ctx.out(), "Texture3D");
-  case ShaderResourceType::TextureCube:
-    return fmt::format_to(ctx.out(), "TextureCube");
-  case ShaderResourceType::Texture1DArray:
-    return fmt::format_to(ctx.out(), "Texture1DArray");
-  case ShaderResourceType::Texture2DArray:
-    return fmt::format_to(ctx.out(), "Texture2DArray");
-  case ShaderResourceType::Texture3DArray:
-    return fmt::format_to(ctx.out(), "Texture3DArray");
-  case ShaderResourceType::Sampler:
-    return fmt::format_to(ctx.out(), "Sampler");
-    break;
+    FMT(UniformBuffer)
+    FMT(StorageBuffer)
+    FMT(RWStorageBuffer)
+    FMT(Texture1D)
+    FMT(Texture2D)
+    FMT(Texture3D)
+    FMT(TextureCube)
+    FMT(Texture1DArray)
+    FMT(Texture2DArray)
+    FMT(Texture3DArray)
+    FMT(Sampler)
+    FMT(RWTexture1D)
+    FMT(RWTexture2D)
+    FMT(RWTexture3D)
+    FMT(RWTextureCube)
+    FMT(RWTexture1DArray)
+    FMT(RWTexture2DArray)
+    FMT(RWTexture3DArray)
   }
 }

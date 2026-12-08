@@ -27,7 +27,7 @@ namespace kt::shader_processor {
               .fieldOffsets[fmt::format("{}{}", fmt::join(offset.name, "."),
                                         variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
               shaders::FieldInfo{offset.value, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
-          SHDR_DEBUG("Push constant {} has offset {} and size {}", fmt::join(offset.name, "."), offset.value,
+          SHDR_TRACE("Push constant {} has offset {} and size {}", fmt::join(offset.name, "."), offset.value,
                      variableLayout->getTypeLayout()->getSize());
         }
       } else {
@@ -106,10 +106,10 @@ namespace kt::shader_processor {
           resources->sets[space].resources.push_back(bindingInfo);
           bindingIt = std::prev(resources->sets[space].resources.end());
 
-          SHDR_DEBUG("{} {} has binding {} in space {} and size/stride {}", type, fmt::join(bufName, "."), binding, space, sizeOrStride);
+          SHDR_TRACE("{} {} has binding {} in space {} and size/stride {}", type, fmt::join(bufName, "."), binding, space, sizeOrStride);
         }
         if (!varName.empty()) {
-          SHDR_DEBUG("> {}{}{} has offset {}", fmt::join(bufName, "."), varName.empty() ? "" : ".", fmt::join(varName, "."), byteOffset);
+          SHDR_TRACE("> {}{}{} has offset {}", fmt::join(bufName, "."), varName.empty() ? "" : ".", fmt::join(varName, "."), byteOffset);
           bindingIt->bufferInfo.fieldOffsets[fmt::format(
               "{}{}", fmt::join(name, "."), variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
               shaders::FieldInfo{byteOffset, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
@@ -159,7 +159,7 @@ namespace kt::shader_processor {
             };
             resources->sets[offset.space].resources.push_back(bindingInfo);
             bindingIt = std::prev(resources->sets[offset.space].resources.end());
-            SHDR_DEBUG("{} {} has binding {} in space {} and size/stride {}", resourceType, bufName, offset.value, offset.space, stride);
+            SHDR_TRACE("{} {} has binding {} in space {} and size/stride {}", resourceType, bufName, offset.value, offset.space, stride);
           }
         } break;
         case SLANG_TEXTURE_1D: {

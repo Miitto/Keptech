@@ -101,6 +101,28 @@ namespace kt {
                                  rhi::AccessFlags::IndirectCommandRead);
   }
 
+  RenderTextureResource& RenderPass::addGeneratedImage(const std::string& n, const AttachmentInfo& info) {
+    LOG("Adding generated image '{}' to pass '{}'", name, this->name);
+    auto& res = graph->getTextureResource(n);
+
+    res.setAttachmentInfo(info).addImageUsage(rhi::ImageUsage::TransferDst).writtenInPass(id);
+
+    generatedImages.push_back(&res);
+
+    return res;
+  }
+
+  RenderBufferResource& RenderPass::addGeneratedBuffer(const std::string& n, const BufferInfo& info) {
+    LOG("Adding generated buffer '{}' to pass '{}'", name, this->name);
+    auto& res = graph->getBufferResource(n);
+
+    res.setBufferInfo(info).addBufferUsage(rhi::BufferUsage::TransferDst).writtenInPass(id);
+
+    generatedBuffers.push_back(&res);
+
+    return res;
+  }
+
   RenderPass& RenderPass::clearDependencies() {
     colorOutputs.clear();
     colorInputs.clear();
@@ -115,6 +137,8 @@ namespace kt {
     mappedBuffers.clear();
     genericTexture.clear();
     genericBuffers.clear();
+    generatedImages.clear();
+    generatedBuffers.clear();
     depthStencilInput = nullptr;
     depthStencilOutput = nullptr;
     proxyPasses.clear();
@@ -205,6 +229,18 @@ namespace kt {
 
     return false;
   }
+
+  bool RenderPass::hasDebugUi() const {
+    if (passInterface)
+      return passInterface->hasDebugUi();
+    return false;
+  }
+
+  void RenderPass::debugUi() {
+    if (passInterface)
+      passInterface->debugUi(*graph);
+  }
+
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getColorOutputs() const { return colorOutputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getColorInputs() const { return colorInputs; }
   [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getBlitOutputs() const { return blitOutputs; }
@@ -220,6 +256,8 @@ namespace kt {
   [[nodiscard]] RenderTextureResource* RenderPass::getDepthStencilOutput() const { return depthStencilOutput; }
   [[nodiscard]] const Vec<AccessedTextureResource>& RenderPass::getGenericTextureInputs() const { return genericTexture; }
   [[nodiscard]] const Vec<AccessedBufferResource>& RenderPass::getGenericBufferInputs() const { return genericBuffers; }
+  [[nodiscard]] const Vec<RenderTextureResource*>& RenderPass::getGeneratedImages() const { return generatedImages; }
+  [[nodiscard]] const Vec<RenderBufferResource*>& RenderPass::getGeneratedBuffers() const { return generatedBuffers; }
   const std::unordered_set<PassId>& RenderPass::getProxyPasses() const { return proxyPasses; }
 
   RenderPass& RenderPass::setIndex(size_t idx) {
