@@ -32,10 +32,13 @@ namespace kt::rhi {
         .HeapType = D3D12_HEAP_TYPE_DEFAULT,
     };
 
+    auto& rhi = RHI::get();
+
     switch (info.getType()) {
     case BufferType::Default:
       break;
     case BufferType::GpuMapped:
+      DX_ASSERT(rhi.getGPUInfo().reBar, "Buffer {}: GPU mapped buffers are only supported on systems with resizable BAR", info.getName());
       allocDesc.HeapType = D3D12_HEAP_TYPE_GPU_UPLOAD;
       break;
     case BufferType::Staging:
