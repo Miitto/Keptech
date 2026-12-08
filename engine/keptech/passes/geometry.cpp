@@ -57,6 +57,7 @@ namespace kt {
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
     emissiveIndex = graph.getImageIndex("kt::emissive");
+
     motionIndex = graph.getImageIndex("kt::motion");
     depthIndex = graph.getImageIndex("kt::depth");
     drawCommandsIndex = graph.getBufferIndex("kt::geom::drawCommands");

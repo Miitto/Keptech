@@ -99,6 +99,7 @@ kt::DeferredOutput frag(VertexOutput input) {
   uint flags = 0;
   output.albedo.a = half(kt::packMaterialFlags(flags));
 
+  // This is a stub. Actual output is difference in screen-space of object between this and last frame.
   output.motion = float4(0.f, 0.f, 0.f, 0.f);
   return output;
 }
