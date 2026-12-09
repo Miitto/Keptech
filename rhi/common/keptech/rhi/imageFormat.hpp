@@ -46,7 +46,7 @@ namespace kt::rhi {
 
   RawImageFormat raw(ImageFormat format);
 
-  size_t size(ImageFormat format);
+  size_t calcImageRowPitch(ImageFormat format, size_t width);
 } // namespace kt::rhi
 
 #undef F

@@ -22,6 +22,7 @@
 #include <optional>
 #include <ranges>
 #include <stb/image.h>
+#include <unordered_set>
 #include <vector>
 
 namespace kt::gltf {
@@ -49,6 +50,7 @@ namespace kt::gltf {
 
     void parseVertices(const fastgltf::Asset& asset, const fastgltf::Primitive& primitive, Vec<uint32_t>& indices, Vec<Vertex>& vertices,
                        Submesh& submesh, uint32_t baseColorTexIndex) {
+      KT_PROFILE_FUNCTION
       // Indices
       {
         auto& indicesAccessor = asset.accessors[primitive.indicesAccessor.value()];
@@ -134,6 +136,8 @@ namespace kt::gltf {
     };
 
     OptimizedMeshData optimizeMeshData(const Vec<Vertex>& vertices, const Vec<uint32_t>& indices) {
+      KT_PROFILE_FUNCTION
+
       OptimizedMeshData result;
 
       Vec<uint32_t> remap(vertices.size());
@@ -162,6 +166,8 @@ namespace kt::gltf {
     };
 
     MeshletData generateMeshlets(const Vec<Vertex>& vertices, const Vec<uint32_t>& indices) {
+      KT_PROFILE_FUNCTION
+
       Vec<meshopt_Meshlet> meshlets;
       MeshletData result;
 
@@ -210,13 +216,15 @@ namespace kt::gltf {
     };
 
     PrimitiveData processPrimitive(const fastgltf::Asset& asset, const fastgltf::Primitive& primitive, const MeshData& data) {
+      KT_PROFILE_FUNCTION
+
       Vec<Vertex> vertices;
       Vec<uint32_t> indices;
 
       /// Offset into the mesh's vertex buffer for this submesh
       uint32_t vertexOffset = static_cast<uint32_t>(data.positions.size());
       /// Offset into the mesh's index buffer for this submesh
-      uint32_t indexOffset = static_cast<uint32_t>(data.vertexAttribs.size());
+      uint32_t indexOffset = static_cast<uint32_t>(data.indices.size());
       /// Offset into the mesh's meshlet buffer for this submesh
       uint32_t meshletOffset = static_cast<uint32_t>(data.meshlets.size());
       /// Offset into the mesh's meshlet vertex buffer for this submesh
@@ -306,7 +314,32 @@ namespace kt::gltf {
         gltf.meshes[startMeshCount + meshIndex] = std::move(data);
       });
 
-      KT_DEBUG("Loaded {} meshes", asset.meshes.size());
+      size_t meshMemSize = 0;
+      for (const auto& mesh : gltf.meshes) {
+        meshMemSize += mesh.positions.size() * sizeof(glm::vec3);
+        meshMemSize += mesh.vertexAttribs.size() * sizeof(VertexAttribs);
+        meshMemSize += mesh.indices.size() * sizeof(uint32_t);
+        meshMemSize += mesh.meshlets.size() * sizeof(Meshlet);
+        meshMemSize += mesh.meshletVertices.size() * sizeof(uint32_t);
+        meshMemSize += mesh.meshletTriangles.size() * sizeof(uint8_t);
+        meshMemSize += mesh.submeshes.size() * sizeof(GpuSubmesh);
+      }
+
+      const char* memStr = "B";
+      if (meshMemSize > 1024) {
+        meshMemSize /= 1024;
+        memStr = "KB";
+      }
+      if (meshMemSize > 1024) {
+        meshMemSize /= 1024;
+        memStr = "MB";
+      }
+      if (meshMemSize > 1024) {
+        meshMemSize /= 1024;
+        memStr = "GB";
+      }
+
+      KT_DEBUG("Loaded {} meshes with {}{}", asset.meshes.size(), meshMemSize, memStr);
     }
   } // namespace
 
@@ -348,11 +381,22 @@ namespace kt::gltf {
     loadMeshData(asset, loadedGltf);
 
     loadedGltf.materials = std::move(asset.materials);
-    loadedGltf.textures = std::move(asset.textures);
     loadedGltf.images = std::move(asset.images);
     loadedGltf.samplers = std::move(asset.samplers);
     loadedGltf.bufferViews = std::move(asset.bufferViews);
     loadedGltf.buffers = std::move(asset.buffers);
+
+    loadedGltf.textures.reserve(asset.textures.size());
+    for (const auto& texture : asset.textures) {
+      loadedGltf.textures.emplace_back(kt::gltf::Data::Texture{
+          .name = std::string(texture.name),
+          .imageIndex =
+              texture.basisuImageIndex.has_value()
+                  ? texture.basisuImageIndex.value()
+                  : throw std::runtime_error(
+                        "Texture does not have a valid image index. Currently only basisu images are supported when loading glTFs."),
+      });
+    }
 
     Vec<Node> nodes;
     nodes.reserve(asset.nodes.size());
@@ -401,6 +445,8 @@ namespace kt::gltf {
   }
 
   std::expected<Data::UploadResult, std::string> Data::upload() const {
+    KT_PROFILE_FUNCTION
+
     auto imagesRes = uploadTextureData();
     if (!imagesRes) {
       return std::unexpected(imagesRes.error());
@@ -418,15 +464,28 @@ namespace kt::gltf {
 
     auto& meshUpload = meshUploadRes.value();
 
+    auto& rhi = rhi::RHI::get();
+    auto graphicsCmd = rhi.allocateGraphicsCommandBuffers(1)[0];
+
+    for (const auto& tex : imagesRes.value().result) {
+      graphicsCmd.transitionImage(tex, rhi::ImageLayout::TransferDst, rhi::ImageLayout::ShaderReadOnly);
+    }
+
+    graphicsCmd.end();
+
+    auto graphicsWaitValue = rhi.submitGraphicsCmd(graphicsCmd, {}, {}, imagesRes.value().copyFenceValue);
+
     Scene scene(*this, meshUpload.result, meshUpload.copyFenceValue);
 
     return UploadResult{
         .scene = std::move(scene),
-        .copyFenceValue = meshUpload.copyFenceValue,
+        .waitValue = graphicsWaitValue,
     };
   }
 
   std::expected<Data::PartialUploadResult<Vec<Mesh>>, std::string> Data::uploadMeshData(const Vec<Material>& mats) const {
+    KT_PROFILE_FUNCTION
+
     auto& bufs = kt::Buffers::get();
     MeshSize totalSize{};
     MeshSize counts{};
@@ -694,6 +753,8 @@ namespace kt::gltf {
 
   std::expected<Data::PartialUploadResult<Vec<Material>>, std::string>
   Data::uploadMaterialData(const Vec<rhi::ImageRef>& uploadTextures) const {
+    KT_PROFILE_FUNCTION
+
     auto& bufs = kt::Buffers::get();
     size_t totalSize = sizeof(GpuMaterial) * materials.size();
 
@@ -727,20 +788,20 @@ namespace kt::gltf {
       if (!texInfo.has_value()) {
         return {};
       }
-      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex.value()];
+      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex];
     };
 
     auto getNormalImage = [&](const std::optional<fastgltf::NormalTextureInfo>& texInfo) -> rhi::ImageRef {
       if (!texInfo.has_value()) {
         return {};
       }
-      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex.value()];
+      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex];
     };
     auto getOcclusionImage = [&](const std::optional<fastgltf::OcclusionTextureInfo>& texInfo) -> rhi::ImageRef {
       if (!texInfo.has_value()) {
         return {};
       }
-      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex.value()];
+      return uploadTextures[this->textures[texInfo->textureIndex].imageIndex];
     };
 
     GpuMaterial* materialsPtr = staging.mapping<GpuMaterial>(0);
@@ -810,53 +871,33 @@ namespace kt::gltf {
   }
 
   std::expected<Data::PartialUploadResult<Vec<rhi::ImageRef>>, std::string> Data::uploadTextureData() const {
-    // Alias map to map image indices to which image to load - for example we prefer to load the KTX2 image if it exists rather than the PNG
-    // image.
-    std::unordered_map<size_t, size_t> imageIndexMap;
+    KT_PROFILE_FUNCTION
+
+    std::unordered_set<size_t> usedImageIndices;
     for (auto& material : materials) {
       if (material.pbrData.baseColorTexture.has_value()) {
         auto& tex = textures[material.pbrData.baseColorTexture->textureIndex];
-        if (tex.basisuImageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.basisuImageIndex.value();
-        } else if (tex.imageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.imageIndex.value();
-        }
+        usedImageIndices.insert(tex.imageIndex);
       }
       if (material.normalTexture.has_value()) {
         auto& tex = textures[material.normalTexture->textureIndex];
-        if (tex.basisuImageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.basisuImageIndex.value();
-        } else if (tex.imageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.imageIndex.value();
-        }
+        usedImageIndices.insert(tex.imageIndex);
       }
       if (material.emissiveTexture.has_value()) {
         auto& tex = textures[material.emissiveTexture->textureIndex];
-        if (tex.basisuImageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.basisuImageIndex.value();
-        } else if (tex.imageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.imageIndex.value();
-        }
+        usedImageIndices.insert(tex.imageIndex);
       }
       if (material.pbrData.metallicRoughnessTexture.has_value()) {
         auto& tex = textures[material.pbrData.metallicRoughnessTexture->textureIndex];
-        if (tex.basisuImageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.basisuImageIndex.value();
-        } else if (tex.imageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.imageIndex.value();
-        }
+        usedImageIndices.insert(tex.imageIndex);
       }
       if (material.occlusionTexture.has_value()) {
         auto& tex = textures[material.occlusionTexture->textureIndex];
-        if (tex.basisuImageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.basisuImageIndex.value();
-        } else if (tex.imageIndex.has_value()) {
-          imageIndexMap[tex.imageIndex.value()] = tex.imageIndex.value();
-        }
+        usedImageIndices.insert(tex.imageIndex);
       }
     }
 
-    if (imageIndexMap.empty()) {
+    if (usedImageIndices.empty()) {
       return Data::PartialUploadResult<Vec<rhi::ImageRef>>{
           .copyFenceValue = 0,
           .result = {},
@@ -872,7 +913,7 @@ namespace kt::gltf {
       ktxTexture2* ktx2Texture;
     };
 
-    Vec<Tex> texturesToLoad(imageIndexMap.size());
+    Vec<Tex> texturesToLoad(usedImageIndices.size());
 
     ktx_transcode_fmt_e transcodeFormat = KTX_TTF_BC7_RGBA;
     rhi::ImageFormat imageFormat = rhi::ImageFormat::BC7_UNORM;
@@ -889,141 +930,77 @@ namespace kt::gltf {
       }
     }
 
-    std::for_each(std::execution::par, imageIndexMap.begin(), imageIndexMap.end(), [&](const std::pair<size_t, size_t>& pair) {
-      auto [index, imageIndex] = pair;
-      auto& gltfImage = images[imageIndex];
+    std::for_each(std::execution::par, usedImageIndices.begin(), usedImageIndices.end(), [&](size_t index) {
+      auto& gltfImage = images[index];
 
-      // PNG or something, use stb_image
-      if (index == imageIndex) {
-        auto fromMemory = [&](const std::span<const std::byte>& bytes) {
-          stbi_set_flip_vertically_on_load(true);
-          int width = 0, height = 0, channels = 0;
-          auto* data = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()), static_cast<int>(bytes.size()), &width,
-                                             &height, &channels, 4);
-          if (!data) {
-            KT_ABORT("Failed to load image from memory: {}", stbi_failure_reason());
-          }
+      auto fromMemory = [&](const std::span<const std::byte>& bytes) {
+        ktxTexture2* ktx2Texture = nullptr;
+        KTX_error_code result = ktxTexture2_CreateFromMemory(reinterpret_cast<const ktx_uint8_t*>(bytes.data()), bytes.size(),
+                                                             KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktx2Texture);
+        if (result != KTX_SUCCESS) {
+          KT_ABORT("Failed to load KTX2 image from memory: {}", ktxErrorString(result));
+        }
 
-          texturesToLoad[index] = Tex{
-              .name = gltfImage.name.c_str(),
-              .data = data,
-              .size = static_cast<size_t>(width * height * 4),
-              .format = rhi::ImageFormat::R8G8B8A8_UNORM,
-              .dimensions = glm::uvec2(width, height),
-              .ktx2Texture = nullptr,
-          };
+        auto e = ktxTexture2_TranscodeBasis(ktx2Texture, transcodeFormat, 0);
+        if (e != KTX_SUCCESS) {
+          KT_ABORT("Failed to transcode KTX2 image: {}", ktxErrorString(e));
+        }
+
+        texturesToLoad[index] = Tex{
+            .name = gltfImage.name.c_str(),
+            .data = nullptr,
+            .size = 0,
+            .format = imageFormat,
+            .dimensions = glm::uvec2(ktx2Texture->baseWidth, ktx2Texture->baseHeight),
+            .ktx2Texture = ktx2Texture,
         };
+      };
 
-        std::visit(fastgltf::visitor{
-                       [](auto& arg) -> void { KT_ABORT("Unsupported image source type: {}", typeid(arg).name()); },
-                       [&](const fastgltf::sources::Array& array) -> void { fromMemory(array.bytes); },
-                       [&](const fastgltf::sources::URI& filePath) -> void {
-                         std::filesystem::path path = basePath / filePath.uri.fspath();
-                         stbi_set_flip_vertically_on_load(true);
-                         int width = 0, height = 0, channels = 0;
-                         auto* data = stbi_load(path.string().c_str(), &width, &height, &channels, 4);
-                         if (!data) {
-                           KT_ABORT("Failed to load image from file: {}", stbi_failure_reason());
-                         }
-                         texturesToLoad[index] = Tex{
-                             .name = gltfImage.name.c_str(),
-                             .data = data,
-                             .size = static_cast<size_t>(width * height * 4),
-                             .format = rhi::ImageFormat::R8G8B8A8_UNORM,
-                             .dimensions = glm::uvec2(width, height),
-                             .ktx2Texture = nullptr,
-                         };
-                       },
-                       [&](const fastgltf::sources::Vector& vector) -> void { fromMemory(vector.bytes); },
-                       [&](const fastgltf::sources::BufferView view) -> void {
-                         auto& bv = bufferViews[view.bufferViewIndex];
-                         auto& buf = buffers[bv.bufferIndex];
+      std::visit(fastgltf::visitor{
+                     [](auto& arg) -> void { KT_ABORT("Unsupported image source type: {}", typeid(arg).name()); },
+                     [&](const fastgltf::sources::Array& array) -> void { fromMemory(array.bytes); },
+                     [&](const fastgltf::sources::URI& filePath) -> void {
+                       std::filesystem::path path = basePath / filePath.uri.fspath();
 
-                         std::visit(fastgltf::visitor{
-                                        [](auto& arg) -> void { KT_ABORT("Unsupported buffer source type: {}", typeid(arg).name()); },
-                                        [&](const fastgltf::sources::Array& array) -> void {
-                                          fromMemory(std::span<const std::byte>(array.bytes.data() + bv.byteOffset, bv.byteLength));
-                                        },
-                                        [&](const fastgltf::sources::Vector& vector) -> void {
-                                          fromMemory(std::span<const std::byte>(vector.bytes.data() + bv.byteOffset, bv.byteLength));
-                                        },
-                                    },
-                                    buf.data);
-                       },
-                   },
-                   gltfImage.data);
-      }
-      // KTX2 image
-      else {
-        auto fromMemory = [&](const std::span<const std::byte>& bytes) {
-          ktxTexture2* ktx2Texture = nullptr;
-          KTX_error_code result = ktxTexture2_CreateFromMemory(reinterpret_cast<const ktx_uint8_t*>(bytes.data()), bytes.size(),
-                                                               KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktx2Texture);
-          if (result != KTX_SUCCESS) {
-            KT_ABORT("Failed to load KTX2 image from memory: {}", ktxErrorString(result));
-          }
+                       ktxTexture2* ktx2Texture = nullptr;
+                       KTX_error_code result =
+                           ktxTexture2_CreateFromNamedFile(path.string().c_str(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktx2Texture);
+                       if (result != KTX_SUCCESS) {
+                         KT_ABORT("Failed to load KTX2 image from file: {}", ktxErrorString(result));
+                       }
 
-          auto e = ktxTexture2_TranscodeBasis(ktx2Texture, transcodeFormat, 0);
-          if (e != KTX_SUCCESS) {
-            KT_ABORT("Failed to transcode KTX2 image: {}", ktxErrorString(e));
-          }
+                       auto e = ktxTexture2_TranscodeBasis(ktx2Texture, transcodeFormat, 0);
+                       if (e != KTX_SUCCESS) {
+                         KT_ABORT("Failed to transcode KTX2 image: {}", ktxErrorString(e));
+                       }
 
-          texturesToLoad[index] = Tex{
-              .name = gltfImage.name.c_str(),
-              .data = nullptr,
-              .size = 0,
-              .format = imageFormat,
-              .dimensions = glm::uvec2(ktx2Texture->baseWidth, ktx2Texture->baseHeight),
-              .ktx2Texture = ktx2Texture,
-          };
-        };
+                       texturesToLoad[index] = Tex{
+                           .name = gltfImage.name.c_str(),
+                           .data = nullptr,
+                           .size = 0,
+                           .format = imageFormat,
+                           .dimensions = glm::uvec2(ktx2Texture->baseWidth, ktx2Texture->baseHeight),
+                           .ktx2Texture = ktx2Texture,
+                       };
+                     },
+                     [&](const fastgltf::sources::Vector& vector) -> void { fromMemory(vector.bytes); },
+                     [&](const fastgltf::sources::BufferView view) -> void {
+                       auto& bv = bufferViews[view.bufferViewIndex];
+                       auto& buf = buffers[bv.bufferIndex];
 
-        std::visit(fastgltf::visitor{
-                       [](auto& arg) -> void { KT_ABORT("Unsupported image source type: {}", typeid(arg).name()); },
-                       [&](const fastgltf::sources::Array& array) -> void { fromMemory(array.bytes); },
-                       [&](const fastgltf::sources::URI& filePath) -> void {
-                         std::filesystem::path path = basePath / filePath.uri.fspath();
-
-                         ktxTexture2* ktx2Texture = nullptr;
-                         KTX_error_code result =
-                             ktxTexture2_CreateFromNamedFile(path.string().c_str(), KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &ktx2Texture);
-                         if (result != KTX_SUCCESS) {
-                           KT_ABORT("Failed to load KTX2 image from file: {}", ktxErrorString(result));
-                         }
-
-                         auto e = ktxTexture2_TranscodeBasis(ktx2Texture, transcodeFormat, 0);
-                         if (e != KTX_SUCCESS) {
-                           KT_ABORT("Failed to transcode KTX2 image: {}", ktxErrorString(e));
-                         }
-
-                         texturesToLoad[index] = Tex{
-                             .name = gltfImage.name.c_str(),
-                             .data = nullptr,
-                             .size = 0,
-                             .format = imageFormat,
-                             .dimensions = glm::uvec2(ktx2Texture->baseWidth, ktx2Texture->baseHeight),
-                             .ktx2Texture = ktx2Texture,
-                         };
-                       },
-                       [&](const fastgltf::sources::Vector& vector) -> void { fromMemory(vector.bytes); },
-                       [&](const fastgltf::sources::BufferView view) -> void {
-                         auto& bv = bufferViews[view.bufferViewIndex];
-                         auto& buf = buffers[bv.bufferIndex];
-
-                         std::visit(fastgltf::visitor{
-                                        [](auto& arg) -> void { KT_ABORT("Unsupported buffer source type: {}", typeid(arg).name()); },
-                                        [&](const fastgltf::sources::Array& array) -> void {
-                                          fromMemory(std::span<const std::byte>(array.bytes.data() + bv.byteOffset, bv.byteLength));
-                                        },
-                                        [&](const fastgltf::sources::Vector& vector) -> void {
-                                          fromMemory(std::span<const std::byte>(vector.bytes.data() + bv.byteOffset, bv.byteLength));
-                                        },
-                                    },
-                                    buf.data);
-                       },
-                   },
-                   gltfImage.data);
-      }
+                       std::visit(fastgltf::visitor{
+                                      [](auto& arg) -> void { KT_ABORT("Unsupported buffer source type: {}", typeid(arg).name()); },
+                                      [&](const fastgltf::sources::Array& array) -> void {
+                                        fromMemory(std::span<const std::byte>(array.bytes.data() + bv.byteOffset, bv.byteLength));
+                                      },
+                                      [&](const fastgltf::sources::Vector& vector) -> void {
+                                        fromMemory(std::span<const std::byte>(vector.bytes.data() + bv.byteOffset, bv.byteLength));
+                                      },
+                                  },
+                                  buf.data);
+                     },
+                 },
+                 gltfImage.data);
     });
 
     auto& rhi = rhi::RHI::get();
@@ -1055,14 +1032,13 @@ namespace kt::gltf {
 
           std::memcpy(staging.mapping<void>(0), tex.ktx2Texture->pData, tex.ktx2Texture->dataSize);
 
-          cmd.transitionImage(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
+          cmd.transitionImageMaybeSame(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
           for (ktx_uint32_t level = 0; level < tex.ktx2Texture->numLevels; ++level) {
             size_t offset = 0;
             ktxTexture2_GetImageOffset(tex.ktx2Texture, level, 0, 0, &offset);
 
-            cmd.copyBufferToImage(staging, image, tex.dimensions.x >> level, tex.dimensions.y >> level, level, offset);
+            cmd.copyBufferToImage(staging, image, tex.dimensions.x >> level, tex.dimensions.y >> level, 0, level, offset);
           }
-          cmd.transitionImage(image, rhi::ImageLayout::TransferDst, rhi::ImageLayout::ShaderReadOnly);
 
           ktxTexture2_Destroy(tex.ktx2Texture);
         } else {
@@ -1073,9 +1049,8 @@ namespace kt::gltf {
 
           std::memcpy(staging.mapping<void>(0), tex.data, tex.size);
 
-          cmd.transitionImage(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
+          cmd.transitionImageMaybeSame(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
           cmd.copyBufferToImage(staging, image, tex.dimensions.x, tex.dimensions.y);
-          cmd.transitionImage(image, rhi::ImageLayout::TransferDst, rhi::ImageLayout::ShaderReadOnly);
 
           stbi_image_free(tex.data);
         }

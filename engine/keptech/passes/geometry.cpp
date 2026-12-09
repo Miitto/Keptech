@@ -17,7 +17,7 @@ namespace kt {
   void GeometryPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addColorOutput("kt::albedo", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
     self.addColorOutput("kt::normal", {.format = rhi::ImageFormat::R16G16_FLOAT});
-    self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8_UNORM});
+    self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
     self.addColorOutput("kt::emissive", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
     self.addColorOutput("kt::position", {.format = rhi::ImageFormat::R16G16B16A16_FLOAT});
     self.setDepthStencilOutput("kt::depth", {.format = rhi::ImageFormat::D32_FLOAT});
@@ -61,7 +61,7 @@ namespace kt {
       pipelineBuilder.setShader(::shaders::kt::geometry)
           .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
           .addColorAttachment(kt::rhi::ImageFormat::R16G16_FLOAT)
-          .addColorAttachment(kt::rhi::ImageFormat::R8G8_UNORM)
+          .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
           .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
           .addColorAttachment(kt::rhi::ImageFormat::R16G16B16A16_FLOAT)
           .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)

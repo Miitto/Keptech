@@ -3,36 +3,38 @@
 namespace kt::rhi {
   RawImageFormat raw(ImageFormat format) { return static_cast<RawImageFormat>(format); }
 
-  size_t size(ImageFormat format) {
+  size_t calcImageRowPitch(ImageFormat format, size_t width) {
     switch (format) {
     case ImageFormat::R8_UNORM:
-    case ImageFormat::BC6H_UFLOAT:
-    case ImageFormat::BC6H_SFLOAT:
-      return 1;
+      return 1 * width;
     case ImageFormat::R8G8_UNORM:
     case ImageFormat::D16_UNORM:
     case ImageFormat::R16_FLOAT:
-      return 2;
+      return 2 * width;
     case ImageFormat::R8G8B8_UNORM:
-      return 3;
+      return 3 * width;
     case ImageFormat::R8G8B8A8_UNORM:
     case ImageFormat::R32_FLOAT:
     case ImageFormat::R16G16_FLOAT:
     case ImageFormat::R11G11B10_FLOAT:
     case ImageFormat::RGB9E5_UFLOAT:
     case ImageFormat::D32_FLOAT:
-      return 4;
+      return 4 * width;
     case ImageFormat::R16G16B16A16_FLOAT:
     case ImageFormat::R32G32_FLOAT:
-    case ImageFormat::BC4_UNORM:
-      return 8;
+      return 8 * width;
     case ImageFormat::R32G32B32_FLOAT:
-      return 12;
+      return 12 * width;
+    case ImageFormat::R32G32B32A32_FLOAT:
+      return 16 * width;
     case ImageFormat::BC3_UNORM:
     case ImageFormat::BC5_UNORM:
-    case ImageFormat::R32G32B32A32_FLOAT:
     case ImageFormat::BC7_UNORM:
-      return 16;
+    case ImageFormat::BC6H_UFLOAT:
+    case ImageFormat::BC6H_SFLOAT:
+      return std::max(width / 4ull, 1ull) * 16ull;
+    case ImageFormat::BC4_UNORM:
+      return std::max(width / 4ull, 1ull) * 8ull;
     }
   }
 } // namespace kt::rhi

@@ -19,7 +19,7 @@ public namespace kt {
 public struct DeferredOutput {
   public float4 albedo : SV_Target0;
   public Normal normal : SV_Target1;
-  public float4 metallicRoughness : SV_Target2;
+  public float4 metallicRoughnessSpecular : SV_Target2;
   public float4 emissiveAo : SV_Target3;
   public float4 position : SV_Target4;
 };

@@ -490,7 +490,7 @@ namespace kt::rhi {
         .SubresourceIndex = static_cast<UINT>(mipLevel + (layer * image.mips())),
     };
 
-    size_t bytesPerPixel = size(image.format());
+    size_t rowPitch = calcImageRowPitch(image.format(), width);
 
     D3D12_TEXTURE_COPY_LOCATION srcLocation{
         .pResource = buffer.dxGetResource(),
@@ -504,7 +504,7 @@ namespace kt::rhi {
                         .Width = static_cast<UINT>(width),
                         .Height = static_cast<UINT>(height),
                         .Depth = 1,
-                        .RowPitch = static_cast<UINT>(bytesPerPixel * width), // Assuming the buffer is tightly packed
+                        .RowPitch = static_cast<UINT>(rowPitch),
                     },
             },
     };

@@ -3,11 +3,14 @@
 #include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
+#include "keptech/rhi/pipelineBuilder.hpp"
+#include "keptech/rhi/rhi.hpp"
+#include "shaders/keptech/debug.h"
 #include <imgui/imgui.h>
 
 namespace kt {
   void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
-    self.addBlitOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
+    self.addStorageImageOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::Blit);
 
@@ -15,7 +18,7 @@ namespace kt {
                              RenderGraphSettingsFlags::StorageImagesBlitable;
   }
 
-  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool) {
+  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
     debugImageIndex = graph.getImageIndex("kt::debug");
     auto& images = graph.getImages();
     auto& histories = graph.getImageHasHistory();
@@ -31,9 +34,17 @@ namespace kt {
     }
 
     debugView = graph.getImageIndex(backbufferSource);
+
+    if (isFirstBuild) {
+      rhi::PipelineBuilder builder{};
+      builder.setShader(::shaders::kt::debug).setName("KT Debug");
+      auto result = builder.build();
+      KT_REQUIRE(result, "Failed to build debug pipeline: {}", result.error());
+      debugPipeline = result.value();
+    }
   }
 
-  void DebugPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2) {
+  void DebugPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
     KT_PROFILE_FUNCTION
 
     auto& debugImage = graph.getImage(debugImageIndex);
@@ -75,11 +86,45 @@ namespace kt {
     auto srcLayout = graph.getFinalLayout(debugView);
     cmdBuf.transitionImageMaybeSame(srcImage, srcLayout, rhi::ImageLayout::BlitSrc);
 
-    cmdBuf.blitImage(srcImage, debugImage);
+    enum class Mode {
+      Default,
+      GreyScale,
+      Normal,
+      Depth,
+    };
+
+    Mode mode = Mode::Default;
+    switch (srcImage.format()) {
+    case rhi::ImageFormat::R8_UNORM:
+    case rhi::ImageFormat::R16_FLOAT:
+    case rhi::ImageFormat::R32_FLOAT:
+      mode = Mode::GreyScale;
+      break;
+    default:
+      break;
+    }
+
+    if (srcImage.getName() == "kt::normal") {
+      mode = Mode::Normal;
+    } else if (srcImage.getName() == "kt::depth") {
+      mode = Mode::Depth;
+    }
+
+    struct PushConstants {
+      rhi::TextureHandle src;
+      uint32_t mode;
+    } pushConstants{.src = srcImage.getTextureHandle(), .mode = static_cast<uint32_t>(mode)};
+
+    cmdBuf.bindComputePipeline(debugPipeline);
+    cmdBuf.bindComputeDescriptorSet(set);
+
+    cmdBuf.writeComputePushConstants(pushConstants);
+
+    cmdBuf.dispatch((framebufferSize.x + 7) / 8, (framebufferSize.y + 7) / 8, 1);
   }
 
   void DebugPass::addToGraph(RenderGraph& graph) {
-    auto& pass = graph.addPass("kt::debug");
+    auto& pass = graph.addPass("kt::debug", QueueType::Compute);
     pass.setInterface(this);
 
     backbufferSource = graph.getBackbufferSource();

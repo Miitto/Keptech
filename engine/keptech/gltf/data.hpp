@@ -102,9 +102,14 @@ namespace kt::gltf {
 
     std::filesystem::path basePath;
 
+    struct Texture {
+      std::string name;
+      size_t imageIndex;
+    };
+
     Vec<MeshData> meshes;
     Vec<fastgltf::Material> materials;
-    Vec<fastgltf::Texture> textures;
+    Vec<Texture> textures;
     Vec<fastgltf::Image> images;
     Vec<fastgltf::Sampler> samplers;
 
@@ -115,7 +120,7 @@ namespace kt::gltf {
 
     struct UploadResult {
       Scene scene;
-      rhi::CopyWaitValue copyFenceValue = 0;
+      rhi::GraphicsWaitValue waitValue = 0;
     };
 
     std::expected<UploadResult, std::string> upload() const;

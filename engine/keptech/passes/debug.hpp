@@ -1,6 +1,7 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
+#include "keptech/rhi/pipeline.hpp"
 #include "keptech/std/vec.hpp"
 #include <string>
 
@@ -19,5 +20,7 @@ namespace kt {
     size_t debugImageIndex = 0;
     size_t debugView = 0;
     std::string backbufferSource;
+
+    rhi::Pipeline debugPipeline{};
   };
 } // namespace kt

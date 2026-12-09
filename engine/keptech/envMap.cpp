@@ -26,9 +26,9 @@ namespace kt {
     }
     auto& envMapEqFile = envMapEqFileRes.value();
 
-    auto envMapEqImgRes =
-        kt::rhi::Image::create({kt::rhi::ImageDim::e2D, kt::rhi::ImageFormat::R32G32B32A32_FLOAT, envMapEqFile.getExtent(),
-                                kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::TransferDst, 1, 1, "Driveway_EquiRectangular"});
+    auto envMapEqImgRes = kt::rhi::Image::create({kt::rhi::ImageDim::e2D, kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
+                                                  envMapEqFile.getExtent(), kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::TransferDst,
+                                                  1, 1, fmt::format("{}_EquiRectangular", name).c_str()});
     if (!envMapEqImgRes) {
       return std::unexpected(fmt::format("Failed to create environment equirectangular image: {}", envMapEqImgRes.error()));
     }
@@ -49,7 +49,7 @@ namespace kt {
                                             kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::MipGen,
                                             ENV_MAP_MIP_COUNT,
                                             6,
-                                            "Driveway_Cube_Uncompressed"});
+                                            fmt::format("{}_Cube_Uncompressed", name).c_str()});
     if (!envMapImgRes) {
       return std::unexpected(fmt::format("Failed to create environment map image: {}", envMapImgRes.error()));
     }
@@ -60,7 +60,7 @@ namespace kt {
                                                      kt::rhi::ImageUsage::Sampled | rhi::ImageUsage::Storage,
                                                      ENV_MAP_MIP_COUNT,
                                                      6,
-                                                     "Driveway_Cube"});
+                                                     fmt::format("{}_Cube_Compressed", name).c_str()});
     if (!envMapImgCompressedRes) {
       return std::unexpected(fmt::format("Failed to create environment map image: {}", envMapImgCompressedRes.error()));
     }
@@ -71,7 +71,7 @@ namespace kt {
                                            kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
                                            1,
                                            6,
-                                           "Driveway_Irradiance"});
+                                           fmt::format("{}_Irradiance", name).c_str()});
     if (!envMapIrrRes) {
       return std::unexpected(fmt::format("Failed to create environment irradiance map image: {}", envMapIrrRes.error()));
     }
@@ -82,7 +82,7 @@ namespace kt {
                                                  kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
                                                  5,
                                                  6,
-                                                 "Driveway_PreFilter"});
+                                                 fmt::format("{}_PreFilter", name).c_str()});
     if (!envMapPreFilterRes) {
       return std::unexpected(fmt::format("Failed to create environment pre-filter map image: {}", envMapPreFilterRes.error()));
     }

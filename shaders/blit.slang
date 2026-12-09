@@ -27,5 +27,6 @@ VsOutput vert(uint vid: SV_VertexID) {
 [shader("pixel")]
 float4 frag(VsOutput input) : SV_Target {
   // TODO: Make sampler configurable.
+
   return PC.src.SampleLevel(kt::samplers::linearClamp, input.uv.xyz, input.uv.w);
 }

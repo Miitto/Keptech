@@ -26,7 +26,7 @@ namespace kt {
     void debugUi(RenderGraph& graph) final;
 
   private:
-    float power = 2.f;
+    float power = 6.f;
     float radius = 0.5f;
     rhi::Pipeline pipeline;
   };

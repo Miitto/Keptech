@@ -62,7 +62,7 @@ kt::DeferredOutput frag(VertexOutput input) {
   float2 uv = float2(input.uvX, input.uvY);
 
   output.albedo = mat.albedoFactor;
-  output.metallicRoughness = float4(mat.metFactor, mat.roughFactor, 0.f, 1.f);
+  output.metallicRoughnessSpecular = float4(mat.metFactor, mat.roughFactor, mat.specFactor, 1.f);
   output.emissiveAo = float4(mat.emissiveFactor, 1.f);
 
   if (kt::valid(mat.albedo)) {
@@ -83,8 +83,8 @@ kt::DeferredOutput frag(VertexOutput input) {
 
   if (kt::valid(mat.metRough)) {
     float4 metallicRoughnessSample = mat.metRough.Sample(kt::samplers::linearRepeat, uv);
-    output.metallicRoughness.r *= metallicRoughnessSample.b;
-    output.metallicRoughness.g *= metallicRoughnessSample.g;
+    output.metallicRoughnessSpecular.r *= metallicRoughnessSample.b;
+    output.metallicRoughnessSpecular.g *= metallicRoughnessSample.g;
   }
 
   float3x3 TBN = float3x3(normalize(input.tangent), normalize(input.bitangent), normalize(input.normal));

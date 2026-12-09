@@ -42,9 +42,9 @@ public:
       KT_ABORT("Failed to upload sphere mesh: {}", sphereUploadRes.error());
     }
     auto& sphereUpload = sphereUploadRes.value();
-    KT_DEBUG("Uploading sphere mesh to GPU with fence value {}", sphereUpload.copyFenceValue);
+    KT_DEBUG("Uploading sphere mesh to GPU with fence value {}", sphereUpload.waitValue);
 
-    auto envMapRes = kt::EnvMap::fromEquirectangular("Driveway_EnvMapEq", ASSET_DIR "textures/tree_lined_driveway_4k.hdr");
+    auto envMapRes = kt::EnvMap::fromEquirectangular("Driveway", ASSET_DIR "textures/tree_lined_driveway_4k.hdr");
 
     if (!envMapRes) {
       KT_ABORT("Failed to create environment map: {}", envMapRes.error());
@@ -198,6 +198,4 @@ private:
   kt::FxaaPass fxaaPass{};
   kt::DebugPass debugPass{};
   kt::ecs::Entity lightEntity;
-
-  kt::rhi::Image envMapEqImage{};
 };

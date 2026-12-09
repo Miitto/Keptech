@@ -88,6 +88,7 @@ float4 frag(v2f input) : SV_Target {
 
   float metallic = metallicRoughnessSample.r;
   float roughness = metallicRoughnessSample.g;
+  float specularFactor = metallicRoughnessSample.b;
 
   float3 F0 = float3(0.04);
   F0 = lerp(F0, albedoSample.rgb, metallic);
@@ -98,7 +99,7 @@ float4 frag(v2f input) : SV_Target {
 
   float3 numerator = NDF * G * F;
   float denominator = 4.0 * max(dot(normal, viewDir), 0.0) * max(dot(normal, incident), 0.0) + 0.001;
-  float3 specular = numerator / denominator;
+  float3 specular = (numerator / denominator) * specularFactor;
 
   float3 kS = F;
   float3 kD = float3(1.0) - kS;

@@ -23,6 +23,7 @@ compile_shader(Keptech
   SOURCES
     colorGrade
     computeBlur
+    debug
     fxaa
     geometry
     integrateBrdf
