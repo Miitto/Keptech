@@ -2,6 +2,7 @@ set(KT_LIB_SHADER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/attribs.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/buffers.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/camera.slang
+    ${CMAKE_CURRENT_SOURCE_DIR}/formats.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/frustum.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/keptech.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/lighting.slang

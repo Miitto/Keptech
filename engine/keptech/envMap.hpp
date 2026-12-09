@@ -2,9 +2,15 @@
 
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/sync.hpp"
+#include "keptech/std/vec.hpp"
 #include <expected>
 
 namespace kt {
+
+  namespace rhi {
+    class DescriptorSet;
+  }
+
   class EnvMap {
   public:
     EnvMap() = default;
@@ -18,8 +24,8 @@ namespace kt {
     /// operation fails.
     /// @warning The returned equirectangular image must stay alive until the graphics wait value has been signaled, otherwise the
     /// environment map may be incomplete or corrupted.
-    static std::expected<std::tuple<EnvMap, rhi::GraphicsWaitValue, rhi::Image>, std::string> fromEquirectangular(const std::string& name,
-                                                                                                                  const std::string& path);
+    static std::expected<std::tuple<EnvMap, rhi::GraphicsWaitValue, std::array<rhi::Image, 2>, Vec<rhi::DescriptorSet>>, std::string>
+    fromEquirectangular(const std::string& name, const std::string& path);
 
     const rhi::ImageRef& getEnvMap() const { return envMap; }
     const rhi::ImageRef& getEnvMapIrr() const { return envMapIrr; }

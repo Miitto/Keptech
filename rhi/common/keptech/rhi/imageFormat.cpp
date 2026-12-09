@@ -6,37 +6,32 @@ namespace kt::rhi {
   size_t size(ImageFormat format) {
     switch (format) {
     case ImageFormat::R8_UNORM:
+    case ImageFormat::BC6H_UFLOAT:
+    case ImageFormat::BC6H_SFLOAT:
       return 1;
     case ImageFormat::R8G8_UNORM:
+    case ImageFormat::D16_UNORM:
     case ImageFormat::R16_FLOAT:
       return 2;
     case ImageFormat::R8G8B8_UNORM:
       return 3;
     case ImageFormat::R8G8B8A8_UNORM:
+    case ImageFormat::R32_FLOAT:
     case ImageFormat::R16G16_FLOAT:
-      return 4;
-    case ImageFormat::R16G16B16A16_FLOAT:
-      return 8;
     case ImageFormat::R11G11B10_FLOAT:
-      return 4;
-    case ImageFormat::D16_UNORM:
-      return 2;
+    case ImageFormat::RGB9E5_UFLOAT:
     case ImageFormat::D32_FLOAT:
       return 4;
-    case ImageFormat::BC3_UNORM:
-      return 16;
-    case ImageFormat::BC4_UNORM:
-      return 8;
-    case ImageFormat::BC5_UNORM:
-    case ImageFormat::BC7_UNORM:
-      return 16;
-    case ImageFormat::R32_FLOAT:
-      return 4;
+    case ImageFormat::R16G16B16A16_FLOAT:
     case ImageFormat::R32G32_FLOAT:
+    case ImageFormat::BC4_UNORM:
       return 8;
     case ImageFormat::R32G32B32_FLOAT:
       return 12;
+    case ImageFormat::BC3_UNORM:
+    case ImageFormat::BC5_UNORM:
     case ImageFormat::R32G32B32A32_FLOAT:
+    case ImageFormat::BC7_UNORM:
       return 16;
     }
   }
@@ -66,5 +61,9 @@ fmt::format_context::iterator fmt::formatter<kt::rhi::ImageFormat>::format(const
     FMT(R32G32B32A32_FLOAT)
     FMT(R16_FLOAT)
     FMT(R16G16_FLOAT)
+    FMT(BC6H_UFLOAT)
+    FMT(BC6H_SFLOAT)
+    FMT(RGB9E5_UFLOAT)
+    break;
   }
 }

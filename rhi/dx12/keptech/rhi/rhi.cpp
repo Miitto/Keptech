@@ -60,7 +60,9 @@ namespace kt::rhi {
   }
 
   kt::Result<ImageRef, HRESULT, S_OK> RhiBase::createTexture(this RHI& self, const ImageCreateInfo& createInfo) {
-    auto imageRes = Image::create(createInfo);
+    auto info = createInfo;
+    info.addFlag(ImageCreateFlags::Texture);
+    auto imageRes = Image::create(info);
     if (imageRes.isError()) {
       return imageRes.error();
     }
@@ -402,6 +404,8 @@ namespace kt::rhi {
       m.cubeFromEquirectangularPipeline.destroy();
       m.preFilterPipeline.destroy();
       m.genMipsPipelines.destroy();
+      m.compressBC6HUFloatPipeline.destroy();
+      m.compressBC6HUFloatCubePipeline.destroy();
       m.blitPipelines.clear();
 
       m.imGui.srvHeap.Reset();
@@ -452,6 +456,8 @@ namespace kt::rhi {
 #endif
     }
   }
+
+  const Vec<Image>& RhiBase::getTextures(this const RHI& self) { return self.m.loadedTextures; }
 
   ImageRef RhiBase::getSwapchainImage(this const RHI& self) {
     CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle(self.m.swapchain.rtvHeap->GetCPUDescriptorHandleForHeapStart(), self.m.imageIndex,
@@ -808,7 +814,11 @@ namespace kt::rhi {
 
   RhiBase::AllocInfo RhiBase::getAllocInfo(this const RHI& self, const ImageCreateInfo& image) {
     auto desc = Image::dxGetResourceDesc(image);
-    auto info = self.m.device->GetResourceAllocationInfo(0, 1, &desc);
+    auto castableFormats = Image::dxGetCastableFormats(raw(image.getFormat()), image.getUsage());
+    uint32_t numFormats = static_cast<uint32_t>(castableFormats.size());
+    DXGI_FORMAT* formats = numFormats > 0 ? castableFormats.data() : nullptr;
+
+    auto info = self.m.device->GetResourceAllocationInfo3(0, 1, &desc, &numFormats, &formats, nullptr);
     return {info.SizeInBytes, info.Alignment};
   }
 
@@ -817,22 +827,26 @@ namespace kt::rhi {
     KT_REQUIRE(self.m.allocator->GetD3D12Options().ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2,
                "Aliased resources require Resource Heap Tier 2 support");
 
-    std::vector<D3D12_RESOURCE_DESC> resDescs;
-    resDescs.reserve(resourceInfos.size());
+    std::vector<D3D12_RESOURCE_DESC> bufDescs;
+    std::vector<D3D12_RESOURCE_DESC1> imgDescs;
+    std::vector<Vec<DXGI_FORMAT>> castableFormats;
 
     D3D12_RESOURCE_ALLOCATION_INFO allocInfo{};
 
     for (const auto& info : resourceInfos) {
       std::visit(overloaded{
                      [&](const BufferCreateInfo& bufferInfo) {
-                       resDescs.push_back(CD3DX12_RESOURCE_DESC::Buffer(bufferInfo.getSize()));
-                       auto info = self.m.device->GetResourceAllocationInfo(0, 1, &resDescs.back());
+                       bufDescs.push_back(CD3DX12_RESOURCE_DESC::Buffer(bufferInfo.getSize()));
+                       auto info = self.m.device->GetResourceAllocationInfo(0, 1, &bufDescs.back());
                        allocInfo.SizeInBytes = std::max(allocInfo.SizeInBytes, info.SizeInBytes + bufferInfo.getOffset());
                        allocInfo.Alignment = std::max(allocInfo.Alignment, info.Alignment);
                      },
                      [&](const ImageCreateInfo& imageInfo) {
-                       resDescs.push_back(Image::dxGetResourceDesc(imageInfo));
-                       auto info = self.m.device->GetResourceAllocationInfo(0, 1, &resDescs.back());
+                       imgDescs.push_back(Image::dxGetResourceDesc(imageInfo));
+                       castableFormats.push_back(Image::dxGetCastableFormats(raw(imageInfo.getFormat()), imageInfo.getUsage()));
+                       uint32_t numFormats = static_cast<uint32_t>(castableFormats.back().size());
+                       DXGI_FORMAT* formats = numFormats > 0 ? castableFormats.back().data() : nullptr;
+                       auto info = self.m.device->GetResourceAllocationInfo3(0, 1, &imgDescs.back(), &numFormats, &formats, nullptr);
                        allocInfo.SizeInBytes = std::max(allocInfo.SizeInBytes, info.SizeInBytes + imageInfo.getOffset());
                        allocInfo.Alignment = std::max(allocInfo.Alignment, info.Alignment);
                      },
@@ -864,13 +878,14 @@ namespace kt::rhi {
     std::vector<std::variant<Buffer, Image>> resources;
     resources.reserve(resourceInfos.size());
 
-    for (size_t i = 0; i < resourceInfos.size(); ++i) {
-      const auto& info = resourceInfos[i];
-      const auto& resDesc = resDescs[i];
+    size_t bufIndex = 0;
+    size_t imgIndex = 0;
+    for (auto& info : resourceInfos) {
 
       HRESULT h = std::visit(
           overloaded{
               [&](const BufferCreateInfo& bufferInfo) {
+                auto& resDesc = bufDescs[bufIndex++];
                 ID3D12Resource* resource = nullptr;
                 auto hr = self.m.allocator->CreateAliasingResource(allocation, bufferInfo.getOffset(), &resDesc,
                                                                    D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&resource));
@@ -890,9 +905,12 @@ namespace kt::rhi {
                 return S_OK;
               },
               [&](const ImageCreateInfo& imageInfo) {
+                auto& resDesc = imgDescs[imgIndex++];
+                auto& formats = castableFormats[imgIndex - 1];
                 ID3D12Resource* resource = nullptr;
-                auto hr = self.m.allocator->CreateAliasingResource(allocation, imageInfo.getOffset(), &resDesc, D3D12_RESOURCE_STATE_COMMON,
-                                                                   nullptr, IID_PPV_ARGS(&resource));
+                auto hr = self.m.allocator->CreateAliasingResource2(allocation, imageInfo.getOffset(), &resDesc,
+                                                                    D3D12_BARRIER_LAYOUT_COMMON, nullptr, static_cast<UINT>(formats.size()),
+                                                                    formats.data(), IID_PPV_ARGS(&resource));
                 if (FAILED(hr)) {
                   DX_ERROR("Failed to create aliased image resource (\"{}\"): {}", imageInfo.getName(), _com_error(hr).ErrorMessage());
                   return hr;

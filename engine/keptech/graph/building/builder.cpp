@@ -268,9 +268,12 @@ namespace kt {
                 .arrayIndex = 0,
                 .type = descriptorType,
                 .buffer = getBuffer(buffer.buffer->getName()),
-                .offset = 0,
-                .range = buffer.buffer->getBufferInfo().size,
-                .stride = buffer.stride,
+                .bufferInfo =
+                    {
+                        .offset = 0,
+                        .range = buffer.buffer->getBufferInfo().size,
+                        .stride = buffer.stride,
+                    },
             });
 
             if (buffer.buffer->getBufferInfo().isHostAccessible()) {
@@ -355,9 +358,12 @@ namespace kt {
               .arrayIndex = 0,
               .type = rhi::DescriptorType::RWStorageBuffer,
               .buffer = getBuffer(buffer->getName()),
-              .offset = 0,
-              .range = buffer->getBufferInfo().size,
-              .stride = buffer->getBufferInfo().stride,
+              .bufferInfo =
+                  {
+                      .offset = 0,
+                      .range = buffer->getBufferInfo().size,
+                      .stride = buffer->getBufferInfo().stride,
+                  },
           });
 
           if (buffer->getBufferInfo().isHostAccessible()) {

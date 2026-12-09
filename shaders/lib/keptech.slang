@@ -3,6 +3,7 @@ module keptech;
 __include attribs;
 __include buffers;
 __include camera;
+__include formats;
 __include frustum;
 __include lighting;
 __include material;

@@ -23,9 +23,25 @@ namespace kt::rhi {
       BufferRef buffer;
       ImageRef image;
     };
-    size_t offset = 0;
-    size_t range = 0;
-    size_t stride = 0;
+
+    struct BufferInfo {
+      size_t offset;
+      size_t range;
+      size_t stride;
+    };
+
+    struct ImageInfo {
+      uint32_t mipLevel;
+      uint32_t mipCount;
+      uint32_t layer;
+      uint32_t layerCount;
+      bool cubeToArray;
+    };
+
+    union {
+      BufferInfo bufferInfo;
+      ImageInfo imageInfo;
+    };
   };
 
   class DescriptorSet {
@@ -44,7 +60,8 @@ namespace kt::rhi {
 
     void write(const DescriptorLayout& layout, uint32_t binding, uint32_t arrayIndex, DescriptorWriteBufferType bufferType,
                BufferRef buffer, size_t offset, size_t range, size_t stride);
-    void write(const DescriptorLayout& layout, uint32_t binding, uint32_t arrayIndex, DescriptorWriteImageType imageType, ImageRef image);
+    void write(const DescriptorLayout& layout, uint32_t binding, uint32_t arrayIndex, DescriptorWriteImageType imageType, ImageRef image,
+               uint32_t mipLevel = 0, uint32_t mipCount = 0, uint32_t layer = 0, uint32_t layerCount = 0, bool cubeToArray = false);
     void write(const DescriptorLayout& layout, std::span<const DescriptorWriteInfo> writeInfos);
 
     [[nodiscard]] CD3DX12_CPU_DESCRIPTOR_HANDLE dxGetCpuHandle() const { return cpuHandle; }

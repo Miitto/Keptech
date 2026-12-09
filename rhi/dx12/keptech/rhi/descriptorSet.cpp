@@ -97,9 +97,6 @@ namespace kt::rhi {
           };
           device->CreateUnorderedAccessView(buffer.dxGetResource(), nullptr, &uavDesc, handle);
         } break;
-        default: {
-          DX_ABORT("Unknown buffer type for descriptor write");
-        } break;
         }
         return;
       }
@@ -108,30 +105,32 @@ namespace kt::rhi {
   }
 
   void DescriptorSet::write(const DescriptorLayout& layout, uint32_t binding, uint32_t arrayIndex, DescriptorWriteImageType imageType,
-                            ImageRef image) {
+                            ImageRef image, uint32_t mipLevel, uint32_t mipCount, uint32_t layer, uint32_t layerCount, bool cubeToArray) {
     const auto& ranges = layout.dxGetRanges();
     auto device = RHI::get().dxGetDevice();
 
-    uint32_t descriptorIndex = 0;
-    for (const auto& range : ranges) {
-      if (range.BaseShaderRegister == binding) {
-        switch (imageType) {
-        case DescriptorWriteImageType::Sampled: {
-          auto handle =
-              CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
+    switch (imageType) {
+    case DescriptorWriteImageType::Sampled: {
+      for (const auto& range : ranges) {
+        if (range.RangeType == D3D12_DESCRIPTOR_RANGE_TYPE_SRV && range.BaseShaderRegister == binding) {
+          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(
+              this->cpuHandle, static_cast<INT>(range.OffsetInDescriptorsFromTableStart + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
 
-          auto srvDesc = image.dxGetSrvDesc();
+          auto srvDesc = image.dxGetSrvDesc(mipLevel, mipCount, layer, layerCount, cubeToArray);
           device->CreateShaderResourceView(image.dxGetResource(), &srvDesc, handle);
-        } break;
-        case DescriptorWriteImageType::Storage: {
-          auto handle =
-              CD3DX12_CPU_DESCRIPTOR_HANDLE(this->cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
-          auto uavDesc = image.dxGetUavDesc();
-          device->CreateUnorderedAccessView(image.dxGetResource(), nullptr, &uavDesc, handle);
-        } break;
         }
       }
-      descriptorIndex += range.NumDescriptors;
+    } break;
+    case DescriptorWriteImageType::Storage: {
+      for (const auto& range : ranges) {
+        if (range.RangeType == D3D12_DESCRIPTOR_RANGE_TYPE_UAV && range.BaseShaderRegister == binding) {
+          auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(
+              this->cpuHandle, static_cast<INT>(range.OffsetInDescriptorsFromTableStart + arrayIndex), CBV_SRV_UAV_DESCRIPTOR_SIZE);
+          auto uavDesc = image.dxGetUavDesc(mipLevel, layer, layerCount);
+          device->CreateUnorderedAccessView(image.dxGetResource(), nullptr, &uavDesc, handle);
+        }
+      }
+    } break;
     }
   }
 
@@ -139,20 +138,24 @@ namespace kt::rhi {
     for (const auto& info : writeInfos) {
       switch (info.type) {
       case DescriptorType::UniformBuffer:
-        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::Uniform, info.buffer, info.offset, info.range, info.stride);
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::Uniform, info.buffer, info.bufferInfo.offset,
+              info.bufferInfo.range, info.bufferInfo.stride);
         break;
       case DescriptorType::StorageBuffer:
-        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::Storage, info.buffer, info.offset, info.range, info.stride);
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::Storage, info.buffer, info.bufferInfo.offset,
+              info.bufferInfo.range, info.bufferInfo.stride);
         break;
       case DescriptorType::RWStorageBuffer:
-        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::RWStorage, info.buffer, info.offset, info.range,
-              info.stride);
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteBufferType::RWStorage, info.buffer, info.bufferInfo.offset,
+              info.bufferInfo.range, info.bufferInfo.stride);
         break;
       case DescriptorType::SampledImage:
-        write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Sampled, info.image);
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Sampled, info.image, info.imageInfo.mipLevel,
+              info.imageInfo.mipCount, info.imageInfo.layer, info.imageInfo.layerCount, info.imageInfo.cubeToArray);
         break;
       case DescriptorType::StorageImage:
-        write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Storage, info.image);
+        write(layout, info.binding, info.arrayIndex, DescriptorWriteImageType::Storage, info.image, info.imageInfo.mipLevel,
+              info.imageInfo.mipCount, info.imageInfo.layer, info.imageInfo.layerCount, info.imageInfo.cubeToArray);
         break;
       case DescriptorType::Sampler:
       case DescriptorType::CombinedImageSampler:

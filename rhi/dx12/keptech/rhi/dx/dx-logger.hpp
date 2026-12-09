@@ -49,7 +49,7 @@
     kt::rhi::logger->log(spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION}, spdlog::level::critical,                                 \
                          "Assertion failed: " __VA_ARGS__);                                                                                \
     spdlog::shutdown();                                                                                                                    \
-    assert(false);                                                                                                                         \
+    throw std::runtime_error("Assertion failed");                                                                                          \
   }
 #else
 /// Assert macro that logs a critical message and aborts if the expression is false. Only active in debug builds.
@@ -62,13 +62,13 @@
     kt::rhi::logger->log(spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION}, spdlog::level::critical,                                 \
                          "Requirement failed: " __VA_ARGS__);                                                                              \
     spdlog::shutdown();                                                                                                                    \
-    std::abort();                                                                                                                          \
+    throw std::runtime_error("Requirement failed");                                                                                        \
   }
 
 #define DX_ABORT(...)                                                                                                                      \
   kt::rhi::logger->log(spdlog::source_loc{__FILE__, __LINE__, SPDLOG_FUNCTION}, spdlog::level::critical, "Aborting: " __VA_ARGS__);        \
   spdlog::shutdown();                                                                                                                      \
-  std::abort();
+  std::terminate();
 
 namespace kt::rhi {
   extern const std::shared_ptr<spdlog::logger> logger;

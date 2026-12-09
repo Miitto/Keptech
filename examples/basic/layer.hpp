@@ -50,7 +50,7 @@ public:
       KT_ABORT("Failed to create environment map: {}", envMapRes.error());
     }
 
-    auto& [envMap, graphicsWaitValue, envMapEqImage] = envMapRes.value();
+    auto& [envMap, graphicsWaitValue, images, descriptors] = envMapRes.value();
 
     rhi.waitGraphicsIdle();
 

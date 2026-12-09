@@ -4,15 +4,20 @@
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/bufferCreateInfo.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
+#include "keptech/rhi/descriptorInfo.hpp"
+#include "keptech/rhi/descriptorLayout.hpp"
+#include "keptech/rhi/descriptorSet.hpp"
 #include "keptech/rhi/image.hpp"
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/rhi/rhi_impl.hpp"
 #include "keptech/stbImageFile.hpp"
+#include <array>
+#include <glm/ext/vector_uint2.hpp>
 
 namespace kt {
-  std::expected<std::tuple<EnvMap, rhi::GraphicsWaitValue, rhi::Image>, std::string> EnvMap::fromEquirectangular(const std::string& name,
-                                                                                                                 const std::string& path) {
+  std::expected<std::tuple<EnvMap, rhi::GraphicsWaitValue, std::array<rhi::Image, 2>, Vec<rhi::DescriptorSet>>, std::string>
+  EnvMap::fromEquirectangular(const std::string& name, const std::string& path) {
     auto& rhi = kt::rhi::RHI::get();
 
     auto envMapEqFileRes = kt::StbImageFile::fromFile(name, path, 4);
@@ -30,15 +35,34 @@ namespace kt {
 
     auto envMapEqImage = std::move(envMapEqImgRes.value());
 
-    auto envMapImgRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
-                                           kt::rhi::ImageFormat::R32G32B32A32_FLOAT,
-                                           {4096, 4096, 1},
-                                           kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget | kt::rhi::ImageUsage::MipGen,
-                                           kt::rhi::MIP_LEVELS_AUTO,
-                                           6,
-                                           "Driveway_Cube"});
+    constexpr uint32_t ENV_MAP_CUBE_SIZE = 4096;
+    constexpr float ENV_MAP_CUBE_SIZE_F = static_cast<float>(ENV_MAP_CUBE_SIZE);
+    constexpr glm::vec2 ENV_MAP_CUBE_TEXEL_SIZE = {1.0f / ENV_MAP_CUBE_SIZE_F, 1.0f / ENV_MAP_CUBE_SIZE_F};
+    constexpr uint32_t ENV_MAP_COMPRESSED_BLOCK_SIZE = 4;
+    constexpr glm::uvec2 ENV_MAP_DST_BLOCK_SIZE = {ENV_MAP_CUBE_SIZE / ENV_MAP_COMPRESSED_BLOCK_SIZE,
+                                                   ENV_MAP_CUBE_SIZE / ENV_MAP_COMPRESSED_BLOCK_SIZE};
+    constexpr uint32_t ENV_MAP_MIP_COUNT = 10; // Cut off at 4x4 blocks (4096 -> 4)
+
+    auto envMapImgRes = rhi::Image::create({kt::rhi::ImageDim::eCube,
+                                            kt::rhi::ImageFormat::R16G16B16A16_FLOAT,
+                                            {ENV_MAP_CUBE_SIZE, ENV_MAP_CUBE_SIZE, 1},
+                                            kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::MipGen,
+                                            ENV_MAP_MIP_COUNT,
+                                            6,
+                                            "Driveway_Cube_Uncompressed"});
     if (!envMapImgRes) {
       return std::unexpected(fmt::format("Failed to create environment map image: {}", envMapImgRes.error()));
+    }
+
+    auto envMapImgCompressedRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
+                                                     kt::rhi::ImageFormat::BC6H_UFLOAT,
+                                                     {4096, 4096, 1},
+                                                     kt::rhi::ImageUsage::Sampled | rhi::ImageUsage::Storage,
+                                                     ENV_MAP_MIP_COUNT,
+                                                     6,
+                                                     "Driveway_Cube"});
+    if (!envMapImgCompressedRes) {
+      return std::unexpected(fmt::format("Failed to create environment map image: {}", envMapImgCompressedRes.error()));
     }
 
     auto envMapIrrRes = rhi.createTexture({kt::rhi::ImageDim::eCube,
@@ -92,22 +116,43 @@ namespace kt {
 
     auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
 
+    cmd.beginEvent("Generating Cubemap");
+
+    KT_DEBUG("Generating environment map from equirectangular image: {}", path);
+
+    cmd.beginEvent("Equirectangular to Cubemap");
     cmd.transitionImage(envMapEqImage, kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::Storage);
 
     // Convert equirectangular to cubemap
-    cmd.bindGraphicsPipeline(rhi.getCubeFromEquirectangularPipeline());
-    cmd.writeGraphicsPushConstants(envMapEqImage.getTextureHandle());
-    auto ext = envMapImgRes.value().extent();
-    auto extF = glm::vec2(ext);
-    cmd.setViewport({extF.x, extF.y});
-    cmd.setScissor({ext.x, ext.y});
-    cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
-    kt::rhi::CommandBuffer::ColorAttachmentDesc colorAttachmentDesc{
-        .imageRef = envMapImgRes.value(), .loadOp = kt::rhi::LoadOp::DontCare, .storeOp = kt::rhi::StoreOp::Store};
-    cmd.beginRendering({&colorAttachmentDesc, 1});
-    cmd.draw(3);
-    cmd.endRendering();
-    cmd.generateMips(envMapImgRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.bindComputePipeline(rhi.getCubeFromEquirectangularPipeline());
+
+    glm::vec2 envMapEqExtent = envMapEqImage.getExtent();
+
+    rhi::DescriptorInfo dstDesc{
+        .type = rhi::DescriptorType::StorageImage,
+        .binding = 0,
+        .count = 1,
+    };
+    auto layout = rhi.createDescriptorLayout({&dstDesc, 1});
+    auto set = rhi.allocateDescriptorSet(layout);
+
+    set.write(layout, 0, 0, rhi::DescriptorWriteImageType::Storage, envMapImgRes.value(), 0, 1, 0, 6);
+
+    struct PushConstants {
+      rhi::TextureHandle src;
+      glm::uvec2 dstSize;
+      glm::vec2 texelSize;
+    } pushConstants{envMapEqImage.getTextureHandle(), {ENV_MAP_CUBE_SIZE, ENV_MAP_CUBE_SIZE}, ENV_MAP_CUBE_TEXEL_SIZE};
+
+    cmd.writeComputePushConstants(pushConstants);
+    cmd.bindComputeDescriptorSet(set);
+    cmd.dispatch(((ENV_MAP_CUBE_SIZE + 7) / 8) + 1, ((ENV_MAP_CUBE_SIZE + 7) / 8) + 1, 1);
+    cmd.generateMips(envMapImgRes.value(), kt::rhi::ImageLayout::Storage, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.endEvent();
+
+    cmd.beginEvent("Generating Irradiance Map");
+    KT_DEBUG("Generating irradiance map");
 
     // Generate irradiance map
     cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
@@ -123,6 +168,10 @@ namespace kt {
     cmd.draw(3);
     cmd.endRendering();
     cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.endEvent();
+
+    cmd.beginEvent("Generating Pre-Filtered Environment Map");
+    KT_DEBUG("Generating prefiltered environment map");
 
     // Generate prefiltered environment map
     cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
@@ -145,11 +194,69 @@ namespace kt {
       cmd.endRendering();
     }
     cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.endEvent();
+
+    cmd.beginEvent("Compressing Environment Map");
+    cmd.transitionImage(envMapImgCompressedRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::Storage);
+
+    KT_DEBUG("Compressing environment map to BC6H_UFLOAT");
+
+    auto compressPipeline = rhi.getCompressBC6HUFloatCubePipeline();
+
+    uint32_t compressStorageBinding = compressPipeline.info.globalResources.sets[0].resources[1].binding;
+
+    std::array<rhi::DescriptorInfo, 2> descs{
+        rhi::DescriptorInfo{.type = rhi::DescriptorType::SampledImage, .binding = 0, .count = 1},
+        rhi::DescriptorInfo{.type = rhi::DescriptorType::StorageImage, .binding = compressStorageBinding, .count = 6},
+    };
+    auto compressLayout = rhi.createDescriptorLayout(descs);
+
+    cmd.bindComputePipeline(compressPipeline);
+    Vec<rhi::DescriptorSet> sets;
+    sets.reserve(ENV_MAP_MIP_COUNT + 1);
+    sets.push_back(std::move(set));
+
+    glm::uvec2 topMipSize = {ENV_MAP_CUBE_SIZE, ENV_MAP_CUBE_SIZE};
+
+    for (uint32_t mip = 0; mip < ENV_MAP_MIP_COUNT; ++mip) {
+      glm::uvec2 mipSize = {topMipSize.x >> mip, topMipSize.y >> mip};
+      KT_DEBUG("Compressing environment map mip {} ({}x{})", mip, mipSize.x, mipSize.y);
+
+      auto set = rhi.allocateDescriptorSet(compressLayout);
+      set.write(compressLayout, 0, 0, rhi::DescriptorWriteImageType::Sampled, envMapImgRes.value(), mip, 1, 0, 6, true);
+
+      for (uint32_t face = 0; face < 6; ++face) {
+        set.write(compressLayout, compressStorageBinding, face, rhi::DescriptorWriteImageType::Storage, envMapImgCompressedRes.value(), mip,
+                  1, face, 1);
+      }
+
+      glm::vec2 mipSizeF = glm::vec2(mipSize);
+      glm::vec2 texelSize = {1.0f / mipSizeF.x, 1.0f / mipSizeF.y};
+      glm::uvec2 dstSize = {mipSize.x / ENV_MAP_COMPRESSED_BLOCK_SIZE, mipSize.y / ENV_MAP_COMPRESSED_BLOCK_SIZE};
+
+      cmd.bindComputeDescriptorSet(set);
+
+      struct PushConstants {
+        glm::uvec2 dstSize;
+        glm::vec2 texelSize;
+      } pushConstants{dstSize, texelSize};
+      cmd.writeComputePushConstants(pushConstants);
+      cmd.dispatch(((dstSize.x + 7) / 8) + 1, ((dstSize.y + 7) / 8) + 1, 6);
+
+      sets.push_back(std::move(set));
+    }
+
+    cmd.transitionImage(envMapImgCompressedRes.value(), kt::rhi::ImageLayout::Storage, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.endEvent();
+    cmd.endEvent();
 
     cmd.end();
     auto graphicsWaitValue = rhi.submitGraphicsCmd(cmd, {}, {}, copyWaitValue);
 
-    return std::make_tuple(EnvMap(std::move(envMapImgRes.value()), std::move(envMapIrrRes.value()), std::move(envMapPreFilterRes.value())),
-                           graphicsWaitValue, std::move(envMapEqImage));
+    std::array<rhi::Image, 2> images{std::move(envMapEqImage), std::move(envMapImgRes.value())};
+
+    return std::make_tuple(
+        EnvMap(std::move(envMapImgCompressedRes.value()), std::move(envMapIrrRes.value()), std::move(envMapPreFilterRes.value())),
+        graphicsWaitValue, std::move(images), std::move(sets));
   }
 } // namespace kt

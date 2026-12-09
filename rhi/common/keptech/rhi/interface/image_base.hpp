@@ -5,6 +5,9 @@
 #include "keptech/rhi/result.hpp"
 #include "keptech/rhi/textureHandle.hpp"
 
+#ifndef KT_DISABLE_STATS
+#include "keptech/std/slotmap.hpp"
+#endif
 namespace kt::rhi {
   class Image;
   class ImageRef;
@@ -22,6 +25,8 @@ namespace kt::rhi {
     Bitflag<ImageUsage> getUsage() const;
     void setTextureIndex(TextureHandle index);
     TextureHandle getTextureHandle() const;
+
+    size_t getSizeInBytes(this const Image& self);
 
     void setName(this Image& self, const std::string& newName);
 
@@ -62,5 +67,9 @@ namespace kt::rhi {
     uint32_t _layers = 1;
     TextureHandle textureHandle = TextureHandle::invalid();
     Bitflag<ImageCreateFlags> _flags = {};
+
+#ifndef KT_DISABLE_STATS
+    SlotMapHandle statsHandle{};
+#endif
   };
 } // namespace kt::rhi

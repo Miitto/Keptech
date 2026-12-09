@@ -14,6 +14,8 @@ namespace kt::rhi {
   };
 
   enum class ImageCreateFlags : uint8_t {
+    /// Internal use only. Indicates that the image is a texture managed by the engine.
+    Texture = 1 << 6,
     /// Internal use only. Indicates that the image is managed internally by the engine.
     EngineImage = 1 << 7,
   };
@@ -64,6 +66,8 @@ namespace kt::rhi {
     Bitflag<ImageCreateFlags> getFlags() const noexcept { return flags; }
 
     size_t getOffset() const noexcept { return offset; }
+
+    void addFlag(ImageCreateFlags flag) noexcept { flags |= flag; }
 
   private:
     ImageDim imageDim;

@@ -7,8 +7,8 @@ struct PushConstant {
 
 uniform PushConstant pc;
 
-Texture2D<float> ssaoTex;
-RWTexture2D<float> outputTex;
+Texture2D<float4> ssaoTex;
+RWTexture2D<float4> outputTex;
 
 [shader("compute")]
 [numthreads(8, 8, 1)]

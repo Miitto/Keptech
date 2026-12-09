@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <utility>
 
@@ -214,6 +215,30 @@ namespace kt {
       }
       return it->second;
     }
+
+    class iterator {
+    public:
+      iterator(std::unordered_map<Handle, size_t>::iterator it, std::span<std::optional<T>> data) : mapIt(it), data(data) {}
+
+      iterator& operator++() {
+        ++mapIt;
+        return *this;
+      }
+
+      bool operator!=(const iterator& other) const { return mapIt != other.mapIt; }
+
+      std::pair<Handle, T&> operator*() const {
+        size_t index = mapIt->second;
+        return {mapIt->first, data[index].value()};
+      }
+
+    private:
+      std::unordered_map<Handle, size_t>::iterator mapIt;
+      std::span<std::optional<T>> data;
+    };
+
+    iterator begin() { return iterator(indexMap.begin(), data); }
+    iterator end() { return iterator(indexMap.end(), data); }
 
   private:
     size_t nextFree = 0;

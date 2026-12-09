@@ -7,6 +7,7 @@
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/result.hpp"
 #include "keptech/rhi/sync.hpp"
+#include "keptech/std/slotmap.hpp"
 #include "keptech/std/vec.hpp"
 #include <expected>
 #include <span>
@@ -92,6 +93,8 @@ namespace kt {
       void submitImageToDrop(this RHI& self, Image&& image);
 
       kt::Result<ImageRef, RawRhiResult, RawRhiResultOk> createTexture(this RHI& self, const ImageCreateInfo& createInfo);
+      const Vec<Image>& getTextures(this const RHI& self);
+
       DescriptorLayout createDescriptorLayout(this RHI& self, std::span<const DescriptorInfo> infos);
       DescriptorSet allocateDescriptorSet(this RHI& self, const DescriptorLayout& layout);
       void freeDescriptorSet(this RHI& self, DescriptorSet set);
@@ -122,6 +125,11 @@ namespace kt {
 
       // Stats
 #ifndef KT_DISABLE_STATS
+      struct ImageStatsInfo {
+        std::string name;
+        size_t size;
+      };
+
       struct Stats {
         size_t drawCalls = 0;
         size_t dispatchCalls = 0;

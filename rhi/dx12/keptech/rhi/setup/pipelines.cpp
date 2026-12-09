@@ -1,20 +1,20 @@
 #include "rhi.hpp"
 
 #include "keptech/rhi/pipelineBuilder.hpp"
+#include "shaders/keptech/rhi/compressToBC6HUF.h"
+#include "shaders/keptech/rhi/compressToBC6HUFCube.h"
 #include "shaders/keptech/rhi/convoluteIrradiance.h"
 #include "shaders/keptech/rhi/cubeFromEquirectangular.h"
+#include "shaders/keptech/rhi/generateBC6HUFloatMips.h"
 #include "shaders/keptech/rhi/generateMips.h"
 #include "shaders/keptech/rhi/preFilterEnvMap.h"
-
 
 namespace kt::rhi {
   std::expected<void, std::string> RHI::initPipelines() {
     {
       PipelineBuilder builder{};
 
-      builder.setShader(::shaders::kt::cubeFromEquirectangular)
-          .addColorAttachment(ImageFormat::R32G32B32A32_FLOAT)
-          .setName("KT Cube From Equirectangular");
+      builder.setShader(::shaders::kt::cubeFromEquirectangular).setName("KT Cube From Equirectangular");
 
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
@@ -63,6 +63,30 @@ namespace kt::rhi {
       }
 
       m.genMipsPipelines = std::move(pipelineRes.value());
+    }
+
+    {
+      PipelineBuilder builder{};
+
+      builder.setShader(::shaders::kt::compressToBC6HUF).setName("KT Compress to BC6H UFloat");
+      auto pipelineRes = builder.build();
+      if (!pipelineRes) {
+        return std::unexpected(fmt::format("Failed to create compress to BC6H UFloat pipeline: {}", pipelineRes.error()));
+      }
+
+      m.compressBC6HUFloatPipeline = std::move(pipelineRes.value());
+    }
+
+    {
+      PipelineBuilder builder{};
+
+      builder.setShader(::shaders::kt::compressToBC6HUFCube).setName("KT Compress to BC6H UFloat Cube");
+      auto pipelineRes = builder.build();
+      if (!pipelineRes) {
+        return std::unexpected(fmt::format("Failed to create compress to BC6H UFloat Cube pipeline: {}", pipelineRes.error()));
+      }
+
+      m.compressBC6HUFloatCubePipeline = std::move(pipelineRes.value());
     }
 
     return {};

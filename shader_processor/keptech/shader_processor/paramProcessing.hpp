@@ -15,6 +15,28 @@ namespace kt::shader_processor {
   struct LayoutManager {
     struct AccessPath;
 
+    shaders::ResourceBinding& addResource(size_t space, shaders::ResourceBinding resource) {
+      if (resources->sets.size() <= space) {
+        resources->sets.resize(space + 1);
+      }
+
+      if (resource.count == -1u) {
+        resource.count = 1;
+      }
+
+      auto found =
+          std::find_if(resources->sets[space].resources.begin(), resources->sets[space].resources.end(),
+                       [&resource](const shaders::ResourceBinding& b) { return b.binding == resource.binding && b.type == resource.type; });
+
+      if (found == resources->sets[space].resources.end()) {
+        resources->sets[space].resources.push_back(std::move(resource));
+        return resources->sets[space].resources.back();
+      } else {
+        found->count = std::max(found->count, resource.count);
+        return *found;
+      }
+    }
+
     void addVariable(AccessPath& accessPath, slang::VariableLayoutReflection* variableLayout) {
       if (accessPath.deepestBuffer == nullptr) {
         if (variableLayout->getCategory() == slang::ParameterCategory::Uniform) {
@@ -88,42 +110,33 @@ namespace kt::shader_processor {
         std::vector<std::string> name = bufName;
         name.append_range(varName);
 
-        if (resources->sets.size() <= space) {
-          resources->sets.resize(space + 1);
-        }
-        auto bindingIt =
-            std::find_if(resources->sets[space].resources.begin(), resources->sets[space].resources.end(),
-                         [binding, type](const shaders::ResourceBinding& b) { return b.binding == binding && b.type == type; });
-        if (bindingIt == resources->sets[space].resources.end()) {
-          shaders::ResourceBinding bindingInfo{
-              .name = fmt::format("{}", fmt::join(bufName, ".")),
-              .type = type,
-              .binding = static_cast<uint32_t>(binding),
-              .count = 1,
-              .isPush = false,
-              .bufferInfo = {.sizeOrStride = sizeOrStride},
-          };
-          resources->sets[space].resources.push_back(bindingInfo);
-          bindingIt = std::prev(resources->sets[space].resources.end());
+        auto res = addResource(space, shaders::ResourceBinding{
+                                          .name = fmt::format("{}", fmt::join(bufName, ".")),
+                                          .type = type,
+                                          .binding = static_cast<uint32_t>(binding),
+                                          .count = 1,
+                                          .isPush = false,
+                                          .bufferInfo = {.sizeOrStride = sizeOrStride},
+                                      });
 
-          SHDR_TRACE("{} {} has binding {} in space {} and size/stride {}", type, fmt::join(bufName, "."), binding, space, sizeOrStride);
-        }
         if (!varName.empty()) {
           SHDR_TRACE("> {}{}{} has offset {}", fmt::join(bufName, "."), varName.empty() ? "" : ".", fmt::join(varName, "."), byteOffset);
-          bindingIt->bufferInfo.fieldOffsets[fmt::format(
+          res.bufferInfo.fieldOffsets[fmt::format(
               "{}{}", fmt::join(name, "."), variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
               shaders::FieldInfo{byteOffset, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
         }
       }
     }
 
-    void printVariableLayout(slang::VariableLayoutReflection* variableLayout, AccessPath accessPath) {
+    void printVariableLayout(slang::VariableLayoutReflection* variableLayout, AccessPath accessPath, uint32_t arrayIndex = -1u,
+                             uint32_t arraySize = 1) {
       printVaryingParameterInfo(variableLayout, accessPath);
 
-      ExtendedAccessPath variablePath(accessPath, variableLayout);
+      ExtendedAccessPath variablePath(accessPath, variableLayout, arrayIndex, arraySize);
 
       auto typeLayout = variableLayout->getTypeLayout();
-      switch (typeLayout->getKind()) {
+      auto kind = typeLayout->getKind();
+      switch (kind) {
       case slang::TypeReflection::Kind::Resource: {
         auto shape = typeLayout->getResourceShape();
         bool isTexArray = (shape & SLANG_TEXTURE_ARRAY_FLAG) != 0;
@@ -143,121 +156,56 @@ namespace kt::shader_processor {
           if (resources->sets.size() <= offset.space) {
             resources->sets.resize(offset.space + 1);
           }
+          auto bufName = fmt::format("{}", fmt::join(offset.name, "."));
 
-          auto bindingIt = std::find_if(
-              resources->sets[offset.space].resources.begin(), resources->sets[offset.space].resources.end(),
-              [resourceType, offset](const shaders::ResourceBinding& b) { return b.binding == offset.value && b.type == resourceType; });
-          if (bindingIt == resources->sets[offset.space].resources.end()) {
-            auto bufName = fmt::format("{}", fmt::join(offset.name, "."));
-            shaders::ResourceBinding bindingInfo{
-                .name = bufName,
-                .type = resourceType,
-                .binding = static_cast<uint32_t>(offset.value),
-                .count = 1,
-                .isPush = false,
-                .bufferInfo = {.sizeOrStride = stride},
-            };
-            resources->sets[offset.space].resources.push_back(bindingInfo);
-            bindingIt = std::prev(resources->sets[offset.space].resources.end());
-            SHDR_TRACE("{} {} has binding {} in space {} and size/stride {}", resourceType, bufName, offset.value, offset.space, stride);
-          }
+          addResource(offset.space, shaders::ResourceBinding{
+                                        .name = bufName,
+                                        .type = resourceType,
+                                        .binding = static_cast<uint32_t>(offset.value),
+                                        .count = arraySize,
+                                        .isPush = false,
+                                        .bufferInfo = {.sizeOrStride = stride},
+                                    });
         } break;
-        case SLANG_TEXTURE_1D: {
-          auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
-          if (resources->sets.size() <= offset.space) {
-            resources->sets.resize(offset.space + 1);
-          }
-
-          shaders::ShaderResourceType resourceType =
-              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture1DArray : shaders::ShaderResourceType::RWTexture1D
-              : isTexArray ? shaders::ShaderResourceType::Texture1DArray
-                           : shaders::ShaderResourceType::Texture1D;
-
-          resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
-              .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = resourceType,
-              .binding = static_cast<uint32_t>(offset.value),
-              .count = 1,
-              .isPush = false,
-          });
-        } break;
-        case SLANG_TEXTURE_2D: {
-          auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
-          if (resources->sets.size() <= offset.space) {
-            resources->sets.resize(offset.space + 1);
-          }
-
-          shaders::ShaderResourceType resourceType =
-              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture2DArray : shaders::ShaderResourceType::RWTexture2D
-              : isTexArray ? shaders::ShaderResourceType::Texture2DArray
-                           : shaders::ShaderResourceType::Texture2D;
-
-          resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
-              .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = resourceType,
-              .binding = static_cast<uint32_t>(offset.value),
-              .count = 1,
-              .isPush = false,
-          });
-        } break;
-        case SLANG_TEXTURE_3D: {
-          auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
-          if (resources->sets.size() <= offset.space) {
-            resources->sets.resize(offset.space + 1);
-          }
-
-          shaders::ShaderResourceType resourceType =
-              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture3DArray : shaders::ShaderResourceType::RWTexture3D
-              : isTexArray ? shaders::ShaderResourceType::Texture3DArray
-                           : shaders::ShaderResourceType::Texture3D;
-
-          resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
-              .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = resourceType,
-              .binding = static_cast<uint32_t>(offset.value),
-              .count = 1,
-              .isPush = false,
-          });
-        } break;
+        case SLANG_TEXTURE_1D:
+        case SLANG_TEXTURE_2D:
+        case SLANG_TEXTURE_3D:
         case SLANG_TEXTURE_CUBE: {
-          SHDR_ASSERT(!isTexArray, "Cube textures cannot be arrays.");
-          auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
-          if (resources->sets.size() <= offset.space) {
-            resources->sets.resize(offset.space + 1);
+          if (arrayIndex == -1u) {
+            printTypeLayout(typeLayout, variablePath);
           }
-
-          resources->sets[offset.space].resources.push_back(shaders::ResourceBinding{
-              .name = fmt::format("{}", fmt::join(offset.name, ".")),
-              .type = isWriteable ? shaders::ShaderResourceType::RWTextureCube : shaders::ShaderResourceType::TextureCube,
-              .binding = static_cast<uint32_t>(offset.value),
-              .count = 1,
-              .isPush = false,
-          });
         } break;
         case SLANG_BYTE_ADDRESS_BUFFER: {
           SHDR_ABORT("Byte address buffers are not supported.");
         } break;
         }
       } break;
-      case slang::TypeReflection::Kind::Array:
       case slang::TypeReflection::Kind::Vector:
       case slang::TypeReflection::Kind::Matrix:
       case slang::TypeReflection::Kind::Scalar: {
         addVariable(accessPath, variableLayout);
       }
+      case slang::TypeReflection::Kind::Array: {
+        // Handles array of vectors/matrices/scalars.
+        addVariable(accessPath, variableLayout);
+        // Handles array of other things.
+        printTypeLayout(typeLayout, variablePath);
+      } break;
       default:
-        printTypeLayout(variableLayout->getTypeLayout(), variablePath);
+        printTypeLayout(typeLayout, variablePath);
         break;
       }
     }
 
     // ### Type Layouts
     //
-    void printTypeLayout(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath) { printKindSpecificInfo(typeLayout, accessPath); }
+    void printTypeLayout(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath, uint32_t arraySize = 1) {
+      printKindSpecificInfo(typeLayout, accessPath, arraySize);
+    }
 
     // #### Kind-Specific Information
     //
-    void printKindSpecificInfo(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath) {
+    void printKindSpecificInfo(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath, uint32_t arraySize = 1) {
       switch (typeLayout->getKind()) {
       case slang::TypeReflection::Kind::Struct: {
         bool isEndType = false;
@@ -281,7 +229,14 @@ namespace kt::shader_processor {
       } break;
 
       case slang::TypeReflection::Kind::Array: {
-        printTypeLayout(typeLayout->getElementVarLayout()->getTypeLayout(), AccessPath());
+        SHDR_DEBUG("Array type {} has {} elements", typeLayout->getType()->getName(), typeLayout->getElementCount());
+        uint32_t count = static_cast<uint32_t>(typeLayout->getElementCount());
+        auto layout = typeLayout->getElementTypeLayout();
+        for (uint32_t i = 0; i < count; ++i) {
+          accessPath.leaf->arrayIndex = i;
+          accessPath.leaf->arraySize = count;
+          printTypeLayout(layout, accessPath, count);
+        }
       } break;
 
       case slang::TypeReflection::Kind::Matrix:
@@ -312,11 +267,91 @@ namespace kt::shader_processor {
       } break;
 
       case slang::TypeReflection::Kind::Resource: {
-        if ((typeLayout->getResourceShape() & SLANG_RESOURCE_BASE_SHAPE_MASK) == SLANG_STRUCTURED_BUFFER) {
+        auto shape = typeLayout->getResourceShape();
+        auto baseShape = shape & SLANG_RESOURCE_BASE_SHAPE_MASK;
+        auto isTexArray = (shape & SLANG_TEXTURE_ARRAY_FLAG) != 0;
+        auto isWriteable = (typeLayout->getResourceAccess() == SLANG_RESOURCE_ACCESS_WRITE ||
+                            typeLayout->getResourceAccess() == SLANG_RESOURCE_ACCESS_READ_WRITE);
+        switch (baseShape) {
+        case SLANG_STRUCTURED_BUFFER: {
           AccessPath innerOffsets = accessPath;
           if (typeLayout->getSize(slang::ParameterCategory::ShaderResource) != 0)
             innerOffsets.deepestBuffer = innerOffsets.leaf;
           printTypeLayout(typeLayout->getElementTypeLayout(), innerOffsets);
+        } break;
+        case SLANG_TEXTURE_1D: {
+          auto offset = calculateCumulativeOffset(slang::ParameterCategory::ShaderResource, accessPath, true);
+          if (resources->sets.size() <= offset.space) {
+            resources->sets.resize(offset.space + 1);
+          }
+
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture1DArray : shaders::ShaderResourceType::RWTexture1D
+              : isTexArray ? shaders::ShaderResourceType::Texture1DArray
+                           : shaders::ShaderResourceType::Texture1D;
+
+          addResource(offset.space, shaders::ResourceBinding{
+                                        .name = fmt::format("{}", fmt::join(offset.name, ".")),
+                                        .type = resourceType,
+                                        .binding = static_cast<uint32_t>(offset.value),
+                                        .count = arraySize,
+                                        .isPush = false,
+                                    });
+        } break;
+        case SLANG_TEXTURE_2D: {
+          auto offset = calculateCumulativeOffset(slang::ParameterCategory::ShaderResource, accessPath, true);
+          if (resources->sets.size() <= offset.space) {
+            resources->sets.resize(offset.space + 1);
+          }
+
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture2DArray : shaders::ShaderResourceType::RWTexture2D
+              : isTexArray ? shaders::ShaderResourceType::Texture2DArray
+                           : shaders::ShaderResourceType::Texture2D;
+
+          addResource(offset.space, shaders::ResourceBinding{
+                                        .name = fmt::format("{}", fmt::join(offset.name, ".")),
+                                        .type = resourceType,
+                                        .binding = static_cast<uint32_t>(offset.value),
+                                        .count = arraySize,
+                                        .isPush = false,
+                                    });
+        } break;
+        case SLANG_TEXTURE_3D: {
+          auto offset = calculateCumulativeOffset(slang::ParameterCategory::ShaderResource, accessPath, true);
+          if (resources->sets.size() <= offset.space) {
+            resources->sets.resize(offset.space + 1);
+          }
+
+          shaders::ShaderResourceType resourceType =
+              isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture3DArray : shaders::ShaderResourceType::RWTexture3D
+              : isTexArray ? shaders::ShaderResourceType::Texture3DArray
+                           : shaders::ShaderResourceType::Texture3D;
+
+          addResource(offset.space, shaders::ResourceBinding{
+                                        .name = fmt::format("{}", fmt::join(offset.name, ".")),
+                                        .type = resourceType,
+                                        .binding = static_cast<uint32_t>(offset.value),
+                                        .count = arraySize,
+                                        .isPush = false,
+                                    });
+        } break;
+        case SLANG_TEXTURE_CUBE: {
+          SHDR_ASSERT(!isTexArray, "Cube textures cannot be arrays.");
+          auto offset = calculateCumulativeOffset(slang::ParameterCategory::ShaderResource, accessPath, true);
+          if (resources->sets.size() <= offset.space) {
+            resources->sets.resize(offset.space + 1);
+          }
+
+          addResource(offset.space,
+                      shaders::ResourceBinding{
+                          .name = fmt::format("{}", fmt::join(offset.name, ".")),
+                          .type = isWriteable ? shaders::ShaderResourceType::RWTextureCube : shaders::ShaderResourceType::TextureCube,
+                          .binding = static_cast<uint32_t>(offset.value),
+                          .count = arraySize,
+                          .isPush = false,
+                      });
+        } break;
         }
       } break;
       default:
@@ -454,6 +489,8 @@ namespace kt::shader_processor {
     struct AccessPathNode {
       slang::VariableLayoutReflection* variableLayout = nullptr;
       AccessPathNode* outer = nullptr;
+      uint32_t arrayIndex = -1u;
+      uint32_t arraySize = 0;
     };
 
     struct AccessPath {
@@ -479,13 +516,16 @@ namespace kt::shader_processor {
     // ### Tracking Access Paths
 
     struct ExtendedAccessPath : AccessPath {
-      ExtendedAccessPath(AccessPath const& base, slang::VariableLayoutReflection* variableLayout) : AccessPath(base) {
+      ExtendedAccessPath(AccessPath const& base, slang::VariableLayoutReflection* variableLayout, uint32_t arrayIndex = -1u,
+                         uint32_t arraySize = 0)
+          : AccessPath(base) {
         if (!valid)
           return;
 
         element.variableLayout = variableLayout;
         element.outer = leaf;
-
+        element.arrayIndex = arrayIndex;
+        element.arraySize = arraySize;
         leaf = &element;
       }
 
@@ -494,17 +534,33 @@ namespace kt::shader_processor {
 
     // ### Accumulating Offsets Along An Access Path
 
-    CumulativeOffset calculateCumulativeOffset(slang::ParameterCategory layoutUnit, AccessPath accessPath) {
+    CumulativeOffset calculateCumulativeOffset(slang::ParameterCategory layoutUnit, AccessPath accessPath, bool useArraySize = false) {
       CumulativeOffset result{};
+
+      auto incOffset = [&](AccessPathNode* node) {
+        result.value += node->arrayIndex != -1u ? (node->arrayIndex + 1) * node->variableLayout->getOffset(layoutUnit)
+                                                : node->variableLayout->getOffset(layoutUnit);
+      };
+
+      auto insertName = [&](AccessPathNode* node) {
+        if (node->variableLayout->getName() != nullptr) {
+          if (node->arrayIndex != -1u) {
+            result.name.insert(result.name.begin(),
+                               fmt::format("{}[{}]", node->variableLayout->getName(), useArraySize ? node->arraySize : node->arrayIndex));
+          } else {
+            result.name.insert(result.name.begin(), node->variableLayout->getName());
+          }
+        }
+      };
+
       switch (layoutUnit) {
       // #### Layout Units That Don't Require Special Handling
       //
       default:
         for (auto node = accessPath.leaf; node != nullptr; node = node->outer) {
           SHDR_ASSERT(node->variableLayout != nullptr);
-          result.value += node->variableLayout->getOffset(layoutUnit);
-          if (node->variableLayout->getName() != nullptr)
-            result.name.insert(result.name.begin(), node->variableLayout->getName());
+          incOffset(node);
+          insertName(node);
         }
         break;
 
@@ -512,9 +568,8 @@ namespace kt::shader_processor {
       //
       case slang::ParameterCategory::Uniform:
         for (auto node = accessPath.leaf; node != accessPath.deepestBuffer; node = node->outer) {
-          result.value += node->variableLayout->getOffset(layoutUnit);
-          if (node->variableLayout->getName() != nullptr)
-            result.name.insert(result.name.begin(), node->variableLayout->getName());
+          incOffset(node);
+          insertName(node);
         }
         break;
 
@@ -526,15 +581,17 @@ namespace kt::shader_processor {
       case slang::ParameterCategory::SamplerState:
       case slang::ParameterCategory::DescriptorTableSlot:
         for (auto node = accessPath.leaf; node != accessPath.deepestParameterBlock; node = node->outer) {
-          result.value += node->variableLayout->getOffset(layoutUnit);
-          result.space += node->variableLayout->getBindingSpace(layoutUnit);
-          if (node->variableLayout->getName() != nullptr)
-            result.name.insert(result.name.begin(), node->variableLayout->getName());
+          incOffset(node);
+          result.space += node->arrayIndex != -1u ? (node->arrayIndex + 1) * node->variableLayout->getBindingSpace(layoutUnit)
+                                                  : node->variableLayout->getBindingSpace(layoutUnit);
+          insertName(node);
         }
         for (auto node = accessPath.deepestParameterBlock; node != nullptr; node = node->outer) {
-          result.space += node->variableLayout->getOffset(slang::ParameterCategory::SubElementRegisterSpace);
-          if (node->variableLayout->getName() != nullptr)
-            result.name.insert(result.name.begin(), node->variableLayout->getName());
+          result.space += node->arrayIndex != -1u
+                              ? (node->arrayIndex + 1) * node->variableLayout->getOffset(slang::ParameterCategory::SubElementRegisterSpace)
+                              : node->variableLayout->getOffset(slang::ParameterCategory::SubElementRegisterSpace);
+
+          insertName(node);
         }
         break;
       }
