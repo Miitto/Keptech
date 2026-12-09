@@ -44,6 +44,7 @@ namespace kt::components {
 
   void Transform::recalculateGlobalTransform() {
     KT_PROFILE_FUNCTION
+    prevGlobal = global;
     if (flags.has(Flags::TransformDirty)) {
       flags.clear(Flags::TransformDirty);
       global = local.toMatrix();
@@ -114,6 +115,7 @@ namespace kt::components {
 
   [[nodiscard]] const maths::Transform& Transform::getLocal() const { return local; }
   [[nodiscard]] const glm::mat4& Transform::getGlobal() const { return global; }
+  [[nodiscard]] const glm::mat4& Transform::getPrevGlobal() const { return prevGlobal; }
   maths::Transform& Transform::getLocalMut() {
     markDirty();
     return local;

@@ -34,6 +34,7 @@ namespace kt {
 
     const Vec<Object>* writtenObjects = nullptr;
     const maths::Frustum* cameraFrustum = nullptr;
+    //const glm::vec2* jitter = nullptr;
     uint32_t drawCommandCount = 0;
 
     rhi::Pipeline pipeline;

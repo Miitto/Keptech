@@ -21,6 +21,7 @@ namespace kt {
 
     graph.setUserData("kt::data::writtenObjects", &objects);
     graph.setUserData("kt::data::cameraFrustum", &cameraFrustum);
+    graph.setUserData("kt::data::jitter", &jitter);
     screenSize = graph.getSwapchainSize();
   }
 
@@ -45,6 +46,8 @@ namespace kt {
   void DataPass::prepare(RenderGraph& graph) {
     KT_PROFILE_FUNCTION
 
+   calcJitter();
+
     auto& scene = Scene::active();
     auto view = scene.view<Mesh, components::Material, components::Transform>();
     objects.clear();
@@ -55,6 +58,7 @@ namespace kt {
       for (auto [idxI, submesh] : mesh.getSubmeshes() | std::views::enumerate) {
         size_t idx = static_cast<size_t>(idxI);
         gpuObjects.push_back({.modelMatrix = transform.getGlobal(),
+                            .prevModelMatrix = transform.getPrevGlobal(),
                               .meshIndex = submesh.id,
                               .materialIndex = material.size() > idx ? material[idx].id : submesh.defaultMaterial.id});
         auto s = submesh;
@@ -62,7 +66,6 @@ namespace kt {
         objects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
       }
     }
-    calcJitter();
    // std::cout << "Jitter x: " << jitter.x << ", Jitter y: " << jitter.y << std::endl;
     components::Camera::Uniforms camUniforms{};
     auto cam = scene.getActiveCamera();
@@ -79,7 +82,7 @@ namespace kt {
     camUniforms.envMapIndex = envMap.getEnvMap().getTextureHandle();
     camUniforms.envMapIrrIndex = envMap.getEnvMapIrr().getTextureHandle();
     camUniforms.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureHandle();
-
+    camUniforms.jitter = jitter;
     camUniforms.frustum = maths::Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
 
     cameraFrustum = camUniforms.frustum;

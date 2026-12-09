@@ -15,6 +15,7 @@ public struct Camera {
   TextureCube.Handle environmentMap;
   TextureCube.Handle environmentMapIrradiance;
   TextureCube.Handle environmentMapPreFilter;
+  float2 jitter;
 
   public float4 worldToCamera(float4 worldPosition) { return mul(worldPosition, viewMatrix); }
   public float3 worldToCameraRot(float3 worldDirection) { return mul(worldDirection, (float3x3)viewMatrix); }
@@ -54,6 +55,14 @@ public struct Camera {
 
   public property float4x4 inverseView {
     get { return inverseViewMatrix; }
+  }
+
+  public property float4x4 view {
+      get { return viewMatrix; }
+  }
+
+  public property float2 jitterOffset {
+      get { return jitter; }
   }
 
   public float3 forward() { return normalize(-inverseViewMatrix[2].xyz); }
