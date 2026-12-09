@@ -37,6 +37,7 @@ namespace kt::components {
       glm::uvec2 envMapIndex = {-1u, -1u};
       glm::uvec2 envMapIrrIndex = {-1u, -1u};
       glm::uvec2 envMapPreFilterIndex = {-1u, -1u};
+      glm::vec2 jitter{};
     };
 
     struct Params {

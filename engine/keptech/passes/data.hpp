@@ -10,6 +10,7 @@
 namespace kt {
   struct GpuObject {
     glm::mat4 modelMatrix;
+    glm::mat4 prevModelMatrix;
     uint32_t meshIndex;
     uint32_t materialIndex;
   };
