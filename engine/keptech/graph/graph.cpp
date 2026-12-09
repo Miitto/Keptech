@@ -163,8 +163,18 @@ namespace kt {
 
     if (ImGui::Begin("Debug View")) {
 #ifndef NDEBUG
+      if (settings.flags.has(kt::RenderGraphSettingsFlags::DontAliasResources))
+        ImGui::BeginDisabled();
+
       if (ImGui::Button("Alias Graph")) {
         showAliasGraph = !showAliasGraph;
+      }
+
+      if (settings.flags.has(kt::RenderGraphSettingsFlags::DontAliasResources)) {
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+          ImGui::SetTooltip("Resource aliasing is disabled in the render graph settings, so the alias graph is not available.");
+        }
+        ImGui::EndDisabled();
       }
 #endif
 
