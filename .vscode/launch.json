@@ -52,6 +52,13 @@
         },
         {
             "type": "lldb",
+            "name": "Launch Metal Helmet DX12 (VS Debug, Clang x64, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/helmet/Debug/helmet_example.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
             "name": "Launch Shader Embedder (VS Debug, Clang x64 DX12, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
