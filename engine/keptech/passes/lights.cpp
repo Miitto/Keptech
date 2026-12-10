@@ -134,7 +134,6 @@ namespace kt {
 
     auto& texture = graph.getImage(lightingIndex);
     if (lightCount == 0) {
-      cmd.clearColorImage(texture, {0.0f, 0.0f, 0.0f, 1.0f});
       return;
     }
 
