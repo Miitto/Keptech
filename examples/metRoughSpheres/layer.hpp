@@ -2,7 +2,6 @@
 
 #include "keptech/cameras/freeCamera.hpp"
 #include "keptech/components/camera.hpp"
-#include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/events/event.hpp"
 #include "keptech/core/events/window.hpp"
@@ -49,12 +48,12 @@ public:
     auto spheresEntity = scene.createEntity("Spheres");
     spheresUpload.scene.addToEcsScene(scene, spheresEntity);
 
-    spheresEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
+    spheresEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(5.f));
 
     dataPass.setEnvironmentMap(envMap);
 
     auto camera = scene.createEntity("Camera");
-    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(11.5f, 55.f, -5.f));
+    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 1.8f, 28.f)).lookAt(glm::vec3(0.f, 1.8f, 0.f));
 
     auto& camComp =
         camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},

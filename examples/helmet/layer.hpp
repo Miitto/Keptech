@@ -1,6 +1,6 @@
 #pragma once
 
-#include "keptech/cameras/freeCamera.hpp"
+#include "keptech/cameras/orbitCamera.hpp"
 #include "keptech/components/camera.hpp"
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
@@ -49,12 +49,10 @@ public:
     auto helmetEntity = scene.createEntity("Helmet");
     helmetUpload.scene.addToEcsScene(scene, helmetEntity);
 
-    helmetEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
-
     dataPass.setEnvironmentMap(envMap);
 
     auto camera = scene.createEntity("Camera");
-    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(11.5f, 55.f, -5.f));
+    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 5.f, -5.f));
 
     auto& camComp =
         camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
@@ -64,7 +62,7 @@ public:
     camComp.sizeToWindowSize(window.getRenderSize());
 
     scene.useCamera(camera);
-    freeController = kt::cameras::FreeCameraController(camera, 3, true);
+    orbitController = kt::cameras::OrbitCameraController(camera, 3, true);
 
     dataPass.addToGraph(builder);
     geomPass.addToGraph(builder);
@@ -87,10 +85,10 @@ public:
     debugPass.addToGraph(builder);
   }
 
-  void onUpdate(kt::Timestep ts) final { freeController.update(ts); }
+  void onUpdate(kt::Timestep ts) final { orbitController.update(ts); }
 
   void onEvent(kt::Event& event, kt::Timestep ts) final {
-    if (freeController.handleEvent(event, ts))
+    if (orbitController.handleEvent(event, ts))
       return;
 
     kt::EventDispatcher dispatcher(event);
@@ -102,7 +100,7 @@ public:
   }
 
 private:
-  kt::cameras::FreeCameraController freeController{};
+  kt::cameras::OrbitCameraController orbitController{};
   kt::DataPass dataPass{};
   kt::GeometryPass geomPass{};
   kt::LightPass lightPass{};
