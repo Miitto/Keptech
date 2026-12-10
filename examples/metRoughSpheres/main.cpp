@@ -7,18 +7,18 @@ constexpr int WINDOW_HEIGHT = 720;
 
 kt::SetupInfo kt::configureApp() {
   return {
-      .window = {.title = "Keptech Sponza Example",
+      .window = {.title = "Keptech Spheres Example",
                  .width = WINDOW_WIDTH,
                  .height = WINDOW_HEIGHT,
                  .flags = WindowCreateFlagBits::Resizable},
-      .renderer = {.applicationName = "Keptech Sponza Example"},
+      .renderer = {.applicationName = "Keptech Spheres Example"},
   };
 }
 
 std::expected<void, std::string> kt::setupAppLayers(kt::LayerStack& layerStack, kt::Window& window, kt::RenderGraph& builder,
                                                     kt::rhi::RHI& rhi) {
 
-  layerStack.emplaceLayer<SponzaLayer>(window, builder, rhi);
+  layerStack.emplaceLayer<SpheresLayer>(window, builder, rhi);
 
   return {};
 }

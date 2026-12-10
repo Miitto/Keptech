@@ -24,21 +24,18 @@
 #include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
 
-class SponzaLayer : public kt::Layer {
+class SpheresLayer : public kt::Layer {
 public:
-  SponzaLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Sponza") {
+  SpheresLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Spheres") {
     auto& scene = kt::Scene::active();
 
-    KT_DEBUG("Loading Sponza mesh to memory");
-    auto sponzaDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/MetalRoughSpheres.glb");
-    KT_REQUIRE(sponzaDataRes, "Failed to load sponza mesh: {}", sponzaDataRes.error());
-    auto& sponzaData = sponzaDataRes.value();
+    auto spheresDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/MetalRoughSpheres.glb");
+    KT_REQUIRE(spheresDataRes, "Failed to load spheres mesh: {}", spheresDataRes.error());
+    auto& spheresData = spheresDataRes.value();
 
-    KT_DEBUG("Uploading Sponza mesh to GPU");
-    auto sponzaUploadRes = sponzaData.upload();
-    KT_REQUIRE(sponzaUploadRes, "Failed to upload sponza mesh: {}", sponzaUploadRes.error());
-    auto& sponzaUpload = sponzaUploadRes.value();
-    KT_DEBUG("Uploading sponza mesh to GPU with fence value {}", sponzaUpload.waitValue);
+    auto spheresUploadRes = spheresData.upload();
+    KT_REQUIRE(spheresUploadRes, "Failed to upload spheres mesh: {}", spheresUploadRes.error());
+    auto& spheresUpload = spheresUploadRes.value();
 
     auto envMapRes = kt::EnvMap::fromEquirectangular("Driveway", ASSET_DIR "textures/tree_lined_driveway_4k.hdr");
 
@@ -49,10 +46,10 @@ public:
     rhi.waitCopyIdle();
     rhi.waitGraphicsIdle();
 
-    auto sponzaEntity = scene.createEntity("Sponza");
-    sponzaUpload.scene.addToEcsScene(scene, sponzaEntity);
+    auto spheresEntity = scene.createEntity("Spheres");
+    spheresUpload.scene.addToEcsScene(scene, spheresEntity);
 
-    sponzaEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
+    spheresEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
 
     dataPass.setEnvironmentMap(envMap);
 
