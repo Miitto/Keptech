@@ -3,6 +3,7 @@
 #include "keptech/cameraController.hpp"
 #include "keptech/core/events/input.hpp"
 #include "keptech/core/events/window.hpp"
+#include "keptech/input.hpp"
 
 namespace kt::cameras {
   class OrbitCameraController : public CameraController {
@@ -20,6 +21,8 @@ namespace kt::cameras {
         return false;
 
       EventDispatcher ed{event};
+
+      auto& input = Input::get();
 
       if (sizeToWindow)
         if (ed.dispatch<WindowResizeEvent>([&, this](WindowResizeEvent& e) {
@@ -60,8 +63,15 @@ namespace kt::cameras {
             return Propagation::None;
           }) ||
 
-          ed.dispatch<MouseScrolledEvent>([this](MouseScrolledEvent& e) {
-            zoom -= e.offset.y;
+          ed.dispatch<MouseScrolledEvent>([&input, this](MouseScrolledEvent& e) {
+            float mul = 1;
+            if (input.isKeyDown(Key::LCtrl)) {
+              mul = 0.1f;
+            } else if (input.isKeyDown(Key::LShift)) {
+              mul = 5.f;
+            }
+
+            zoom -= e.offset.y * mul;
             zoom = std::max(zoom, 1.f);
             return Propagation::None;
           })) {

@@ -24,24 +24,24 @@ namespace kt {
     }
   }
 
-  [[nodiscard]] KeyState Input::getKeyState(i32 key) const { return keyStates.contains(key) ? keyStates.at(key).as_enum() : KeyState::Up; }
-  [[nodiscard]] bool Input::isKeyDown(int key) const {
+  [[nodiscard]] KeyState Input::getKeyState(Key key) const { return keyStates.contains(key) ? keyStates.at(key).as_enum() : KeyState::Up; }
+  [[nodiscard]] bool Input::isKeyDown(Key key) const {
     auto state = keyStates.contains(key) ? keyStates.at(key) : Bitflag(KeyState::Up);
     return state.has(KeyState::Down);
   }
-  [[nodiscard]] bool Input::isKeyUp(int key) const {
+  [[nodiscard]] bool Input::isKeyUp(Key key) const {
     auto state = keyStates.contains(key) ? keyStates.at(key) : Bitflag(KeyState::Up);
     return state == KeyState::Up || state == KeyState::Release;
   }
-  [[nodiscard]] bool Input::hasKeyChanged(int key) const {
+  [[nodiscard]] bool Input::hasKeyChanged(Key key) const {
     auto state = keyStates.contains(key) ? keyStates.at(key) : Bitflag(KeyState::Up);
     return state == KeyState::Press || state == KeyState::Release;
   }
-  void Input::registerKeyPress(i32 key) {
+  void Input::registerKeyPress(Key key) {
     keyStates[key] = KeyState::Press;
     KT_TRACE("Registered key press: key={}, state={:02b}", key, keyStates[key].as_underlying());
   }
-  void Input::registerKeyRelease(i32 key) {
+  void Input::registerKeyRelease(Key key) {
     keyStates[key] = KeyState::Release;
     KT_TRACE("Registered key release: key={}, state={:02b}", key, keyStates[key].as_underlying());
   }
