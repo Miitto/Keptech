@@ -55,8 +55,8 @@ namespace kt::rhi {
           _mips(info.getMipLevels()), _layers(info.getArrayLayers()), _flags(info.getFlags()) {}
 
     ImageBase(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips,
-              uint32_t layers)
-        : name(std::move(name)), _dim(dim), _format(format), extent(extent), usage(usage), _mips(mips), _layers(layers) {}
+              uint32_t layers, Bitflag<ImageCreateFlags> flags)
+        : name(std::move(name)), _dim(dim), _format(format), extent(extent), usage(usage), _mips(mips), _layers(layers), _flags(flags) {}
 
   private:
     std::string name{};

@@ -47,7 +47,7 @@ namespace kt::rhi {
 
   private:
     Image(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips, uint32_t layers,
-          Allocation allocation);
+          Bitflag<ImageCreateFlags> flags, Allocation allocation);
 
     Allocation allocation{};
     ID3D12Resource* resource = nullptr;

@@ -62,7 +62,7 @@ namespace kt::rhi {
                "Failed to create image resource");
 
     Image i(info.getName(), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), mips, info.getArrayLayers(),
-            Allocation::unique(allocation));
+            info.getFlags(), Allocation::unique(allocation));
 
     i.setName(info.getName());
 
@@ -191,8 +191,9 @@ namespace kt::rhi {
     }
   }
   Image::Image(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips,
-               uint32_t layers, Allocation allocation)
-      : ImageBase(std::move(name), dim, format, extent, usage, mips, layers), allocation(allocation), resource(allocation->GetResource()) {
+               uint32_t layers, Bitflag<ImageCreateFlags> flags, Allocation allocation)
+      : ImageBase(std::move(name), dim, format, extent, usage, mips, layers, flags), allocation(allocation),
+        resource(allocation->GetResource()) {
     resource->AddRef();
   }
 
