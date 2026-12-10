@@ -292,9 +292,9 @@ namespace kt {
 
     void registerKeyPress(Key key);
     void registerKeyRelease(Key key);
-    void registerMouseButtonPress(i32 button);
-    void registerMouseButtonRelease(i32 button);
-    [[nodiscard]] bool isMouseButtonDown(i32 button) const;
+    void registerMouseButtonPress(u8 button);
+    void registerMouseButtonRelease(u8 button);
+    [[nodiscard]] bool isMouseButtonDown(u8 button) const;
 
     void endFrame();
 

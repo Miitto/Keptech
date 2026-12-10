@@ -45,19 +45,19 @@ namespace kt {
     keyStates[key] = KeyState::Release;
     KT_TRACE("Registered key release: key={}, state={:02b}", key, keyStates[key].as_underlying());
   }
-  void Input::registerMouseButtonPress(i32 button) {
+  void Input::registerMouseButtonPress(u8 button) {
     mouseButtonMask |= (u32)KeyState::Press << (button * 2);
     // Two extra spaces to align with release
     KT_TRACE("Registered mouse button press:   button={}, mask={:020b}", button, mouseButtonMask);
   }
-  void Input::registerMouseButtonRelease(i32 button) {
-    u32 wipeMask = ~(0b11u << (button * 2));
+  void Input::registerMouseButtonRelease(u8 button) {
+    u32 wipeMask = ~(0b11u << (static_cast<u32>(button) * 2));
     mouseButtonMask &= wipeMask;
     mouseButtonMask |= (u32)KeyState::Release << (button * 2);
     KT_TRACE("Registered mouse button release: button={}, mask={:020b}", button, mouseButtonMask);
   }
-  [[nodiscard]] bool Input::isMouseButtonDown(i32 button) const {
-    u32 buttonState = (mouseButtonMask >> (button * 2)) & 0b11;
+  [[nodiscard]] bool Input::isMouseButtonDown(u8 button) const {
+    u32 buttonState = (mouseButtonMask >> (static_cast<u32>(button) * 2)) & 0b11;
     return (buttonState & (u32)KeyState::Down) != 0;
   }
 } // namespace kt
