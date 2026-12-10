@@ -1,5 +1,6 @@
 #pragma once
 
+#include "keptech/core/base.hpp"
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -7,8 +8,7 @@ namespace kt::maths {
   class Transform {
   public:
     Transform() = default;
-    Transform(const glm::vec3& position, const glm::quat& rotation,
-              const glm::vec3& scale)
+    Transform(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale)
         : position(position), rotation(rotation), _scale(scale) {}
 
     [[nodiscard]] glm::vec3& pos() { return position; }
@@ -28,7 +28,7 @@ namespace kt::maths {
       return *this;
     }
 
-    Transform& lookAt(const glm::vec3& target, const glm::vec3& up) {
+    Transform& lookAt(const glm::vec3& target, const glm::vec3& up = UP) {
       rotation = glm::quatLookAt(glm::normalize(target - position), up);
       return *this;
     }
