@@ -9,6 +9,7 @@ __include lighting;
 __include material;
 __include maths;
 __include mesh;
+__include packing;
 __include samplers;
 __include sphere;
 __include struct;
@@ -17,11 +18,14 @@ __include vertex;
 public namespace kt {
 
 public struct DeferredOutput {
-  public float4 albedo : SV_Target0;
-  public Normal normal : SV_Target1;
-  public float4 metallicRoughnessSpecular : SV_Target2;
-  public float4 emissiveAo : SV_Target3;
-  public float4 position : SV_Target4;
+  /// The sRGB color of the surface, with material flags in the alpha channel.
+  public half4 albedo : SV_Target0;
+  /// The world space normals of the surface, octahedral encoded. Alpha currently empty.
+  public half4 normal : SV_Target1;
+  /// The material properties with occlusion in the alpha channel. R = metallic, G = roughness, B = unused, A = occlusion.
+  public half4 material : SV_Target2;
+  /// The emissive color of the surface. Will be re-used for light accumulation.
+  public float3 emissive : SV_Target3;
 };
 
 public bool valid<T>(DescriptorHandle<T> handle)

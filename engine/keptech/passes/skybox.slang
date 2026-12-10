@@ -11,7 +11,7 @@ struct v2f {
 v2f vert(uint vid: SV_VertexID) {
   float2 coord = float2((vid << 1) & 2, vid & 2);
   v2f output = { float4(float2(-1.0, 1.0) + coord * float2(2.0, -2.0), 0.0, 1.0), coord, {} };
-  output.direction = mul(camera.clipToCamera(output.position).xyz, float3x3(camera.inverseView));
+  output.direction = mul(camera.clipToView(output.position).xyz, float3x3(camera.inverseView));
   return output;
 }
 

@@ -61,15 +61,15 @@ kt::DeferredOutput frag(VertexOutput input) {
 
   float2 uv = float2(input.uvX, input.uvY);
 
-  output.albedo = mat.albedoFactor;
-  output.metallicRoughnessSpecular = float4(mat.metFactor, mat.roughFactor, mat.specFactor, 1.f);
-  output.emissiveAo = float4(mat.emissiveFactor, 1.f);
+  output.albedo = half4(mat.albedoFactor);
+  output.material = half4(half(mat.metFactor), half(mat.roughFactor), 0.h, 1.h);
+  output.emissive = mat.emissiveFactor;
 
   if (kt::valid(mat.albedo)) {
-    output.albedo *= mat.albedo.Sample(kt::samplers::linearRepeat, uv);
+    output.albedo *= half4(mat.albedo.Sample(kt::samplers::linearRepeat, uv));
   }
 
-  if (output.albedo.a < mat.alphaCutoff) {
+  if (mat.flags & kt::MaterialFlags::Mask && output.albedo.a < mat.alphaCutoff) {
     discard;
   }
 
@@ -78,21 +78,27 @@ kt::DeferredOutput frag(VertexOutput input) {
   }
 
   if (kt::valid(mat.emissive)) {
-    output.emissiveAo.rgb *= mat.emissive.Sample(kt::samplers::linearRepeat, uv).rgb;
+    output.emissive *= mat.emissive.Sample(kt::samplers::linearRepeat, uv).rgb;
   }
 
   if (kt::valid(mat.metRough)) {
-    float4 metallicRoughnessSample = mat.metRough.Sample(kt::samplers::linearRepeat, uv);
-    output.metallicRoughnessSpecular.r *= metallicRoughnessSample.b;
-    output.metallicRoughnessSpecular.g *= metallicRoughnessSample.g;
+    float2 metallicRoughnessSample = mat.metRough.Sample(kt::samplers::linearRepeat, uv).bg;
+    output.material.r *= half(metallicRoughnessSample.r);
+    output.material.g *= half(metallicRoughnessSample.g);
+  }
+
+  if (kt::valid(mat.ao)) {
+    output.material.a *= half(mat.ao.Sample(kt::samplers::linearRepeat, uv));
   }
 
   float3x3 TBN = float3x3(normalize(input.tangent), normalize(input.bitangent), normalize(input.normal));
   float3 worldNormal = normalize(mul(normalSample, TBN));
 
-  output.normal = kt::Normal(worldNormal);
+  output.normal.xyz = kt::Normal(worldNormal).pack();
 
-  output.position = float4(input.worldPosition, 1.f);
+  uint flags = 0;
+
+  output.albedo.a = half(kt::packMaterialFlags(flags));
 
   return output;
 }

@@ -17,9 +17,9 @@ ConstantBuffer<kt::Camera> camera;
 StructuredBuffer<kt::PointLight> lightBuffer;
 
 Texture2D<float4> albedoTex;
-Texture2D<float2> normalTex;
-Texture2D<float4> metallicRoughnessTex;
-Texture2D<float3> positionTex;
+Texture2D<half4> normalTex;
+Texture2D<float4> materialTex;
+Texture2D<float> depthTex;
 
 uniform float2 invViewportSize;
 
@@ -56,11 +56,10 @@ float4 frag(v2f input) : SV_Target {
   float3 irradiance = float3(0.1);
 
   let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
-  let metallicRoughnessSample = metallicRoughnessTex.Sample(kt::samplers::linearClamp, uv);
-  let normalSample = kt::Normal(normalTex.Sample(kt::samplers::linearClamp, uv));
-  let positionSample = positionTex.Sample(kt::samplers::linearClamp, uv);
+  let materialSample = materialTex.Sample(kt::samplers::linearClamp, uv);
+  let normalSample = normalTex.Sample(kt::samplers::linearClamp, uv);
 
-  float3 world = positionSample;
+  float3 world = camera.depthToWorldPosition(depthTex, uv);
 
   let toLight = light.position - world;
 
@@ -80,18 +79,20 @@ float4 frag(v2f input) : SV_Target {
 
   radiance *= shadow;
 
-  let normal = normalize(normalSample.getVector());
+  let normalOct = kt::Normal::unpack(normalSample.xyz);
+  let normal = normalize(normalOct.getVector());
 
   let incident = normalize(toLight);
   let viewDir = normalize(camera.position - world);
   let halfDir = normalize(incident + viewDir);
 
-  float metallic = metallicRoughnessSample.r;
-  float roughness = metallicRoughnessSample.g;
-  float specularFactor = metallicRoughnessSample.b;
+  let albedo = srgbToLinear(albedoSample.rgb);
+  let matFlags = kt::unpackMaterialFlags(albedoSample.a);
 
   float3 F0 = float3(0.04);
-  F0 = lerp(F0, albedoSample.rgb, metallic);
+  float metallic = materialSample.r;
+  float roughness = materialSample.g;
+  F0 = lerp(float3(0.04), albedo, metallic);
 
   float NDF = kt::distributionGGX(normal, halfDir, roughness);
   float G = kt::geometrySmith(normal, viewDir, incident, roughness);
@@ -99,7 +100,7 @@ float4 frag(v2f input) : SV_Target {
 
   float3 numerator = NDF * G * F;
   float denominator = 4.0 * max(dot(normal, viewDir), 0.0) * max(dot(normal, incident), 0.0) + 0.001;
-  float3 specular = (numerator / denominator) * specularFactor;
+  float3 specular = (numerator / denominator);
 
   float3 kS = F;
   float3 kD = float3(1.0) - kS;
@@ -107,7 +108,7 @@ float4 frag(v2f input) : SV_Target {
 
   float NdotL = clamp(dot(normal, incident), 0.0, 1.0);
 
-  float3 lum = (kD * albedoSample.rgb / PI + specular) * radiance * NdotL;
+  float3 lum = (kD * albedo / PI + specular) * radiance * NdotL;
 
   return float4(lum, 1.0);
 }

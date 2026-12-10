@@ -89,6 +89,13 @@ namespace kt::gltf {
     Vec<uint32_t> meshletVertices;
     Vec<uint32_t> meshletTriangles;
 
+    uint32_t vertexOffset = 0;
+    uint32_t indexOffset = 0;
+    uint32_t submeshOffset = 0;
+    uint32_t meshletOffset = 0;
+    uint32_t meshletVertexOffset = 0;
+    uint32_t meshletTriangleOffset = 0;
+
     MeshSize getSize() const;
   };
 

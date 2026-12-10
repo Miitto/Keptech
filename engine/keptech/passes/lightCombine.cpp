@@ -19,9 +19,7 @@ namespace kt {
     self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
     self.addTextureInput("kt::albedo");
     self.addTextureInput("kt::normal");
-    self.addTextureInput("kt::emissive");
     self.addTextureInput("kt::material");
-    self.addTextureInput("kt::position");
     self.addTextureInput("kt::depth");
     self.addTextureInput("kt::ssao");
     self.addTextureInput("kt::lighting");
@@ -47,23 +45,10 @@ namespace kt {
                "manually.");
       errored = true;
     }
-    if (!graph.hasTextureResource("kt::emissive")) {
-      KT_ERROR(
-          "Light Combine pass requires an image resource named 'kt::emissive'. Either add kt::GeometryPass or manage the emissive image "
-          "resource manually.");
-      errored = true;
-    }
 
     if (!graph.hasTextureResource("kt::material")) {
       KT_ERROR(
           "Light Combine pass requires an image resource named 'kt::material'. Either add kt::GeometryPass or manage the material image "
-          "resource manually.");
-      errored = true;
-    }
-
-    if (!graph.hasTextureResource("kt::position")) {
-      KT_ERROR(
-          "Light Combine pass requires an image resource named 'kt::position'. Either add kt::GeometryPass or manage the position image "
           "resource manually.");
       errored = true;
     }

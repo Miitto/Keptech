@@ -59,9 +59,8 @@ namespace kt {
         .emissiveFactor = emissiveFactor,
         .metFactor = metFactor,
         .roughFactor = roughFactor,
-        .specFactor = specFactor,
         .alphaCutoff = alphaCutoff,
-        .alphaMode = static_cast<uint32_t>(alphaMode),
+        .flags = flags.as_underlying(),
     };
   }
 } // namespace kt

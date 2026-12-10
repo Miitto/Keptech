@@ -54,9 +54,16 @@ public namespace kt {
 public struct Normal {
   float2 octahedron;
 
+  public static Normal unpack(half3 packed) { return Normal(unpack888ToFloat2(packed)); }
+
   public __init(float2 octahedron) { this.octahedron = octahedron; }
   public __init(float4 normal) { octahedron = normalToOctahedron(normal.xyz); }
   public __init(float3 normal) { octahedron = normalToOctahedron(normal); }
   public float3 getVector() { return octahedronToNormal(octahedron); }
+  public property float2 oct {
+    get { return octahedron; }
+  }
+
+  public half3 pack() { return half3(packFloat2To888(octahedron)); }
 }
 }

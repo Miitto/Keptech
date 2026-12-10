@@ -7,10 +7,8 @@ kt::PosUv vert(uint vid: SV_VertexID) { return kt::fullscreenTri(vid); }
 ConstantBuffer<kt::Camera> camera;
 
 Texture2D<float4> albedoTex;
-Texture2D<float2> normalTex;
-Texture2D<float4> emissiveTex;
-Texture2D<float4> metallicRoughnessTex;
-Texture2D<float3> positionTex;
+Texture2D<half4> normalTex;
+Texture2D<float4> materialTex;
 Texture2D<float> depthTex;
 Texture2D<float> ssaoTex;
 Texture2D<float4> lightingTex;
@@ -20,51 +18,56 @@ uniform Texture2D<float2>.Handle integratedBrdf;
 
 [shader("pixel")]
 float4 frag(kt::PosUv input) : SV_Target {
-  let fragCoord = input.position;
+  let fragCoord = float2(input.position.x, input.position.y);
 
-  float2 uv = fragCoord.xy * invViewportSize;
-
-  let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
-  let metallicRoughnessSample = metallicRoughnessTex.Sample(kt::samplers::linearClamp, uv);
-  let normalSample = kt::Normal(normalTex.Sample(kt::samplers::linearClamp, uv));
-  let positionSample = positionTex.Sample(kt::samplers::linearClamp, uv);
+  float2 uv = fragCoord * invViewportSize;
   let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
-  let ssao = ssaoTex.Sample(kt::samplers::linearClamp, uv);
-  let lightingSample = lightingTex.Sample(kt::samplers::linearClamp, uv);
 
   if (depth >= 1.0) {
     return 0;
   }
 
-  float3 world = positionSample;
+  let albedoSample = albedoTex.Sample(kt::samplers::linearClamp, uv);
+  let materialSample = materialTex.Sample(kt::samplers::linearClamp, uv);
+  let normalSample = normalTex.Sample(kt::samplers::linearClamp, uv);
+  let ssao = ssaoTex.Sample(kt::samplers::linearClamp, uv);
+  let lightingSample = lightingTex.Sample(kt::samplers::linearClamp, uv);
 
-  let normal = normalize(normalSample.getVector());
+  float3 world = camera.depthToWorldPosition(depth, uv);
+
+  let normalOct = kt::Normal::unpack(normalSample.xyz);
+  let normal = normalize(normalOct.getVector());
 
   float3 viewDir = normalize(camera.position - world);
   float3 reflectDir = reflect(-viewDir, normal);
 
-  float3 F0 = float3(0.04);
-  F0 = lerp(F0, albedoSample.rgb, metallicRoughnessSample.r);
+  let albedo = srgbToLinear(albedoSample.rgb);
+  let matFlags = kt::unpackMaterialFlags(albedoSample.a);
 
-  let F = kt::fresnelSchlickRoughness(max(dot(normal, viewDir), 0.0), F0, metallicRoughnessSample.g);
+  float3 F0 = float3(0.04);
+  float metallic = materialSample.r;
+  float roughness = materialSample.g;
+  float occlusion = materialSample.a;
+
+  F0 = lerp(F0, albedo, metallic);
+
+  let F = kt::fresnelSchlickRoughness(max(dot(normal, viewDir), 0.0), F0, roughness);
 
   float3 kS = F;
   float3 kD = float3(1.0) - kS;
-  kD *= 1.0 - metallicRoughnessSample.r;
-
-  float3 normalSampleDir = normal;
+  kD *= 1.0 - metallic;
 
   float3 irradiance = camera.envMapIrradiance.Sample(kt::samplers::linearClamp, normal).rgb;
-  float3 diffuse = irradiance * albedoSample.rgb;
+  float3 diffuse = irradiance * albedo;
 
   static const float MAX_REFLECTION_LOD = 4.0;
   float3 prefilteredColor =
-      camera.envMapPreFilter.SampleLevel(kt::samplers::linearMipmapClamp, reflectDir, metallicRoughnessSample.g * MAX_REFLECTION_LOD).rgb;
-  float2 brdf = integratedBrdf.Sample(kt::samplers::linearClamp, float2(max(dot(normal, viewDir), 0.0), metallicRoughnessSample.g)).rg;
+      camera.envMapPreFilter.SampleLevel(kt::samplers::linearMipmapClamp, reflectDir, roughness * MAX_REFLECTION_LOD).rgb;
+  float2 brdf = integratedBrdf.Sample(kt::samplers::linearClamp, float2(max(dot(normal, viewDir), 0.0), roughness)).rg;
 
   float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
 
-  float3 ambient = (kD * diffuse + specular) * ssao;
+  float3 ambient = (kD * diffuse + specular) * ssao * occlusion;
 
   float3 lit = ambient + lightingSample.rgb;
   return float4(lit, 1.0);

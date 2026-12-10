@@ -150,14 +150,16 @@ namespace kt {
           updateImage(input.getPhysicalId(), input.getUsedQueues(), input.getImageUsage(), hasHistory(input.getPhysicalId()));
         }
 
-        KT_REQUIRE(!pass.getColorOutputs()[jdx]->getPhysicalId().used(),
-                   "Pass '{}': Cannot alias color output '{}'. Physical ID already claimed.", pass.getName(),
-                   pass.getColorOutputs()[jdx]->getName());
-        KT_DEBUG("Pass '{}': Aliasing color output '{}' to input '{}'.", pass.getName(), pass.getColorOutputs()[jdx]->getName(),
-                 input.getName());
-        pass.getColorOutputs()[jdx]->setPhysicalId(input.getPhysicalId());
+        auto output = pass.getColorOutputs()[jdx];
+
+        KT_REQUIRE(!output->getPhysicalId().used(), "Pass '{}': Cannot alias color output '{}'. Physical ID already claimed.",
+                   pass.getName(), output->getName());
+        KT_DEBUG("Pass '{}': Aliasing color output '{}' to input '{}'.", pass.getName(), output->getName(), input.getName());
+        output->setPhysicalId(input.getPhysicalId());
 
         physicalResourceInfos[input.getPhysicalId()].lifetime.readFrom(pass.getIndex());
+
+        combinedPhysicalResourceNames[input.getPhysicalId()].push_back(output->getName());
       }
 
       for (const auto& [jdxL, inputPtr] : pass.getBlitInputs() | std::views::enumerate) {
@@ -173,14 +175,16 @@ namespace kt {
           updateImage(input.getPhysicalId(), input.getUsedQueues(), input.getImageUsage(), hasHistory(input.getPhysicalId()));
         }
 
-        KT_REQUIRE(!pass.getBlitOutputs()[jdx]->getPhysicalId().used(),
-                   "Pass '{}': Cannot alias blit output '{}'. Physical ID already claimed.", pass.getName(),
-                   pass.getBlitOutputs()[jdx]->getName());
-        KT_DEBUG("Pass '{}': Aliasing blit output '{}' to input '{}'.", pass.getName(), pass.getBlitOutputs()[jdx]->getName(),
-                 input.getName());
-        pass.getBlitOutputs()[jdx]->setPhysicalId(input.getPhysicalId());
+        auto output = pass.getBlitOutputs()[jdx];
+
+        KT_REQUIRE(!output->getPhysicalId().used(), "Pass '{}': Cannot alias blit output '{}'. Physical ID already claimed.",
+                   pass.getName(), output->getName());
+        KT_DEBUG("Pass '{}': Aliasing blit output '{}' to input '{}'.", pass.getName(), output->getName(), input.getName());
+        output->setPhysicalId(input.getPhysicalId());
 
         physicalResourceInfos[input.getPhysicalId()].lifetime.readFrom(pass.getIndex());
+
+        combinedPhysicalResourceNames[input.getPhysicalId()].push_back(output->getName());
       }
 
       for (const auto& [jdxL, inputPtr] : pass.getStorageImageInputs() | std::views::enumerate) {
@@ -196,14 +200,16 @@ namespace kt {
           updateImage(input.getPhysicalId(), input.getUsedQueues(), input.getImageUsage(), hasHistory(input.getPhysicalId()));
         }
 
-        KT_REQUIRE(!pass.getStorageImageOutputs()[jdx]->getPhysicalId().used(),
-                   "Pass '{}': Cannot alias storage image output '{}'. Physical ID already claimed.", pass.getName(),
-                   pass.getStorageImageOutputs()[jdx]->getName());
-        KT_DEBUG("Pass '{}': Aliasing storage image output '{}' to input '{}'.", pass.getName(),
-                 pass.getStorageImageOutputs()[jdx]->getName(), input.getName());
-        pass.getStorageImageOutputs()[jdx]->setPhysicalId(input.getPhysicalId());
+        auto output = pass.getStorageImageOutputs()[jdx];
+
+        KT_REQUIRE(!output->getPhysicalId().used(), "Pass '{}': Cannot alias storage image output '{}'. Physical ID already claimed.",
+                   pass.getName(), output->getName());
+        KT_DEBUG("Pass '{}': Aliasing storage image output '{}' to input '{}'.", pass.getName(), output->getName(), input.getName());
+        output->setPhysicalId(input.getPhysicalId());
 
         physicalResourceInfos[input.getPhysicalId()].lifetime.readFrom(pass.getIndex());
+
+        combinedPhysicalResourceNames[input.getPhysicalId()].push_back(output->getName());
       }
 
       for (const auto& [jdxL, inputPtr] : pass.getStorageInputs() | std::views::enumerate) {
@@ -222,12 +228,14 @@ namespace kt {
           updateBuffer(input.getPhysicalId(), input.getUsedQueues(), input.getBufferUsage(), input.getBufferInfo());
         }
 
-        KT_REQUIRE(!pass.getStorageOutputs()[jdx]->getPhysicalId().used(),
-                   "Pass '{}': Cannot alias storage output '{}'. Physical ID already claimed.", pass.getName(),
-                   pass.getStorageOutputs()[jdx]->getName());
-        KT_DEBUG("Pass '{}': Aliasing storage output '{}' to input '{}'.", pass.getName(), pass.getStorageOutputs()[jdx]->getName(),
-                 input.getName());
-        pass.getStorageOutputs()[jdx]->setPhysicalId(input.getPhysicalId());
+        auto output = pass.getStorageOutputs()[jdx];
+
+        KT_REQUIRE(!output->getPhysicalId().used(), "Pass '{}': Cannot alias storage output '{}'. Physical ID already claimed.",
+                   pass.getName(), output->getName());
+        KT_DEBUG("Pass '{}': Aliasing storage output '{}' to input '{}'.", pass.getName(), output->getName(), input.getName());
+        output->setPhysicalId(input.getPhysicalId());
+
+        combinedPhysicalResourceNames[input.getPhysicalId()].push_back(output->getName());
       }
 
       for (auto* output : pass.getColorOutputs()) {
@@ -325,6 +333,8 @@ namespace kt {
           updateImage(dsInput->getPhysicalId(), dsOutput->getUsedQueues(), dsOutput->getImageUsage(), hasHistory(dsInput->getPhysicalId()));
 
           physicalResourceInfos[dsOutput->getPhysicalId()].lifetime.writtenFrom(pass.getIndex());
+
+          combinedPhysicalResourceNames[dsInput->getPhysicalId()].push_back(dsOutput->getName());
         }
       } else if (dsOutput) {
         if (!dsOutput->getPhysicalId().used()) {

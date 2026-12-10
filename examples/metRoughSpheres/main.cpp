@@ -1,0 +1,24 @@
+#include "keptech/app.hpp"
+#include "keptech/core/layers/layerStack.hpp"
+#include "layer.hpp"
+
+constexpr int WINDOW_WIDTH = 1280;
+constexpr int WINDOW_HEIGHT = 720;
+
+kt::SetupInfo kt::configureApp() {
+  return {
+      .window = {.title = "Keptech Sponza Example",
+                 .width = WINDOW_WIDTH,
+                 .height = WINDOW_HEIGHT,
+                 .flags = WindowCreateFlagBits::Resizable},
+      .renderer = {.applicationName = "Keptech Sponza Example"},
+  };
+}
+
+std::expected<void, std::string> kt::setupAppLayers(kt::LayerStack& layerStack, kt::Window& window, kt::RenderGraph& builder,
+                                                    kt::rhi::RHI& rhi) {
+
+  layerStack.emplaceLayer<SponzaLayer>(window, builder, rhi);
+
+  return {};
+}

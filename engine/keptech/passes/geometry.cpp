@@ -14,13 +14,18 @@
 
 namespace kt {
 
+  constexpr rhi::ImageFormat albedoFormat = rhi::ImageFormat::R8G8B8A8_UNORM;
+  constexpr rhi::ImageFormat normalFormat = rhi::ImageFormat::R8G8B8A8_UNORM;
+  constexpr rhi::ImageFormat materialFormat = rhi::ImageFormat::R8G8B8A8_UNORM;
+  constexpr rhi::ImageFormat emissiveFormat = rhi::ImageFormat::R11G11B10_FLOAT;
+  constexpr rhi::ImageFormat depthFormat = rhi::ImageFormat::D32_FLOAT;
+
   void GeometryPass::setupDependencies(RenderPass& self, RenderGraph&) {
-    self.addColorOutput("kt::albedo", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
-    self.addColorOutput("kt::normal", {.format = rhi::ImageFormat::R16G16_FLOAT});
-    self.addColorOutput("kt::material", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
-    self.addColorOutput("kt::emissive", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
-    self.addColorOutput("kt::position", {.format = rhi::ImageFormat::R16G16B16A16_FLOAT});
-    self.setDepthStencilOutput("kt::depth", {.format = rhi::ImageFormat::D32_FLOAT});
+    self.addColorOutput("kt::albedo", {.format = albedoFormat});
+    self.addColorOutput("kt::normal", {.format = normalFormat});
+    self.addColorOutput("kt::material", {.format = materialFormat});
+    self.addColorOutput("kt::emissive", {.format = emissiveFormat});
+    self.setDepthStencilOutput("kt::depth", {.format = depthFormat});
 
     self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
     self.addStorageReadOnlyInput("kt::objects", sizeof(Object),
@@ -50,7 +55,6 @@ namespace kt {
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
     emissiveIndex = graph.getImageIndex("kt::emissive");
-    positionIndex = graph.getImageIndex("kt::position");
     depthIndex = graph.getImageIndex("kt::depth");
     drawCommandsIndex = graph.getBufferIndex("kt::geom::drawCommands");
     cameraIndex = graph.getBufferIndex("kt::camera");
@@ -59,12 +63,11 @@ namespace kt {
     if (isFirstBuild) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::geometry)
-          .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
-          .addColorAttachment(kt::rhi::ImageFormat::R16G16_FLOAT)
-          .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)
-          .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-          .addColorAttachment(kt::rhi::ImageFormat::R16G16B16A16_FLOAT)
-          .setDepthAttachment(kt::rhi::ImageFormat::D32_FLOAT)
+          .addColorAttachment(albedoFormat)
+          .addColorAttachment(normalFormat)
+          .addColorAttachment(materialFormat)
+          .addColorAttachment(emissiveFormat)
+          .setDepthAttachment(depthFormat)
           .setName("Geometry");
 
       auto pipeline_res = pipelineBuilder.build();
@@ -123,7 +126,6 @@ namespace kt {
     auto& normal = graph.getImage(normalIndex);
     auto& material = graph.getImage(materialIndex);
     auto& emissive = graph.getImage(emissiveIndex);
-    auto& position = graph.getImage(positionIndex);
     auto& depth = graph.getImage(depthIndex);
 
     if (drawCommandCount == 0) {
@@ -131,7 +133,6 @@ namespace kt {
       cmd.clearColorImage(normal, {0, 0, 0, 1});
       cmd.clearColorImage(material, {0, 0, 0, 1});
       cmd.clearColorImage(emissive, {0, 0, 0, 1});
-      cmd.clearColorImage(position, {0, 0, 0, 1});
       cmd.clearDepthStencilImage(depth, 1.0f, 0);
       return;
     }
@@ -145,12 +146,11 @@ namespace kt {
     cmd.bindGraphicsDescriptorSet(set);
     cmd.bindGraphicsDescriptorSet(buffers.descriptor, 1);
 
-    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 5> colorAttachments = {
+    std::array<rhi::CommandBuffer::ColorAttachmentDesc, 4> colorAttachments = {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = albedo, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = normal, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = material, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = emissive, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
-        rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = position, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
     };
     cmd.beginRendering(colorAttachments, rhi::CommandBuffer::DepthStencilAttachmentDesc{
                                              .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 1.0f, .clearStencil = 0});

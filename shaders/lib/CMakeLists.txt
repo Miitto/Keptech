@@ -9,6 +9,7 @@ set(KT_LIB_SHADER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/material.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/maths.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/mesh.slang
+    ${CMAKE_CURRENT_SOURCE_DIR}/packing.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/samplers.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/sphere.slang
     ${CMAKE_CURRENT_SOURCE_DIR}/struct.slang

@@ -16,21 +16,46 @@ public struct Camera {
   TextureCube.Handle environmentMapIrradiance;
   TextureCube.Handle environmentMapPreFilter;
 
-  public float4 worldToCamera(float4 worldPosition) { return mul(worldPosition, viewMatrix); }
-  public float3 worldToCameraRot(float3 worldDirection) { return mul(worldDirection, (float3x3)viewMatrix); }
+  public float4 worldToView(float4 worldPosition) { return mul(worldPosition, viewMatrix); }
+  public float3 worldToViewRot(float3 worldDirection) { return mul(worldDirection, (float3x3)viewMatrix); }
 
-  public float4 cameraToWorld(float4 cameraPosition) { return mul(cameraPosition, inverseViewMatrix); }
-  public float3 cameraToWorldRot(float3 cameraDirection) { return mul(cameraDirection, (float3x3)inverseViewMatrix); }
+  public float4 viewToWorld(float4 viewPosition) { return mul(viewPosition, inverseViewMatrix); }
+  public float3 viewToWorld(float3 viewPosition) { return mul(float4(viewPosition, 1.0), inverseViewMatrix).xyz; }
+  public float3 viewToWorldRot(float3 viewDirection) { return mul(viewDirection, (float3x3)inverseViewMatrix); }
 
-  public float4 cameraToClip(float4 cameraPosition) { return mul(cameraPosition, projectionMatrix); }
+  public float4 viewToClip(float4 viewPosition) { return mul(viewPosition, projectionMatrix); }
 
-  public float4 clipToCamera(float4 clipPosition) { return mul(clipPosition, inverseProjectionMatrix); }
+  public float4 clipToView(float4 clipPosition) { return mul(clipPosition, inverseProjectionMatrix); }
 
   public float4 worldToClip(float4 worldPosition) { return mul(worldPosition, viewProjectionMatrix); }
 
   public float4 clipToWorld(float4 clipPosition) { return mul(clipPosition, inverseViewProjectionMatrix); }
 
   public float ndcDepthToViewDepth(float ndcDepth) { return projectionMatrix[3][2] / (ndcDepth - projectionMatrix[2][2]); }
+
+  public float3 depthToViewPosition(Texture2D<float> depthTex, float2 uv) {
+    let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
+    return depthToViewPosition(depth, uv);
+  }
+
+  public float3 depthToViewPosition(float depth, float2 uv) {
+    float2 ndcXy = uv * float2(2.f, -2.f) + float2(-1.f, 1.f);
+    let clipPos = float4(ndcXy, depth, 1.f);
+    let viewPos = clipToView(clipPos);
+    return viewPos.xyz / viewPos.w;
+  }
+
+  public float3 depthToWorldPosition(Texture2D<float> depthTex, float2 uv) {
+    let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
+    return depthToWorldPosition(depth, uv);
+  }
+
+  public float3 depthToWorldPosition(float depth, float2 uv) {
+    float2 ndcXy = uv * float2(2.f, -2.f) + float2(-1.f, 1.f);
+    let clipPos = float4(ndcXy, depth, 1.f);
+    let worldPos = clipToWorld(clipPos);
+    return worldPos.xyz / worldPos.w;
+  }
 
   public property float3 position {
     get { return inverseViewMatrix[3].xyz; }
@@ -66,6 +91,10 @@ public struct Camera {
 
   public property Frustum frustum {
     get { return _frustum; }
+  }
+
+  public property bool isReverseZ {
+    get { return projectionMatrix[2][3] < 0.f; }
   }
 
   public bool canSee(Sphere sphere) { return _frustum.intersects(sphere); }

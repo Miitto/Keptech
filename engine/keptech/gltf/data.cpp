@@ -315,7 +315,27 @@ namespace kt::gltf {
       });
 
       size_t meshMemSize = 0;
-      for (const auto& mesh : gltf.meshes) {
+      size_t indices = 0;
+      size_t vertices = 0;
+      size_t submeshes = 0;
+      size_t meshlets = 0;
+      size_t meshletVertices = 0;
+      size_t meshletTriangles = 0;
+      for (auto& mesh : gltf.meshes) {
+        mesh.vertexOffset = static_cast<uint32_t>(vertices);
+        mesh.indexOffset = static_cast<uint32_t>(indices);
+        mesh.submeshOffset = static_cast<uint32_t>(submeshes);
+        mesh.meshletOffset = static_cast<uint32_t>(meshlets);
+        mesh.meshletVertexOffset = static_cast<uint32_t>(meshletVertices);
+        mesh.meshletTriangleOffset = static_cast<uint32_t>(meshletTriangles);
+
+        indices += mesh.indices.size();
+        vertices += mesh.positions.size();
+        submeshes += mesh.submeshes.size();
+        meshlets += mesh.meshlets.size();
+        meshletVertices += mesh.meshletVertices.size();
+        meshletTriangles += mesh.meshletTriangles.size();
+
         meshMemSize += mesh.positions.size() * sizeof(glm::vec3);
         meshMemSize += mesh.vertexAttribs.size() * sizeof(VertexAttribs);
         meshMemSize += mesh.indices.size() * sizeof(uint32_t);
@@ -656,16 +676,17 @@ namespace kt::gltf {
       submeshesPtr += submeshes.size();
 
       Vec<kt::Submesh> meshSubmeshes(mesh.submeshes.size());
-      uint32_t meshId = static_cast<uint32_t>(bufs.submeshes.count());
+      uint32_t meshId = static_cast<uint32_t>(bufs.submeshes.count()) + mesh.submeshOffset;
       std::ranges::transform(mesh.submeshes, meshSubmeshes.begin(), [&](const Submesh& in) {
         kt::Submesh submesh{
             .indexCount = in.index.count,
-            .indexOffset = static_cast<uint32_t>(in.index.offset + bufs.vertexAttribs.count()),
-            .vertexOffset = static_cast<int32_t>(in.vertex.offset + bufs.positions.count()),
-            .meshletOffset = static_cast<uint32_t>(in.meshlet.offset + bufs.meshlets.count()),
+            .indexOffset = static_cast<uint32_t>(in.index.offset + bufs.indices.count() + mesh.indexOffset),
+            .vertexOffset = static_cast<int32_t>(in.vertex.offset + bufs.positions.count() + mesh.vertexOffset),
+            .meshletOffset = static_cast<uint32_t>(in.meshlet.offset + bufs.meshlets.count() + mesh.meshletOffset),
             .meshletCount = in.meshlet.count,
-            .meshletVertexOffset = static_cast<uint32_t>(in.meshlet.vertexOffset + bufs.meshletVertices.count()),
-            .meshletTriangleOffset = static_cast<uint32_t>(in.meshlet.triangleOffset + bufs.meshletTriangles.count()),
+            .meshletVertexOffset = static_cast<uint32_t>(in.meshlet.vertexOffset + bufs.meshletVertices.count() + mesh.meshletVertexOffset),
+            .meshletTriangleOffset =
+                static_cast<uint32_t>(in.meshlet.triangleOffset + bufs.meshletTriangles.count() + mesh.meshletTriangleOffset),
             .vertexCount = in.vertex.count,
             .defaultMaterial = in.materialIndex == ~0u ? Material{} : mats[in.materialIndex],
             .boundingSphere = in.boundingSphere,
@@ -810,7 +831,7 @@ namespace kt::gltf {
 
     Vec<Material> resultMaterials;
     resultMaterials.reserve(materials.size());
-    for (const auto& material : materials) {
+    for (const fastgltf::Material& material : materials) {
       Material resultMaterial{
           .albedo = getImage(material.pbrData.baseColorTexture),
           .bump = getNormalImage(material.normalTexture),
@@ -822,9 +843,7 @@ namespace kt::gltf {
           .emissiveFactor = glm::vec3(material.emissiveFactor.x(), material.emissiveFactor.y(), material.emissiveFactor.z()),
           .metFactor = material.pbrData.metallicFactor,
           .roughFactor = material.pbrData.roughnessFactor,
-          .specFactor = material.specular ? material.specular->specularFactor : 0.5f,
           .alphaCutoff = material.alphaCutoff,
-          .alphaMode = static_cast<AlphaMode>(material.alphaMode),
           .doubleSided = material.doubleSided,
           .id = materialId++,
       };
@@ -839,9 +858,8 @@ namespace kt::gltf {
           .emissiveFactor = glm::vec3(material.emissiveFactor.x(), material.emissiveFactor.y(), material.emissiveFactor.z()),
           .metFactor = material.pbrData.metallicFactor,
           .roughFactor = material.pbrData.roughnessFactor,
-          .specFactor = material.specular ? material.specular->specularFactor : 0.5f,
           .alphaCutoff = material.alphaCutoff,
-          .alphaMode = static_cast<uint32_t>(material.alphaMode),
+          .flags = static_cast<uint32_t>(material.alphaMode),
       };
 
       *materialsPtr++ = gpuMaterial;

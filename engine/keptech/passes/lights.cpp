@@ -17,7 +17,7 @@
 namespace kt {
 
   void LightPass::setupDependencies(RenderPass& self, RenderGraph&) {
-    self.addColorOutput("kt::lighting", {.format = rhi::ImageFormat::R11G11B10_FLOAT});
+    self.addColorOutput("kt::lighting", {.format = rhi::ImageFormat::R11G11B10_FLOAT}, "kt::emissive");
 
     self.addUniformInput("kt::camera", rhi::PipelineStageFlags::VertexShader | rhi::PipelineStageFlags::FragmentShader);
 
@@ -28,7 +28,6 @@ namespace kt {
     self.addTextureInput("kt::albedo");
     self.addTextureInput("kt::normal");
     self.addTextureInput("kt::material");
-    self.addTextureInput("kt::position");
   }
 
   bool LightPass::validate(const RenderPass&, RenderGraph& graph) const {
@@ -143,8 +142,7 @@ namespace kt {
     cmd.setViewport({static_cast<float>(framebufferSize.x), static_cast<float>(framebufferSize.y)});
     cmd.setScissor({framebufferSize.x, framebufferSize.y});
 
-    rhi::CommandBuffer::ColorAttachmentDesc colorAttachment = {
-        .imageRef = texture, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}};
+    rhi::CommandBuffer::ColorAttachmentDesc colorAttachment = {.imageRef = texture, .loadOp = rhi::LoadOp::Load};
     cmd.beginRendering({&colorAttachment, 1});
 
     cmd.bindGraphicsDescriptorSet(set);
