@@ -470,6 +470,7 @@ namespace kt::rhi {
             {self.m.swapchain.size, 1},
             1,
             1,
+            ImageCreateFlags::EngineImage,
             rtvHandle};
   }
   glm::uvec2 RhiBase::getSwapchainSize(this const RHI& self) { return self.m.swapchain.size; }
@@ -557,9 +558,15 @@ namespace kt::rhi {
         .Format = raw(image.format()),
     };
 
+    uint32_t mipCount = 1;
+
+    if (image.getFlags().has(ImageCreateFlags::RenderToMips)) {
+      mipCount = image.mips();
+    }
+
     // Add a descriptor for each mip level for the whole cubemap.
     if (image.dim() == ImageDim::eCube) {
-      for (auto mip = 0u; mip < image.mips(); ++mip) {
+      for (auto mip = 0u; mip < mipCount; ++mip) {
         rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DARRAY;
         rtvDesc.Texture2DArray.MipSlice = mip;
         rtvDesc.Texture2DArray.FirstArraySlice = 0;
@@ -572,7 +579,7 @@ namespace kt::rhi {
     }
 
     for (auto layer = 0u; layer < image.layers(); ++layer) {
-      for (auto mip = 0u; mip < image.mips(); ++mip) {
+      for (auto mip = 0u; mip < mipCount; ++mip) {
         switch (image.dim()) {
         case ImageDim::e1D:
           rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE1D;
@@ -611,13 +618,54 @@ namespace kt::rhi {
 
     CD3DX12_CPU_DESCRIPTOR_HANDLE dsvHandle = m.dsvHeap.getCpuHandle(image.dxGetRtvDsvIndex(), DSV_DESCRIPTOR_SIZE);
 
-    D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
-    dsvDesc.Format = raw(image.format());
-    dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-    dsvDesc.Flags = D3D12_DSV_FLAG_NONE;
-    dsvDesc.Texture2D.MipSlice = 0;
+    D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{
+        .Format = raw(image.format()),
+    };
+    uint32_t mipCount = 1;
 
-    m.device->CreateDepthStencilView(image.dxresource().Get(), &dsvDesc, dsvHandle);
+    if (image.getFlags().has(ImageCreateFlags::RenderToMips)) {
+      mipCount = image.mips();
+    }
+
+    // Add a descriptor for each mip level for the whole cubemap.
+    if (image.dim() == ImageDim::eCube) {
+      for (auto mip = 0u; mip < mipCount; ++mip) {
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+        dsvDesc.Texture2DArray.MipSlice = mip;
+        dsvDesc.Texture2DArray.FirstArraySlice = 0;
+        dsvDesc.Texture2DArray.ArraySize = 6;
+
+        m.device->CreateDepthStencilView(image.dxresource().Get(), &dsvDesc, dsvHandle);
+        dsvHandle.Offset(1, static_cast<UINT>(DSV_DESCRIPTOR_SIZE));
+      }
+    }
+
+    for (auto layer = 0u; layer < image.layers(); ++layer) {
+      for (auto mip = 0u; mip < mipCount; ++mip) {
+        switch (image.dim()) {
+        case ImageDim::e1D:
+          dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE1D;
+          dsvDesc.Texture1D.MipSlice = mip;
+          break;
+        case ImageDim::e2D:
+          dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+          dsvDesc.Texture2D.MipSlice = mip;
+          break;
+        case ImageDim::e3D:
+          KT_ABORT("Depth stencil images cannot be 3D textures in DirectX 12");
+        case ImageDim::eCube:
+          // Adds a descriptor for each mip for each face of the cubemap.
+          dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
+          dsvDesc.Texture2DArray.MipSlice = mip;
+          dsvDesc.Texture2DArray.FirstArraySlice = layer;
+          dsvDesc.Texture2DArray.ArraySize = 1;
+          break;
+        }
+
+        m.device->CreateDepthStencilView(image.dxresource().Get(), &dsvDesc, dsvHandle);
+        dsvHandle.Offset(1, static_cast<UINT>(DSV_DESCRIPTOR_SIZE));
+      }
+    }
   }
 
   void RHI::dxUpdateSampledImage(rhi::Image& img) {

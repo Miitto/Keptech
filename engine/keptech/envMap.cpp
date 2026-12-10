@@ -39,8 +39,6 @@ namespace kt {
     constexpr float ENV_MAP_CUBE_SIZE_F = static_cast<float>(ENV_MAP_CUBE_SIZE);
     constexpr glm::vec2 ENV_MAP_CUBE_TEXEL_SIZE = {1.0f / ENV_MAP_CUBE_SIZE_F, 1.0f / ENV_MAP_CUBE_SIZE_F};
     constexpr uint32_t ENV_MAP_COMPRESSED_BLOCK_SIZE = 4;
-    constexpr glm::uvec2 ENV_MAP_DST_BLOCK_SIZE = {ENV_MAP_CUBE_SIZE / ENV_MAP_COMPRESSED_BLOCK_SIZE,
-                                                   ENV_MAP_CUBE_SIZE / ENV_MAP_COMPRESSED_BLOCK_SIZE};
     constexpr uint32_t ENV_MAP_MIP_COUNT = 10; // Cut off at 4x4 blocks (4096 -> 4)
 
     auto envMapImgRes = rhi::Image::create({kt::rhi::ImageDim::eCube,
@@ -82,7 +80,8 @@ namespace kt {
                                                  kt::rhi::ImageUsage::Sampled | kt::rhi::ImageUsage::RenderTarget,
                                                  5,
                                                  6,
-                                                 fmt::format("{}_PreFilter", name).c_str()});
+                                                 fmt::format("{}_PreFilter", name).c_str(),
+                                                 rhi::ImageCreateFlags::RenderToMips});
     if (!envMapPreFilterRes) {
       return std::unexpected(fmt::format("Failed to create environment pre-filter map image: {}", envMapPreFilterRes.error()));
     }

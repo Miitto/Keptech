@@ -168,6 +168,7 @@ namespace kt::rhi {
   ImageBase::operator ImageRef(this const Image& self) {
 
     return ImageRef(self.name.c_str(), self.dxresource().Get(), self._dim, self._format, self.usage, self.extent, self._mips, self._layers,
+                    self._flags,
                     self.usage.has(kt::rhi::ImageUsage::RenderTarget) ? RHI::get().dxGetRtvHandle(self.rtvDsvIndex)
                     : self.usage.has(ImageUsage::DepthStencil)        ? RHI::get().dxGetDsvHandle(self.rtvDsvIndex)
                                                                       : CD3DX12_CPU_DESCRIPTOR_HANDLE(),
@@ -238,11 +239,17 @@ namespace kt::rhi {
   }
 
   uint32_t Image::dxNeededRtvDsvDescriptors() const {
-    if (_dim == ImageDim::eCube) {
-      return (_layers + 1) * _mips;
+    uint32_t mipMul = 1;
+
+    if (_flags.has(ImageCreateFlags::RenderToMips)) {
+      mipMul = _mips;
     }
 
-    return _layers * _mips;
+    if (_dim == ImageDim::eCube) {
+      return (_layers + 1) * mipMul;
+    }
+
+    return _layers * mipMul;
   }
 
   namespace {

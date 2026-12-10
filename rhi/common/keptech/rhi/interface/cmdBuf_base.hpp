@@ -41,6 +41,7 @@ namespace kt::rhi {
       ImageRef imageRef{};
       LoadOp loadOp = LoadOp::DontCare;
       StoreOp storeOp = StoreOp::Store;
+      uint32_t mipLevel = 0;
       float clearDepth = 1.0f;
       uint8_t clearStencil = 0;
     };

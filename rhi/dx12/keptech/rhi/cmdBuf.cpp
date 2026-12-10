@@ -86,6 +86,11 @@ namespace kt::rhi {
           .BeginningAccess = {},
           .EndingAccess = {},
       };
+
+      DX_ASSERT(colorAttachments[i].mipLevel == 0 || colorAttachments[i].imageRef.flags().has(ImageCreateFlags::RenderToMips),
+                "Image {} must have the RenderToMips flag set to render to mip level {}", colorAttachments[i].imageRef.getName(),
+                colorAttachments[i].mipLevel);
+
       renderTargetDescs[i].cpuDescriptor.ptr += static_cast<size_t>(colorAttachments[i].mipLevel * RTV_DESCRIPTOR_SIZE);
 
       switch (colorAttachments[i].loadOp) {
@@ -116,6 +121,12 @@ namespace kt::rhi {
     D3D12_RENDER_PASS_DEPTH_STENCIL_DESC depthStencilDesc{};
     if (depthStencilAttachment.has_value()) {
       depthStencilDesc.cpuDescriptor = depthStencilAttachment->imageRef.dxGetRtvDsvHandle();
+
+      DX_ASSERT(depthStencilAttachment->mipLevel == 0 || depthStencilAttachment->imageRef.flags().has(ImageCreateFlags::RenderToMips),
+                "Image {} must have the RenderToMips flag set to render to mip level {}", depthStencilAttachment->imageRef.getName(),
+                depthStencilAttachment->mipLevel);
+
+      depthStencilDesc.cpuDescriptor.ptr += static_cast<size_t>(depthStencilAttachment->mipLevel * DSV_DESCRIPTOR_SIZE);
 
       switch (depthStencilAttachment->loadOp) {
       case LoadOp::Load:

@@ -25,6 +25,7 @@ namespace kt::rhi {
     Bitflag<ImageUsage> getUsage() const;
     void setTextureIndex(TextureHandle index);
     TextureHandle getTextureHandle() const;
+    Bitflag<ImageCreateFlags> getFlags() const;
 
     size_t getSizeInBytes(this const Image& self);
 
