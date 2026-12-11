@@ -83,9 +83,9 @@ namespace kt::cameras {
       auto& camTransform = cameraEntity.getComponents<kt::components::Transform>();
 
       float speed = .01f;
-      if (input.isKeyDown(SDLK_LSHIFT)) {
+      if (input.isKeyDown(Key::LShift)) {
         speed *= 5.f;
-      } else if (input.isKeyDown(SDLK_LCTRL)) {
+      } else if (input.isKeyDown(Key::LCtrl)) {
         speed *= 0.5f;
       }
       float mul = speed * dt;
@@ -97,22 +97,22 @@ namespace kt::cameras {
 
       glm::vec3 movement{0.f};
 
-      if (input.isKeyDown(SDLK_W)) {
+      if (input.isKeyDown(Key::W)) {
         movement += forward;
       }
-      if (input.isKeyDown(SDLK_S)) {
+      if (input.isKeyDown(Key::S)) {
         movement += -forward;
       }
-      if (input.isKeyDown(SDLK_A)) {
+      if (input.isKeyDown(Key::A)) {
         movement += -right;
       }
-      if (input.isKeyDown(SDLK_D)) {
+      if (input.isKeyDown(Key::D)) {
         movement += right;
       }
-      if (input.isKeyDown(SDLK_Q)) {
+      if (input.isKeyDown(Key::Q)) {
         movement += -UP;
       }
-      if (input.isKeyDown(SDLK_E)) {
+      if (input.isKeyDown(Key::E)) {
         movement += UP;
       }
 

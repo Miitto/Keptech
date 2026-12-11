@@ -8,6 +8,7 @@ namespace kt::rhi {
 
   kt::Result<rhi::DescriptorHeap, RawRhiResult, RawRhiResultOk> rhi::DescriptorHeap::create(uint32_t capacity, DescriptorHeapType type,
                                                                                             bool shaderVisible) {
+    DX_ASSERT(capacity > 0, "Descriptor heap capacity must be greater than 0");
     switch (type) {
     case DescriptorHeapType::Dsv:
     case DescriptorHeapType::Rtv:
@@ -85,11 +86,11 @@ namespace kt::rhi {
     }
   }
   CD3DX12_CPU_DESCRIPTOR_HANDLE rhi::DescriptorHeap::getCpuHandle(uint32_t index, uint32_t descriptorSize) const {
-    DX_ASSERT(index < count, "Descriptor index {} is out of bounds (count: {})", index, count);
+    DX_ASSERT(index < count, "Descriptor index {} is out of bounds (count: {}). Cannot get CPU handle.", index, count);
     return CD3DX12_CPU_DESCRIPTOR_HANDLE(heap->GetCPUDescriptorHandleForHeapStart(), static_cast<INT>(index), descriptorSize);
   }
   CD3DX12_GPU_DESCRIPTOR_HANDLE rhi::DescriptorHeap::getGpuHandle(uint32_t index, uint32_t descriptorSize) const {
-    DX_ASSERT(index < count, "Descriptor index {} is out of bounds (count: {})", index, count);
+    DX_ASSERT(index < count, "Descriptor index {} is out of bounds (count: {}). Cannot get GPU handle.", index, count);
     return CD3DX12_GPU_DESCRIPTOR_HANDLE(heap->GetGPUDescriptorHandleForHeapStart(), static_cast<INT>(index), descriptorSize);
   }
 

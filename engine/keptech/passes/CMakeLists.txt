@@ -1,10 +1,12 @@
 target_sources(Keptech
   PRIVATE
     colorGrade.cpp
+    computeBlur.cpp
     data.cpp
     debug.cpp
     fxaa.cpp
     geometry.cpp
+    hbao.cpp
     lightCombine.cpp
     lights.cpp
     skybox.cpp
@@ -20,6 +22,8 @@ compile_shader(Keptech
   LINK PRIVATE
   SOURCES
     colorGrade
+    computeBlur
+    debug
     fxaa
     geometry
     integrateBrdf
@@ -27,5 +31,4 @@ compile_shader(Keptech
     lightCombine
     skybox
     ssao
-    ssaoBlur
 )

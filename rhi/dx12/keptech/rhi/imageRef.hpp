@@ -14,10 +14,10 @@ namespace kt::rhi {
   public:
     ImageRef() = default;
     ImageRef(const char* name, ID3D12Resource* resource, ImageDim dimension, ImageFormat format, Bitflag<ImageUsage> usage,
-             glm::uvec3 extent, uint32_t mips, uint32_t layers, D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {},
-             TextureHandle texIndex = TextureHandle::invalid())
+             glm::uvec3 extent, uint32_t mips, uint32_t layers, Bitflag<ImageCreateFlags> flags,
+             D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle = {}, TextureHandle texIndex = TextureHandle::invalid())
         : name(name), resource(resource), dimension(dimension), _format(format), _usage(usage), _mips(mips), _layers(layers),
-          _extent(extent), rtvDsvHandle(rtvDsvHandle), texIndex(texIndex) {}
+          _extent(extent), _flags(flags), rtvDsvHandle(rtvDsvHandle), texIndex(texIndex) {}
     ImageRef(const ImageRef&) = default;
     ImageRef& operator=(const ImageRef&) = default;
     ImageRef(ImageRef&&) = default;
@@ -32,6 +32,7 @@ namespace kt::rhi {
     uint32_t layers() const { return _layers; }
     glm::uvec3 extent() const { return _extent; }
     Bitflag<ImageUsage> usage() const { return _usage; }
+    Bitflag<ImageCreateFlags> flags() const { return _flags; }
 
     bool valid() const { return resource != nullptr; }
 
@@ -54,6 +55,7 @@ namespace kt::rhi {
     uint32_t _mips = 1;
     uint32_t _layers = 1;
     glm::uvec3 _extent{};
+    Bitflag<ImageCreateFlags> _flags{};
     D3D12_CPU_DESCRIPTOR_HANDLE rtvDsvHandle{};
     TextureHandle texIndex = TextureHandle::invalid();
   };

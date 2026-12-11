@@ -156,13 +156,25 @@ namespace kt {
   void RenderGraph::debugUi(kt::Timestep dt) {
     KT_PROFILE_FUNCTION
 
+    auto& rhi = RHI::get();
+
     auto camera = Scene::active().getActiveCamera();
     static bool showAliasGraph = false;
 
     if (ImGui::Begin("Debug View")) {
 #ifndef NDEBUG
+      if (settings.flags.has(kt::RenderGraphSettingsFlags::DontAliasResources))
+        ImGui::BeginDisabled();
+
       if (ImGui::Button("Alias Graph")) {
         showAliasGraph = !showAliasGraph;
+      }
+
+      if (settings.flags.has(kt::RenderGraphSettingsFlags::DontAliasResources)) {
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+          ImGui::SetTooltip("Resource aliasing is disabled in the render graph settings, so the alias graph is not available.");
+        }
+        ImGui::EndDisabled();
       }
 #endif
 
@@ -221,6 +233,34 @@ namespace kt {
         FORMAT_MEM("User Images", stats.userImageCount, stats.userImageMemUsage);
         FORMAT_MEM("Engine Buffers", stats.engineBufferCount, stats.engineBufferMemUsage);
         FORMAT_MEM("Engine Images", stats.engineImageCount, stats.engineImageMemUsage);
+
+        static bool showTextures = false;
+        ImGui::Checkbox("Show Textures", &showTextures);
+
+        if (showTextures) {
+          ImGui::SeparatorText("Loaded Textures");
+          size_t total = 0;
+          for (const auto& img : rhi.getTextures()) {
+            size_t size = img.getSizeInBytes();
+            total += size;
+            if (size > 1024ull * 1024ull * 1024ull) {
+              ImGui::Text("%s: %.2f GB", img.getName().c_str(), static_cast<double>(size) / (1024.0 * 1024.0 * 1024.0));
+            } else if ((size) > 1024ull * 1024ull) {
+              ImGui::Text("%s: %.2f MB", img.getName().c_str(), static_cast<double>(size) / (1024.0 * 1024.0));
+            } else {
+              ImGui::Text("%s: %.2f KB", img.getName().c_str(), static_cast<double>(size) / (1024.0));
+            }
+          }
+
+          ImGui::SeparatorText("Total Texture Memory");
+          if (total > 1024ull * 1024ull * 1024ull) {
+            ImGui::Text("Total Texture Memory: %.2f GB", static_cast<double>(total) / (1024.0 * 1024.0 * 1024.0));
+          } else if ((total) > 1024ull * 1024ull) {
+            ImGui::Text("Total Texture Memory: %.2f MB", static_cast<double>(total) / (1024.0 * 1024.0));
+          } else {
+            ImGui::Text("Total Texture Memory: %.2f KB", static_cast<double>(total) / (1024.0));
+          }
+        }
 #endif
         ImGui::EndTabItem();
       }

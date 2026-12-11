@@ -14,8 +14,12 @@ namespace kt::rhi {
   };
 
   enum class ImageCreateFlags : uint8_t {
+    /// Enables being able to render to the image's mip levels.
+    RenderToMips = 0b00000001,
+    /// Internal use only. Indicates that the image is a texture managed by the engine.
+    Texture = 0b01000000,
     /// Internal use only. Indicates that the image is managed internally by the engine.
-    EngineImage = 1 << 7,
+    EngineImage = 0b10000000,
   };
 
   constexpr uint32_t MIP_LEVELS_AUTO = 0;
@@ -64,6 +68,8 @@ namespace kt::rhi {
     Bitflag<ImageCreateFlags> getFlags() const noexcept { return flags; }
 
     size_t getOffset() const noexcept { return offset; }
+
+    void addFlag(ImageCreateFlags flag) noexcept { flags |= flag; }
 
   private:
     ImageDim imageDim;

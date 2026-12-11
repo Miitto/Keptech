@@ -38,6 +38,27 @@
         },
         {
             "type": "lldb",
+            "name": "Launch Sponza DX12 (VS Debug, Clang x64, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/sponza/Debug/sponza_example.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
+            "name": "Launch Metal Rough Spheres DX12 (VS Debug, Clang x64, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/metRoughSpheres/Debug/metRoughSpheres_example.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
+            "name": "Launch Metal Helmet DX12 (VS Debug, Clang x64, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/helmet/Debug/helmet_example.exe",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
             "name": "Launch Shader Embedder (VS Debug, Clang x64 DX12, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
@@ -46,8 +67,36 @@
                 "geometry",
                 "shaders::kt",
                 "engine/keptech/passes/geometry.slang",
-                "__output/clang-x64-dx12/shaders/gen/shaders/keptech/geometry.h",
-                "__output/clang-x64-dx12/shaders/gen/shaders/keptech/geometry.cpp"
+                "__output/clang-x64-dx12/shaders/test/geometry.h",
+                "__output/clang-x64-dx12/shaders/test/geometry.cpp"
+            ]
+        },
+        {
+            "type": "lldb",
+            "name": "Launch Shader Embedder SSAO (VS Debug, Clang x64 DX12, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "ssao",
+                "shaders::kt",
+                "engine/keptech/passes/ssao.slang",
+                "__output/clang-x64-dx12/shaders/test/ssao.h",
+                "__output/clang-x64-dx12/shaders/test/ssao.cpp"
+            ]
+        },
+        {
+            "type": "lldb",
+            "name": "Launch Shader Embedder Cube from Equirectangular (VS Debug, Clang x64 DX12, Windows)",
+            "request": "launch",
+            "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "cubeFromEquirectangular",
+                "shaders::kt",
+                "shaders/cubeFromEquirectangular.slang",
+                "__output/clang-x64-dx12/shaders/test/cubeFromEquirectangular.h",
+                "__output/clang-x64-dx12/shaders/test/cubeFromEquirectangular.cpp"
             ]
         }
     ]

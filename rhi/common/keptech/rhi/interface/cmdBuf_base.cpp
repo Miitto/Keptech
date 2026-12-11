@@ -11,7 +11,7 @@ namespace kt::rhi {
 
   CommandBuffer& CommandBufferBase::transitionImageMaybeSame(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout,
                                                              ImageLayout newLayout) {
-    if (oldLayout != newLayout) {
+    if (raw(oldLayout) != raw(newLayout)) {
       self.transitionImage(image, oldLayout, newLayout);
     }
     return self;

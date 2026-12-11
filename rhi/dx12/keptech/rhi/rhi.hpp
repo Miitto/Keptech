@@ -73,7 +73,7 @@ namespace kt::rhi {
     const Window* window = nullptr;
 
     ComPtr<IDXGIAdapter4> adapter;
-    ComPtr<ID3D12Device2> device;
+    ComPtr<ID3D12Device12> device;
     D3D12MA::Allocator* allocator = nullptr;
 
     Queues queues;
@@ -122,6 +122,8 @@ namespace kt::rhi {
     Pipeline convoluteIrradiancePipeline{};
     Pipeline preFilterPipeline{};
     Pipeline genMipsPipelines{};
+    Pipeline compressBC6HUFloatPipeline{};
+    Pipeline compressBC6HUFloatCubePipeline{};
   };
 
   using VertexBufferView = D3D12_VERTEX_BUFFER_VIEW;
@@ -155,6 +157,8 @@ namespace kt::rhi {
     Pipeline& dxGetBlitPipeline(ImageFormat format);
     Pipeline& dxGetGenMipsPipeline();
 
+    Pipeline& getCompressBC6HUFloatPipeline() { return m.compressBC6HUFloatPipeline; }
+    Pipeline& getCompressBC6HUFloatCubePipeline() { return m.compressBC6HUFloatCubePipeline; }
     Pipeline& getCubeFromEquirectangularPipeline() { return m.cubeFromEquirectangularPipeline; }
     Pipeline& getConvoluteIrradiancePipeline() { return m.convoluteIrradiancePipeline; }
     Pipeline& getPreFilterPipeline() { return m.preFilterPipeline; }

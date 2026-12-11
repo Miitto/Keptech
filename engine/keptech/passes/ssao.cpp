@@ -9,7 +9,6 @@
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/rhi/rhi_impl.hpp"
 #include "shaders/keptech/ssao.h"
-#include "shaders/keptech/ssaoBlur.h"
 #include <random>
 
 namespace kt {
@@ -121,49 +120,9 @@ namespace kt {
     pass.setInterface(this);
   }
 
-  void SsaoBlurPass::setupDependencies(RenderPass& self, RenderGraph&) {
-
-    self.addTextureInput("kt::ssaoNoisy");
-    self.addStorageImageOutput("kt::ssao", {
-                                               .size = {0.5f, 0.5f, 1.f},
-                                               .format = rhi::ImageFormat::R8_UNORM,
-                                           });
-  }
-
-  void SsaoBlurPass::setup(RenderGraph&, const rhi::DescriptorLayout&, bool isFirstBuild) {
-    if (isFirstBuild) {
-      kt::rhi::PipelineBuilder pipelineBuilder{};
-      pipelineBuilder.setShader(::shaders::kt::ssaoBlur).setName("SSAO Blur");
-
-      auto pipeline_res = pipelineBuilder.build();
-      if (!pipeline_res.has_value()) {
-        KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
-      }
-      pipeline = pipeline_res.value();
-    }
-  }
-
-  void SsaoBlurPass::execute(RenderGraph&, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
-    KT_PROFILE_FUNCTION
-
-    struct PushConstants {
-      glm::vec2 texelSize;
-      glm::uvec2 resolution;
-    } pushConstants{.texelSize = 1.f / glm::vec2(framebufferSize), .resolution = framebufferSize};
-
-    cmd.bindComputePipeline(pipeline);
-    cmd.bindComputeDescriptorSet(set);
-    cmd.writeComputePushConstants(pushConstants);
-    cmd.dispatch((framebufferSize.x + 7) / 8, (framebufferSize.y + 7) / 8, 1);
-  }
-
-  void SsaoBlurPass::addToGraph(RenderGraph& graph, bool asyncCompute) {
-    auto& pass = graph.addPass("kt::ssaoBlur", asyncCompute ? QueueType::AsyncCompute : QueueType::Compute);
-    pass.setInterface(this);
-  }
-
   void SsaoPass::addToGraph(RenderGraph& graph, bool asyncCompute) {
     noisyPass.addToGraph(graph, asyncCompute);
-    blurPass.addToGraph(graph, asyncCompute);
+    blurPass.addToGraph(graph, "kt::ssaoBlur", "kt::ssaoNoisy", "kt::ssao",
+                        {.size = {0.5f, 0.5f, 1.f}, .format = kt::rhi::ImageFormat::R8_UNORM}, asyncCompute);
   }
 } // namespace kt

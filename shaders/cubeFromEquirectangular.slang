@@ -1,28 +1,53 @@
 import keptech;
 import cubemapUtil;
 
-uniform Texture2D<float4>.Handle src;
+uniform Texture2D<float3>.Handle src;
+RWTexture2DArray<float3> dst;
+uniform uint2 dstSize;
+uniform float2 texelSize;
 
-struct v2g {
-  float4 position : SV_POSITION;
-  float3 viewPosition : TEXCOORD0;
-};
-
-[shader("vertex")]
-[cull(kt::CullMode::None)]
-CubeV2G vert(uint vid: SV_VertexID) { return cubeVertex(vid); }
-
-[shader("geometry")]
-[maxvertexcount(3)]
-[instance(6)]
-void geom(triangle CubeV2G input[3], uint layer: SV_GSInstanceID, inout TriangleStream<CubeG2F> outputStream) {
-  cubeGeom(input, layer, outputStream);
+float3 directionFromNdc(float2 ndc, uint layer) {
+  switch (layer) {
+  case 0:
+    return normalize(float3(1, -ndc.y, -ndc.x));
+  case 1:
+    return normalize(float3(-1, -ndc.y, ndc.x));
+  case 2:
+    return normalize(float3(ndc.x, 1, ndc.y));
+  case 3:
+    return normalize(float3(ndc.x, -1, -ndc.y));
+  case 4:
+    return normalize(float3(ndc.x, -ndc.y, 1));
+  case 5:
+    return normalize(float3(-ndc.x, -ndc.y, -1));
+  default:
+    return float3(0, 0, 0); // Should never happen
+  }
 }
 
-[shader("pixel")]
-float4 frag(CubeG2F input) : SV_Target {
-  let sampler = kt::samplers::linearClamp;
-  float3 direction = normalize(input.direction);
-  float2 uv = equirectangularFromSpherical(direction);
-  return src.Sample(sampler, uv);
+float2 equirectangularFromSpherical(float3 dir) {
+  float phi = atan2(dir.z, dir.x);
+  float theta = asin(clamp(dir.y, -1.f, 1.f));
+  float u = (phi / (2 * PI)) + 0.5;
+  float v = 0.5 - (theta / PI);
+
+  return { u, v };
+}
+
+[shader("compute")]
+[numthreads(8, 8, 6)]
+void compute(uint3 tid: SV_DispatchThreadID) {
+  if (any(tid.xy >= dstSize)) {
+    return;
+  }
+
+  let uv = float2(tid.xy + 0.5f) * texelSize;
+  let ndc = uv * 2.0 - 1.0;
+
+  let direction = directionFromNdc(ndc, tid.z);
+  let equirectangular = equirectangularFromSpherical(direction);
+
+  float3 color = src.SampleLevel(kt::samplers::linearClamp, equirectangular, 0);
+
+  dst[tid] = color;
 }

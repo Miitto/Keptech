@@ -26,16 +26,30 @@ namespace kt::ecs {
     }
 
     template <typename C, typename... Args> auto& addComponent(Args&&... args) const {
+      ECS_ASSERT(isValid(), "Entity is not valid.");
       return ecs->emplace<C>(handle, std::forward<Args>(args)...);
     }
 
-    template <typename C> void eraseComponent() const { ecs->erase<C>(handle); }
+    template <typename C> void eraseComponent() const {
+      ECS_ASSERT(isValid(), "Entity is not valid.");
+      ecs->erase<C>(handle);
+    }
 
-    template <typename C> void removeComponent() const { ecs->remove<C>(handle); }
+    template <typename C> void removeComponent() const {
+      ECS_ASSERT(ecs != nullptr, "Entity is not associated with any ECS");
+      ECS_ASSERT(handle != INVALID_ENTITY_HANDLE, "Entity is not valid");
+      ecs->remove<C>(handle);
+    }
 
-    template <typename... C> [[nodiscard]] bool hasAllComponents() const { return ecs->all_of<C...>(handle); }
+    template <typename... C> [[nodiscard]] bool hasAllComponents() const {
+      ECS_ASSERT(isValid(), "Entity is not valid.");
+      return ecs->all_of<C...>(handle);
+    }
 
-    template <typename... C> [[nodiscard]] bool hasAnyComponent() const { return ecs->any_of<C...>(handle); }
+    template <typename... C> [[nodiscard]] bool hasAnyComponent() const {
+      ECS_ASSERT(isValid(), "Entity is not valid.");
+      return ecs->any_of<C...>(handle);
+    }
 
     template <typename... C> [[nodiscard]] decltype(auto) getComponents() const {
       ECS_ASSERT(hasAllComponents<C...>(), "Entity does not have the requested component");

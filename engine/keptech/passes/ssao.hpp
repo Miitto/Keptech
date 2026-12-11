@@ -1,6 +1,7 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
+#include "keptech/passes/computeBlur.hpp"
 #include "keptech/rhi/pipeline.hpp"
 
 namespace kt {
@@ -25,7 +26,7 @@ namespace kt {
     void debugUi(RenderGraph& graph) final;
 
   private:
-    float power = 2.f;
+    float power = 6.f;
     float radius = 0.5f;
     rhi::Pipeline pipeline;
   };
@@ -59,6 +60,6 @@ namespace kt {
 
   private:
     SsaoNoisyPass noisyPass;
-    SsaoBlurPass blurPass;
+    ComputeBlurPass blurPass;
   };
 } // namespace kt

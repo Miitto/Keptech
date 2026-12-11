@@ -107,20 +107,20 @@ int main() {
         if (event.key.repeat)
           break;
         uint32_t key = event.key.key;
-        input.registerKeyPress(key);
+        input.registerKeyPress(static_cast<Key>(key));
       } break;
       case SDL_EVENT_KEY_UP: {
         if (event.key.repeat)
           break;
         uint32_t key = event.key.key;
-        input.registerKeyRelease(key);
+        input.registerKeyRelease(static_cast<Key>(key));
       } break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        uint32_t button = event.button.button;
+        uint8_t button = event.button.button;
         input.registerMouseButtonPress(button);
       } break;
       case SDL_EVENT_MOUSE_BUTTON_UP: {
-        uint32_t button = event.button.button;
+        uint8_t button = event.button.button;
         input.registerMouseButtonRelease(button);
       } break;
       default: {

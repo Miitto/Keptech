@@ -10,4 +10,5 @@ namespace kt::rhi {
   Bitflag<ImageUsage> ImageBase::getUsage() const { return usage; }
   void ImageBase::setTextureIndex(TextureHandle index) { textureHandle = index; }
   TextureHandle ImageBase::getTextureHandle() const { return textureHandle; }
+  Bitflag<ImageCreateFlags> ImageBase::getFlags() const { return _flags; }
 } // namespace kt::rhi

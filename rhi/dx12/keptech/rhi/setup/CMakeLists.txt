@@ -14,6 +14,8 @@ compile_shader(Keptech_RHI
   LINK PRIVATE
   SOURCES
     blit
+    compressToBC6HUF
+    compressToBC6HUFCube
     cubeFromEquirectangular
     convoluteIrradiance
     preFilterEnvMap
