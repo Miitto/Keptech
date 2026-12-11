@@ -9,8 +9,8 @@ namespace kt::cameras {
   class OrbitCameraController : public CameraController {
   public:
     OrbitCameraController() = default;
-    OrbitCameraController(ecs::Entity entity, int panButton = 2, bool sizeToWindow = false)
-        : CameraController(entity), panButton(panButton), sizeToWindow(sizeToWindow) {}
+    OrbitCameraController(ecs::Entity entity, int panButton = 2, bool sizeToWindow = false, bool syncWindowAspect = true)
+        : CameraController(entity), panButton(panButton), sizeToWindow(sizeToWindow), syncWindowAspect(syncWindowAspect) {}
 
     float& getSensitivity() { return sens; }
     int& getPanButton() { return panButton; }
@@ -24,12 +24,13 @@ namespace kt::cameras {
 
       auto& input = Input::get();
 
-      if (sizeToWindow)
+      if (sizeToWindow) {
         if (ed.dispatch<WindowResizeEvent>([&, this](WindowResizeEvent& e) {
-              onViewportResize(e.size);
+              onViewportResize(e.size, syncWindowAspect);
               return Propagation::Bubble;
             }))
           return false; // Even though we did work, window resizing is kinda important so keep it going.
+      }
 
       if (ed.dispatch<MouseButtonPressEvent>([this](MouseButtonPressEvent& e) {
             if (e.button == panButton) {
@@ -99,5 +100,6 @@ namespace kt::cameras {
     float yaw = 180; // Start looking down -Z, so camera is +Z from target
     float pitch = 0;
     bool sizeToWindow = false;
+    bool syncWindowAspect = true;
   };
 } // namespace kt::cameras

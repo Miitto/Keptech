@@ -10,8 +10,8 @@ namespace kt::cameras {
   class FreeCameraController : public CameraController {
   public:
     FreeCameraController() = default;
-    FreeCameraController(ecs::Entity entity, u8 controlButton = 3, bool sizeToWindow = false)
-        : CameraController(entity), controlButton(controlButton), sizeToWindow(sizeToWindow) {}
+    FreeCameraController(ecs::Entity entity, u8 controlButton = 3, bool sizeToWindow = false, bool syncWindowAspect = true)
+        : CameraController(entity), controlButton(controlButton), sizeToWindow(sizeToWindow), syncWindowAspect(syncWindowAspect) {}
 
     float& getSensitivity() { return sens; }
     u8& getPanButton() { return controlButton; }
@@ -24,12 +24,12 @@ namespace kt::cameras {
       EventDispatcher ed{event};
 
       if (sizeToWindow) {
+        if (ed.dispatch<WindowResizeEvent>([&, this](WindowResizeEvent& e) {
+              onViewportResize(e.size, syncWindowAspect);
+              return Propagation::Bubble;
+            }))
+          return false; // Even though we did work, window resizing is kinda important so keep it going.
       }
-      if (ed.dispatch<WindowResizeEvent>([&, this](WindowResizeEvent& e) {
-            onViewportResize(e.size);
-            return Propagation::Bubble;
-          }))
-        return false; // Even though we did work, window resizing is kinda important so keep it going.
 
       auto& camTransform = cameraEntity.getComponents<kt::components::Transform>();
 
@@ -127,5 +127,6 @@ namespace kt::cameras {
     u8 controlButton = 3;
     float sens = 1.f;
     bool sizeToWindow = false;
+    bool syncWindowAspect = true;
   };
 } // namespace kt::cameras

@@ -109,7 +109,7 @@ public:
     auto& camComp =
         camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
                                                     kt::components::Camera::Params::Perspective{
-                                                        .fovY = glm::radians(90.f),
+                                                        .fovY = glm::radians(60.f),
                                                     });
     // Size the camera to the window size so that the aspect ratio is correct.
     // The camera uniforms also contain this viewport size for convinience.
