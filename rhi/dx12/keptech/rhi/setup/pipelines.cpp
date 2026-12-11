@@ -5,7 +5,6 @@
 #include "shaders/keptech/rhi/compressToBC6HUFCube.h"
 #include "shaders/keptech/rhi/convoluteIrradiance.h"
 #include "shaders/keptech/rhi/cubeFromEquirectangular.h"
-#include "shaders/keptech/rhi/generateBC6HUFloatMips.h"
 #include "shaders/keptech/rhi/generateMips.h"
 #include "shaders/keptech/rhi/preFilterEnvMap.h"
 
