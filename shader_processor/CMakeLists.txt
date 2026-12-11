@@ -42,6 +42,9 @@ target_sources(keptech_shader_processor
   PRIVATE
     keptech/shader_processor/shader_processor.cpp
     keptech/shader_processor/shader-logger.cpp
+    keptech/shader_processor/reflection.cpp
+    keptech/shader_processor/slangFormatting.cpp
+    keptech/shader_processor/conversions.cpp
 )
 
 target_link_libraries(keptech_shader_processor

@@ -5,8 +5,9 @@ target_sources(Keptech_RHI
     setup.cpp
 )
 
-compile_shader(Keptech_RHI
-  NAMESPACE shaders::kt
+batch_shaders(Keptech_RHI
+  NAMESPACE
+    shaders::kt
   BASE_DIR
     ${CMAKE_SOURCE_DIR}/shaders
   OUTPUT_DIR

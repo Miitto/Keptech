@@ -1,7 +1,7 @@
 #include "shader_processor.hpp"
 
 #include "keptech/shaders/shader.hpp"
-#include "paramProcessing.hpp"
+#include "reflection.hpp"
 #include "shader-logger.hpp"
 #include <algorithm>
 #include <array>
@@ -141,13 +141,11 @@ namespace kt::shader_processor {
     }
   }
 
-  Return<slang::IModule*> CompilerSession::loadModule(const char* moduleName, const std::string& source, const char* path) {
+  Return<slang::IModule*> CompilerSession::loadModule(const char* path) {
     Slang::ComPtr<slang::IBlob> diagBlob;
-    auto mod = session->loadModuleFromSourceString(moduleName, path, source.c_str(), diagBlob.writeRef());
+    auto mod = session->loadModule(path, diagBlob.writeRef());
 
-    if (mod) {
-      loadedModules.emplace_back(mod);
-    } else {
+    if (!mod) {
       std::string errorMsg =
           diagBlob ? std::string(static_cast<const char*>(diagBlob->getBufferPointer()), diagBlob->getBufferSize()) : "Unknown error";
       throw std::runtime_error("Failed to load module: " + errorMsg);
@@ -155,20 +153,39 @@ namespace kt::shader_processor {
     return {.value = mod, .diagnostics = diagBlob};
   }
 
-  Return<Program> CompilerSession::link() {
-    std::vector<slang::IComponentType*> modules;
-    modules.reserve(loadedModules.size());
-    for (const auto& mod : loadedModules) {
-      modules.push_back(mod.get());
+  Return<slang::IModule*> CompilerSession::loadModuleFromSource(const char* moduleName, const std::string& source, const char* path) {
+    Slang::ComPtr<slang::IBlob> diagBlob;
+    auto mod = session->loadModuleFromSourceString(moduleName, path, source.c_str(), diagBlob.writeRef());
+
+    if (mod) {
+      std::string errorMsg =
+          diagBlob ? std::string(static_cast<const char*>(diagBlob->getBufferPointer()), diagBlob->getBufferSize()) : "Unknown error";
+      throw std::runtime_error("Failed to load module: " + errorMsg);
+    }
+    return {.value = mod, .diagnostics = diagBlob};
+  }
+
+  Return<Program> CompilerSession::link(slang::IModule* module) { return link(std::span<slang::IModule*>(&module, 1)); }
+
+  Return<Program> CompilerSession::link(std::span<slang::IModule*> mods) {
+    std::vector<slang::IComponentType*> modules{};
+    modules.reserve(mods.size() + 1);
+    for (const auto& mod : mods) {
+      if (mod) {
+        modules.push_back(mod);
+      }
     }
 
     std::vector<Slang::ComPtr<slang::IEntryPoint>> entryPoints;
-    for (const auto& mod : loadedModules) {
+    for (const auto& mod : mods) {
+      if (!mod) {
+        continue;
+      }
       auto entryPointCount = mod->getDefinedEntryPointCount();
 
-      for (int32_t i = 0; i < entryPointCount; ++i) {
+      for (int32_t j = 0; j < entryPointCount; ++j) {
         Slang::ComPtr<slang::IEntryPoint> entryPoint;
-        auto res = mod->getDefinedEntryPoint(i, entryPoint.writeRef());
+        auto res = mod->getDefinedEntryPoint(j, entryPoint.writeRef());
         if (res != SLANG_OK) {
           throw std::runtime_error(fmt::format("Failed to get entry point from module: {}", res));
         }

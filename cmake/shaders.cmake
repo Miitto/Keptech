@@ -1,25 +1,19 @@
-set(KT_SHADERS "${KT_SHADER_DIR}/lib/camera.slang" "${KT_SHADER_DIR}/lib/keptech.slang")
-
 set(KT_SHADER_OPT_LEVELS "0" "1" "3")
 set(KT_SHADER_OPT_LEVEL_DEBUG "0" CACHE STRING "Optimization level for shader compilation in Debug mode")
 set(KT_SHADER_OPT_LEVEL_RELEASE "3" CACHE STRING "Optimization level for shader compilation in Release mode")
 
-function(compile_shader target)
+function(batch_shaders target)
   set(SINGLEVALUE NAMESPACE BASE_DIR OUTPUT_DIR LINK)
   set(MULTIVALUE SOURCES INCLUDES)
   cmake_parse_arguments(PARSE_ARGV 0 arg "" "${SINGLEVALUE}" "${MULTIVALUE}")
+
+  message(STATUS "KT_PRECOMPILED_LIB_PATH: ${KT_PRECOMPILED_LIB_PATH}")
 
   if(arg_BASE_DIR)
     set(BASE_DIR ${arg_BASE_DIR})
   else()
     set(BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
   endif()
-
-  set(INCLUDED_FILES "${KT_SHADERS}")
-
-  foreach(file ${arg_INCLUDES})
-    list(APPEND INCLUDED_FILES include/${file}.slang)
-  endforeach()
 
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/shaders)
 
@@ -36,24 +30,27 @@ function(compile_shader target)
       set(OUT_SOURCE ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${source}.cpp)
     endif()
 
-    add_custom_command(
-      OUTPUT ${OUT_HEADER} ${OUT_SOURCE}
-      DEPENDS ${IN_FILE} ${KT_LIB_SHADER_FILES} Keptech_shader_embedder
-      COMMAND Keptech_shader_embedder ${source} ${arg_NAMESPACE} ${IN_FILE} ${OUT_HEADER} ${OUT_SOURCE}
-      $<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>>
-      $<$<CONFIG:Debug,RelWithDebInfo>:d>
-      COMMENT "Compiling shader [$<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>] [$<$<CONFIG:Debug,RelWithDebInfo>:d] ${IN_FILE} -> ${OUT_HEADER}"
-      VERBATIM
-    )
-
     list(APPEND OUT_HEADERS ${OUT_HEADER})
     list(APPEND OUT_SOURCES ${OUT_SOURCE})
   endforeach()
 
+  add_custom_command(
+    OUTPUT ${OUT_HEADERS} ${OUT_SOURCES}
+    DEPENDS ${IN_FILE} Keptech_shader_lib Keptech_shader_embedder
+    COMMAND Keptech_shader_embedder --batch
+    $<$<CONFIG:Debug>:-O${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:-O${KT_SHADER_OPT_LEVEL_RELEASE}>
+    $<$<CONFIG:Debug,RelWithDebInfo>:-d>
+    ${arg_NAMESPACE} ${BASE_DIR} ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${arg_OUTPUT_DIR}/ ${arg_SOURCES}
+    COMMENT "Compiling shader [$<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>] [$<$<CONFIG:Debug,RelWithDebInfo>:d] ${IN_FILE} -> ${OUT_HEADER}"
+    VERBATIM
+  )
+
   set_source_files_properties(${OUT_HEADERS} ${OUT_SOURCES} PROPERTIES GENERATED TRUE)
 
-  add_library(${target}_shaders)
-  target_link_libraries(${target}_shaders PUBLIC keptech::shaders)
+  if (NOT TARGET ${target}_shaders)
+    add_library(${target}_shaders)
+    target_link_libraries(${target}_shaders PUBLIC keptech::shaders)
+  endif()
 
   target_sources(${target}_shaders PUBLIC FILE_SET HEADERS BASE_DIRS "${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen" FILES ${OUT_HEADERS} PRIVATE ${OUT_SOURCES})
 

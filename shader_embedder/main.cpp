@@ -10,16 +10,6 @@
 
 using namespace kt::shader_processor;
 
-enum CliPos : uint8_t {
-  POS_VAR_NAME = 1,
-  POS_NAMESPACE,
-  POS_INPUT_FILE,
-  POS_OUTPUT_HEADER,
-  POS_OUTPUT_SOURCE,
-  POS_OPT_LEVEL,
-  POS_DEBUG_INFO,
-};
-
 void writeCode(std::ofstream& file, const kt::shaders::Shader& shader) {
   file << "    .code = {\n";
   for (size_t i = 0; i < shader.code.size(); ++i) {
@@ -115,124 +105,16 @@ void writeResources(std::ofstream& file, const kt::shaders::Resources& resources
   file << "            }}},\n";
 }
 
-int main(int argc, char** argv) {
-  if (argc < 6 || argc > 8) {
-    SHDR_ERROR("Usage: shader_embedder <var_name> <namespace> <input_file> <output_header> <output_source> "
-               "[optimization_level (0|1|3)] [debug_info d]\n");
-    spdlog::shutdown();
-    return 1;
-  }
-
-  const char* name = argv[POS_VAR_NAME];
-  const char* ns = argv[POS_NAMESPACE];
-  const char* inputFile = argv[POS_INPUT_FILE];
-  const char* outputHeader = argv[POS_OUTPUT_HEADER];
-  const char* outputSource = argv[POS_OUTPUT_SOURCE];
-
-  std::filesystem::path inputPath(inputFile);
-
-  if (!std::filesystem::exists(inputPath)) {
-    SHDR_ERROR("Input file does not exist: {}", inputFile);
-    spdlog::shutdown();
-    return 2;
-  }
-
-  kt::shader_processor::init();
-
-  SessionConfig config;
-  if (argc > POS_OPT_LEVEL) {
-    switch (argv[POS_OPT_LEVEL][0]) {
-    case '0':
-      config.optimizationLevel = OptimizationLevel::None;
-      break;
-    case '1':
-      config.optimizationLevel = OptimizationLevel::Basic;
-      break;
-    case '3':
-      config.optimizationLevel = OptimizationLevel::Aggressive;
-      break;
-    default:
-      break;
-    }
-  }
-
-  auto inputFolder = inputPath.parent_path();
-  config.includePaths.push_back(inputFolder.string());
-
-  if (argc > POS_DEBUG_INFO) {
-    config.debugInfo = argv[POS_DEBUG_INFO][0] == 'd';
-  }
-
-  CompilerSession session(config);
-
-  std::ifstream inputStream(inputFile);
-
-  auto size = std::filesystem::file_size(inputFile);
-  std::string source(size, '\0');
-  inputStream.read(source.data(), static_cast<std::streamsize>(size));
-
-  try {
-    auto [inputModule, inputDiag] = session.loadModule(name, source);
-    if (inputDiag)
-      SHDR_WARN("Input diagnostic: {}\n", (char*)inputDiag->getBufferPointer());
-    if (!inputModule) {
-      SHDR_ERROR("Failed to load input module.\n");
-      spdlog::shutdown();
-      return 3;
-    }
-  } catch (const std::exception& e) {
-    SHDR_ERROR("Shader load error: {}\n", e.what());
-    spdlog::shutdown();
-    return 4;
-  }
-
-  auto link = [&]() -> std::expected<Program, int> {
-    try {
-      auto [program, diag] = session.link();
-      if (diag)
-        SHDR_WARN("Link diagnostic: {}\n", (char*)diag->getBufferPointer());
-      if (!program.valid()) {
-        SHDR_ERROR("Failed to link program.\n");
-        return std::unexpected(5);
-      }
-
-      return program;
-    } catch (const std::exception& e) {
-      SHDR_ERROR("Shader link error: {}\n", e.what());
-      return std::unexpected(6);
-    };
-  };
-
-  auto programRes = link();
-  if (!programRes) {
-    spdlog::shutdown();
-    return programRes.error();
-  }
-  auto& program = programRes.value();
-
-  auto res = program.toShader(name, inputFile);
-  if (!res) {
-    SHDR_ERROR("Failed to convert program to shader: {}\n", res.error());
-    spdlog::shutdown();
-    return 7;
-  }
-
-  auto& [shader, shaderDiag] = res.value();
-
-  if (shaderDiag) {
-    SHDR_WARN("Shader diagnostic: {}\n", (char*)shaderDiag->getBufferPointer());
-  }
-
-  shader.file = inputFile;
-
-  std::ofstream outHeader(outputHeader);
-  std::ofstream outSource(outputSource);
+void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::path source, std::string name,
+                const kt::shaders::Shader& shader) {
+  std::ofstream outHeader(header);
+  std::ofstream outSource(source);
 
   outHeader << "#pragma once\n\n#include <keptech/shaders/shader.hpp>\n";
   outHeader << "namespace " << ns << " {\n    extern const ::kt::shaders::Shader " << name << ";\n}\n";
 
-  outSource << "#include \"" << std::filesystem::path(outputHeader).filename().string() << "\"\n\n";
-  outSource << "namespace " << ns << "{\n    const ::kt::shaders::Shader " << name << "{ .file = \"" << inputFile << "\",\n";
+  outSource << "#include \"" << header.filename().string() << "\"\n\n";
+  outSource << "namespace " << ns << "{\n    const ::kt::shaders::Shader " << name << "{ .file = \"" << shader.file << "\",\n";
 
   writeCode(outSource, shader);
 
@@ -248,6 +130,170 @@ int main(int argc, char** argv) {
   writeResources(outSource, shader.info.globalResources);
 
   outSource << "}\n};\n}";
+}
+
+void printBatchUsage() {
+  SHDR_INFO("Batch mode usage: shadder_embedder --batch [-d] [-O<opt level>] <namespace> <working directory> <output directory> <shader "
+            "files...>");
+  SHDR_INFO("  -d: Enable debug info");
+  SHDR_INFO("  -O<opt level>: Set optimization level. <opt level> is a number from 0 to 3. Default is 0 for Debug builds and 3 for Release "
+            "builds.");
+  SHDR_INFO("  <namespace>: The namespace to use for the generated shader code. Set to :: for global namespace.");
+  SHDR_INFO("  <working directory>: The directory containing the shader files.");
+  SHDR_INFO("  <output directory>: The directory where the generated shader code will be placed.");
+  SHDR_INFO("  <shader files...>: The shader files to compile. These should be relative to the working directory. If the files have no "
+            "extension, .slang will be appended.");
+}
+
+int runBatch(int argc, char** argv) {
+  SessionConfig config{};
+
+  uint32_t argOffset = 2;
+
+  while (argOffset < argc && argv[argOffset][0] == '-') {
+    if (argv[argOffset][1] == 'd') {
+      config.debugInfo = true;
+    } else if (argv[argOffset][1] == 'O' || argv[argOffset][1] == 'o') {
+      uint32_t optimizationLevelNum = argv[argOffset][2] - '0';
+      switch (optimizationLevelNum) {
+      case 0:
+        config.optimizationLevel = OptimizationLevel::None;
+        break;
+      case 1:
+        config.optimizationLevel = OptimizationLevel::Basic;
+        break;
+      case 2:
+      case 3:
+        config.optimizationLevel = OptimizationLevel::Aggressive;
+        break;
+      default:
+        SHDR_ERROR("Invalid optimization level: {}. Must be 0, 1, 2, or 3.", argv[argOffset][2]);
+        printBatchUsage();
+        spdlog::shutdown();
+        return 1;
+      }
+    } else {
+      SHDR_ERROR("Unknown option: {}", argv[argOffset]);
+      printBatchUsage();
+      spdlog::shutdown();
+      return 1;
+    }
+    ++argOffset;
+  }
+
+  if (argc - argOffset < 4) {
+    SHDR_ERROR("Insufficient arguments for batch mode.");
+    printBatchUsage();
+    spdlog::shutdown();
+    return 1;
+  }
+
+  const char* ns = argv[argOffset++];
+  std::filesystem::path workingDir = argv[argOffset++];
+  std::filesystem::path outputDir = argv[argOffset++];
+
+  config.includePaths.push_back(workingDir.string());
+
+  CompilerSession session(config);
+
+  while (argOffset < argc) {
+    const char* shaderFile = argv[argOffset++];
+    std::filesystem::path shaderFilePath(shaderFile);
+    if (shaderFilePath.extension().empty()) {
+      shaderFilePath.replace_extension(".slang");
+    }
+
+    auto fileName = shaderFilePath.filename().string();
+
+    std::filesystem::path inputPath = workingDir / shaderFilePath;
+    if (!std::filesystem::exists(inputPath)) {
+      SHDR_ERROR("Input file does not exist: {}", inputPath.string());
+      spdlog::shutdown();
+      return 1;
+    }
+
+    std::filesystem::path outputHeader = (outputDir / std::filesystem::path(fileName).stem()).replace_extension("hpp");
+    std::filesystem::path outputSource = (outputDir / std::filesystem::path(fileName).stem()).replace_extension("cpp");
+
+    Slang::ComPtr<slang::IModule> inputModule;
+    try {
+      auto [inputMod, inputDiag] = session.loadModule(inputPath.string().c_str());
+      if (inputDiag)
+        SHDR_WARN("Input diagnostic: {}\n", (char*)inputDiag->getBufferPointer());
+      if (!inputMod) {
+        SHDR_ERROR("Failed to load input module.\n");
+        spdlog::shutdown();
+        return 3;
+      }
+      inputModule = inputMod;
+    } catch (const std::exception& e) {
+      SHDR_ERROR("Shader load error: {}\n", e.what());
+      spdlog::shutdown();
+      return 4;
+    }
+
+    auto link = [&]() -> std::expected<Program, int> {
+      try {
+        auto [program, diag] = session.link(inputModule);
+        if (diag)
+          SHDR_WARN("Link diagnostic: {}\n", (char*)diag->getBufferPointer());
+        if (!program.valid()) {
+          SHDR_ERROR("Failed to link program.\n");
+          return std::unexpected(5);
+        }
+
+        return program;
+      } catch (const std::exception& e) {
+        SHDR_ERROR("Shader link error: {}\n", e.what());
+        return std::unexpected(6);
+      };
+    };
+
+    auto programRes = link();
+    if (!programRes) {
+      spdlog::shutdown();
+      return programRes.error();
+    }
+    auto& program = programRes.value();
+
+    auto res = program.toShader(fileName.c_str(), inputPath.string().c_str());
+    if (!res) {
+      SHDR_ERROR("Failed to convert program to shader: {}\n", res.error());
+      spdlog::shutdown();
+      return 7;
+    }
+
+    auto& [shader, shaderDiag] = res.value();
+
+    if (shaderDiag) {
+      SHDR_WARN("Shader diagnostic: {}\n", (char*)shaderDiag->getBufferPointer());
+    }
+
+    shader.file = inputPath.generic_string();
+
+    writeFiles(ns, outputHeader, outputSource, std::filesystem::path(fileName).stem().string(), shader);
+  }
 
   return 0;
+}
+
+int main(int argc, char** argv) {
+  if (argc == 0) {
+    SHDR_INFO("Shader Embedder - Keptech\n");
+    printBatchUsage();
+    spdlog::shutdown();
+    return 1;
+  }
+
+  kt::shader_processor::init();
+
+  bool isBatchMode = false;
+
+  if (strncmp(argv[1], "--batch", 7) == 0) {
+    return runBatch(argc, argv);
+  }
+
+  SHDR_CRITICAL("No mode specified. Use --batch for batch mode.");
+  printBatchUsage();
+  return 1;
 }

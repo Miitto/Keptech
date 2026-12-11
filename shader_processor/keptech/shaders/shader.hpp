@@ -8,7 +8,7 @@
 namespace kt::shaders {
 
   struct Shader {
-    const char* file = nullptr;
+    std::string file{};
 #ifdef KT_VULKAN
     std::vector<uint8_t> code;
 #elif defined(KT_DX12)
