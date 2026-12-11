@@ -10,6 +10,7 @@
 namespace kt {
   struct GpuObject {
     glm::mat4 modelMatrix;
+    glm::mat4 prevModelMatrix;
     uint32_t meshIndex;
     uint32_t materialIndex;
   };
@@ -32,11 +33,20 @@ namespace kt {
 
     void setEnvironmentMap(EnvMap e) { envMap = std::move(e); }
 
+    float haltonSequence(int index, int base);
+    void calcJitter();
+
   private:
     size_t camIndex = 0;
     size_t objectsIndex = 0;
     Vec<Object> objects{};
     maths::Frustum cameraFrustum{};
     EnvMap envMap{};
+    glm::vec2 jitter{}; // Jitter[0] = x, Jitter[1] = y
+    glm::uvec2 screenSize{};
+    int jitterIndex = 0;
+    int jitterSequenceLength = 8;
+
+
   };
 } // namespace kt

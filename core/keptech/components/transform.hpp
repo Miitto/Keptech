@@ -32,6 +32,7 @@ namespace kt::components {
     [[nodiscard]] uint32_t getDepth() const;
     [[nodiscard]] const maths::Transform& getLocal() const;
     [[nodiscard]] const glm::mat4& getGlobal() const;
+    [[nodiscard]] const glm::mat4& getPrevGlobal() const;
 
     maths::Transform& getLocalMut();
 
@@ -47,6 +48,7 @@ namespace kt::components {
 
     maths::Transform local{};
     glm::mat4 global{};
+    glm::mat4 prevGlobal{};
     ecs::Entity parent = ecs::Entity{};
     Vec<ecs::Entity> children{};
     uint32_t depth = 0;

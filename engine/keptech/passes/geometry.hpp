@@ -24,6 +24,7 @@ namespace kt {
     size_t normalIndex = 0;
     size_t materialIndex = 0;
     size_t emissiveIndex = 0;
+    size_t motionIndex = 0;
     size_t depthIndex = 0;
     size_t drawCommandsIndex = 0;
 
@@ -32,6 +33,7 @@ namespace kt {
 
     const Vec<Object>* writtenObjects = nullptr;
     const maths::Frustum* cameraFrustum = nullptr;
+    //const glm::vec2* jitter = nullptr;
     uint32_t drawCommandCount = 0;
 
     rhi::Pipeline pipeline;

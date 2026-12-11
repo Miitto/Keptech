@@ -21,10 +21,32 @@ namespace kt {
 
     graph.setUserData("kt::data::writtenObjects", &objects);
     graph.setUserData("kt::data::cameraFrustum", &cameraFrustum);
+    graph.setUserData("kt::data::jitter", &jitter);
+    screenSize = graph.getSwapchainSize();
+  }
+
+  float DataPass::haltonSequence(int index, int base) {
+    float result = 0.0f;
+    float f = 1.0f;
+    int i = index;
+    while (i > 0) {
+      f /= base;
+      result += f * (i % base);
+      i /= base;
+    }
+    return result;
+  }
+
+  void DataPass::calcJitter() {
+    jitter[0] = (haltonSequence(jitterIndex, 2) - 0.5f)* 2.0f/screenSize.x;
+    jitter[1] = (haltonSequence(jitterIndex, 3) - 0.5f)* 2.0f/screenSize.y;  
+    jitterIndex = (jitterIndex + 1) % jitterSequenceLength; // Cycle through the first 8 values of the Halton sequence
   }
 
   void DataPass::prepare(RenderGraph& graph) {
     KT_PROFILE_FUNCTION
+
+   calcJitter();
 
     auto& scene = Scene::active();
     auto view = scene.view<Mesh, components::Material, components::Transform>();
@@ -36,6 +58,7 @@ namespace kt {
       for (auto [idxI, submesh] : mesh.getSubmeshes() | std::views::enumerate) {
         size_t idx = static_cast<size_t>(idxI);
         gpuObjects.push_back({.modelMatrix = transform.getGlobal(),
+                            .prevModelMatrix = transform.getPrevGlobal(),
                               .meshIndex = submesh.id,
                               .materialIndex = material.size() > idx ? material[idx].id : submesh.defaultMaterial.id});
         auto s = submesh;
@@ -43,7 +66,7 @@ namespace kt {
         objects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
       }
     }
-
+   // std::cout << "Jitter x: " << jitter.x << ", Jitter y: " << jitter.y << std::endl;
     components::Camera::Uniforms camUniforms{};
     auto cam = scene.getActiveCamera();
     auto [camT, camC] = cam.getComponents<components::Transform, components::Camera>();
@@ -51,13 +74,15 @@ namespace kt {
     camUniforms.viewMatrix = glm::inverse(camUniforms.invViewMatrix);
     camC.recalculateProjectionMatrix();
     camUniforms.projectionMatrix = camC.getProjectionMatrix();
+    //camUniforms.projectionMatrix[2][0] += jitter.x; // Jitter projection matrix for TAA
+    //camUniforms.projectionMatrix[2][1] += jitter.y;
     camUniforms.invProjectionMatrix = glm::inverse(camUniforms.projectionMatrix);
     camUniforms.viewProjectionMatrix = camUniforms.projectionMatrix * camUniforms.viewMatrix;
     camUniforms.invViewProjectionMatrix = glm::inverse(camUniforms.viewProjectionMatrix);
     camUniforms.envMapIndex = envMap.getEnvMap().getTextureHandle();
     camUniforms.envMapIrrIndex = envMap.getEnvMapIrr().getTextureHandle();
     camUniforms.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureHandle();
-
+    camUniforms.jitter = jitter;
     camUniforms.frustum = maths::Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
 
     cameraFrustum = camUniforms.frustum;
