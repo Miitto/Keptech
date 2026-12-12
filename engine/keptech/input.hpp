@@ -170,7 +170,7 @@ namespace kt {
     ClearAgain = SDLK_CLEARAGAIN,
     Crsel = SDLK_CRSEL,
     Exsel = SDLK_EXSEL,
-    Front = SDLK_FRONT,
+    //Front = SDLK_FRONT,
     Kp00 = SDLK_KP_00,
     Kp000 = SDLK_KP_000,
     ThousandsSeparator = SDLK_THOUSANDSSEPARATOR,
