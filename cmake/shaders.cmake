@@ -17,6 +17,7 @@ function(batch_shaders target)
 
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/shaders)
 
+  set(IN_FILES "")
   set(OUT_HEADERS "")
   set(OUT_SOURCES "")
 
@@ -32,11 +33,12 @@ function(batch_shaders target)
 
     list(APPEND OUT_HEADERS ${OUT_HEADER})
     list(APPEND OUT_SOURCES ${OUT_SOURCE})
+    list(APPEND IN_FILES ${IN_FILE})
   endforeach()
 
   add_custom_command(
     OUTPUT ${OUT_HEADERS} ${OUT_SOURCES}
-    DEPENDS ${IN_FILE} Keptech_shader_lib Keptech_shader_embedder
+    DEPENDS ${IN_FILES} Keptech_shader_lib Keptech_shader_embedder
     COMMAND Keptech_shader_embedder --batch
     $<$<CONFIG:Debug>:-O${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:-O${KT_SHADER_OPT_LEVEL_RELEASE}>
     $<$<CONFIG:Debug,RelWithDebInfo>:-d>
