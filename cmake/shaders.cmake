@@ -43,7 +43,6 @@ function(batch_shaders target)
     $<$<CONFIG:Debug>:-O${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:-O${KT_SHADER_OPT_LEVEL_RELEASE}>
     $<$<CONFIG:Debug,RelWithDebInfo>:-d>
     ${arg_NAMESPACE} ${BASE_DIR} ${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen/shaders/${arg_OUTPUT_DIR}/ ${arg_SOURCES}
-    COMMENT "Compiling shader [$<$<CONFIG:Debug>:${KT_SHADER_OPT_LEVEL_DEBUG}>$<$<CONFIG:RelWithDebInfo,Release,Profile>:${KT_SHADER_OPT_LEVEL_RELEASE}>] [$<$<CONFIG:Debug,RelWithDebInfo>:d] ${IN_FILE} -> ${OUT_HEADER}"
     VERBATIM
   )
 

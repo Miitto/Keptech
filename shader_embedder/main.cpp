@@ -215,6 +215,15 @@ int runBatch(int argc, char** argv) {
     std::filesystem::path outputHeader = (outputDir / std::filesystem::path(fileName).stem()).replace_extension("hpp");
     std::filesystem::path outputSource = (outputDir / std::filesystem::path(fileName).stem()).replace_extension("cpp");
 
+    auto inputTimestamp = std::filesystem::last_write_time(inputPath);
+    auto outputTimestamp =
+        std::filesystem::exists(outputHeader) ? std::filesystem::last_write_time(outputHeader) : std::filesystem::file_time_type::min();
+
+    if (outputTimestamp >= inputTimestamp) {
+      SHDR_INFO("Skipping {} as it is up to date.", shaderFile);
+      continue;
+    }
+
     Slang::ComPtr<slang::IModule> inputModule;
     try {
       auto [inputMod, inputDiag] = session.loadModule(inputPath.string().c_str());
