@@ -5,7 +5,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/pipeline.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/computeBlur.h"
+#include "shaders/keptech/computeBlur.hpp"
 
 namespace kt {
   rhi::Pipeline ComputeBlurPass::pipeline{};

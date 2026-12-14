@@ -12,7 +12,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/pointLight.h"
+#include "shaders/keptech/pointLight.hpp"
 
 namespace kt {
 

@@ -7,7 +7,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/colorGrade.h"
+#include "shaders/keptech/colorGrade.hpp"
 
 namespace kt {
 

@@ -45,8 +45,6 @@ namespace kt::shader_processor {
             .fieldOffsets[fmt::format("{}{}", fmt::join(offset.name, "."),
                                       variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
             shaders::FieldInfo{offset.value, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
-        SHDR_TRACE("Push constant {} has offset {} and size {}", fmt::join(offset.name, "."), offset.value,
-                   variableLayout->getTypeLayout()->getSize());
       }
     } else {
       auto bufferVar = accessPath.deepestBuffer->variableLayout;
@@ -116,7 +114,6 @@ namespace kt::shader_processor {
                                     });
 
       if (!varName.empty()) {
-        SHDR_TRACE("> {}{}{} has offset {}", fmt::join(bufName, "."), varName.empty() ? "" : ".", fmt::join(varName, "."), byteOffset);
         res.bufferInfo.fieldOffsets[fmt::format(
             "{}{}", fmt::join(name, "."), variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
             shaders::FieldInfo{byteOffset, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
@@ -227,17 +224,9 @@ namespace kt::shader_processor {
 
     case slang::TypeReflection::Kind::Array: {
       size_t count = typeLayout->getElementCount();
-      if (count == SLANG_UNBOUNDED_SIZE) {
-        SHDR_WARN("Array type {} is unbounded, using array size of 1 for resource layout", typeLayout->getType()->getName());
-        count = 1;
-      } else if (count == 0) {
-        SHDR_WARN("Array type {} has size 0, using array size of 1 for resource layout", typeLayout->getType()->getName());
-        count = 1;
-      } else if (count == SLANG_UNKNOWN_SIZE) {
-        SHDR_WARN("Array type {} has unknown size, using array size of 1 for resource layout", typeLayout->getType()->getName());
+      if (count == SLANG_UNBOUNDED_SIZE || count == SLANG_UNKNOWN_SIZE || count == 0) {
         count = 1;
       }
-      SHDR_DEBUG("Array type {} has {} elements", typeLayout->getType()->getName(), typeLayout->getElementCount());
       auto layout = typeLayout->getElementTypeLayout();
       for (uint32_t i = 0; i < count; ++i) {
         accessPath.leaf->arrayIndex = i;

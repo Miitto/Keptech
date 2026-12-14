@@ -7,8 +7,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/skybox.h"
-
+#include "shaders/keptech/skybox.hpp"
 
 namespace kt {
 

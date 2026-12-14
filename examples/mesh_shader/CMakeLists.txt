@@ -20,4 +20,6 @@ batch_shaders(mesh_shader_example
   LINK PRIVATE
   SOURCES
     mesh
+  IMPORTS
+    keptech
 )

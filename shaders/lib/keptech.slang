@@ -1,19 +1,19 @@
 module keptech;
 
-__include attribs;
-__include buffers;
-__include camera;
-__include formats;
-__include frustum;
-__include lighting;
-__include material;
-__include maths;
-__include mesh;
-__include packing;
-__include samplers;
-__include sphere;
-__include struct;
-__include vertex;
+__include kt.attribs;
+__include kt.buffers;
+__include kt.camera;
+__include kt.formats;
+__include kt.frustum;
+__include kt.lighting;
+__include kt.material;
+__include kt.maths;
+__include kt.mesh;
+__include kt.packing;
+__include kt.samplers;
+__include kt.sphere;
+__include kt.struct;
+__include kt.vertex;
 
 public namespace kt {
 

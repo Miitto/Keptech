@@ -141,9 +141,9 @@ namespace kt::shader_processor {
     }
   }
 
-  Return<slang::IModule*> CompilerSession::loadModule(const char* path) {
+  Return<slang::IModule*> CompilerSession::loadModule(const char* name) {
     Slang::ComPtr<slang::IBlob> diagBlob;
-    auto mod = session->loadModule(path, diagBlob.writeRef());
+    auto mod = session->loadModule(name, diagBlob.writeRef());
 
     if (!mod) {
       std::string errorMsg =
@@ -153,7 +153,19 @@ namespace kt::shader_processor {
     return {.value = mod, .diagnostics = diagBlob};
   }
 
-  Return<slang::IModule*> CompilerSession::loadModuleFromSource(const char* moduleName, const std::string& source, const char* path) {
+  Return<slang::IModule*> CompilerSession::loadModuleFromSource(const char* moduleName, const char* path) {
+    Slang::ComPtr<slang::IBlob> diagBlob;
+    auto mod = session->loadModuleFromSource(moduleName, path, nullptr, diagBlob.writeRef());
+
+    if (!mod) {
+      std::string errorMsg =
+          diagBlob ? std::string(static_cast<const char*>(diagBlob->getBufferPointer()), diagBlob->getBufferSize()) : "Unknown error";
+      throw std::runtime_error("Failed to load module: " + errorMsg);
+    }
+    return {.value = mod, .diagnostics = diagBlob};
+  }
+
+  Return<slang::IModule*> CompilerSession::loadModuleFromSourceString(const char* moduleName, const std::string& source, const char* path) {
     Slang::ComPtr<slang::IBlob> diagBlob;
     auto mod = session->loadModuleFromSourceString(moduleName, path, source.c_str(), diagBlob.writeRef());
 
@@ -371,6 +383,11 @@ namespace kt::shader_processor {
                 .name = name,
             },
     };
+
+    return Return<kt::shaders::Shader>{.value = std::move(shader), .diagnostics = std::move(diag)};
+  }
+
+  std::expected<void, std::string> Program::reflect(kt::shaders::Shader& shader) const {
     auto layout = program->getLayout();
 
     LayoutManager layoutManager{};
@@ -389,23 +406,6 @@ namespace kt::shader_processor {
     for (auto& buffer : shader.info.vertex.layout) {
       std::sort(buffer.layout.begin(), buffer.layout.end(), [](const auto& a, const auto& b) { return a.vIndex < b.vIndex; });
     }
-
-    auto printResources = [&](const shaders::Resources& resources, size_t indent) {
-      auto indentStr = std::string(indent, ' ');
-      if (resources.pushConstants.size > 0) {
-        SHDR_INFO("{}Push Constants: {}B", indentStr, resources.pushConstants.size);
-      }
-      for (size_t space = 0; space < resources.sets.size(); ++space) {
-        auto& resourceSet = resources.sets[space];
-        SHDR_INFO("{}Space {}: {} resources", indentStr, space, resourceSet.resources.size());
-        for (auto& resource : resourceSet.resources) {
-          SHDR_INFO("{}> Binding {}: {} ({})", indentStr, resource.binding, resource.name, resource.type);
-        }
-      }
-    };
-
-    SHDR_INFO("  Global Resources:");
-    printResources(shader.info.globalResources, 4);
 
     shader.stages.reserve(entryPointCount);
 
@@ -441,11 +441,8 @@ namespace kt::shader_processor {
       }
     }
 
-    SHDR_INFO("  Entry Points:");
     for (size_t i = 0; i < shader.info.entryPointResources.size(); ++i) {
       auto& resources = shader.info.entryPointResources[i];
-      SHDR_INFO("    {} \"{}\":", shader.stages[i].stage, shader.stages[i].name);
-      printResources(shader.info.entryPointResources[i], 6);
 
       auto stage = shader.stages[i].stage;
       switch (stage) {
@@ -464,6 +461,6 @@ namespace kt::shader_processor {
       }
     }
 
-    return Return<kt::shaders::Shader>{.value = std::move(shader), .diagnostics = std::move(diag)};
+    return {};
   }
 } // namespace kt::shader_processor

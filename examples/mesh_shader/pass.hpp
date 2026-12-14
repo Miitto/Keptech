@@ -6,7 +6,7 @@
 #include "keptech/passes/data.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "shaders/examples/mesh/mesh.h"
+#include "shaders/examples/mesh/mesh.hpp"
 #include <keptech/buffers.hpp>
 #include <keptech/core/kt-logger.hpp>
 #include <keptech/graph/graph.hpp>

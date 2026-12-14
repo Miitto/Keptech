@@ -10,7 +10,7 @@
 #include "keptech/rhi/drawCommands.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/geometry.h"
+#include "shaders/keptech/geometry.hpp"
 
 namespace kt {
 
@@ -84,7 +84,7 @@ namespace kt {
 
     writtenObjects = graph.getUserData<Vec<Object>>("kt::data::writtenObjects");
     cameraFrustum = graph.getUserData<maths::Frustum>("kt::data::cameraFrustum");
-    //jitter = graph.getUserData<glm::vec2>("kt::data::jitter");
+    // jitter = graph.getUserData<glm::vec2>("kt::data::jitter");
 
     KT_ASSERT(writtenObjects != nullptr,
               "Geometry pass requires a pointer to a vector of objects. Make sure that the DataPass is added "
