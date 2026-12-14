@@ -29,25 +29,23 @@ ParameterBlock<Buffers> buffers;
 ParameterBlock<kt::EngineBuffers> engineBuffers;
 
 float2 calcScreenSpaceVelocity(float3 worldPos, float3 prevWorldPos) {
-    // Need to calculate unjittered clip space position for current frame, and unjittered clip space position for previous frame, then take the difference.
+  // Need to calculate unjittered clip space position for current frame, and unjittered clip space position for previous frame, then take
+  // the difference.
 
-    float4x4 unjitteredProjection = buffers.camera.projection;
-    unjitteredProjection[2][0] -= buffers.camera.jitterOffset.x;
-    unjitteredProjection[2][1] -= buffers.camera.jitterOffset.y;
+  float4x4 unjitteredProjection = buffers.camera.projection;
+  unjitteredProjection[2][0] -= buffers.camera.jitterOffset.x;
+  unjitteredProjection[2][1] -= buffers.camera.jitterOffset.y;
 
-    float4 currentPos = mul(unjitteredProjection, mul(buffers.camera.view, float4(worldPos, 1.0)));
-    float4 prevPos = mul(unjitteredProjection, mul(buffers.camera.view, float4(prevWorldPos, 1.0)));
-    float2 currentNDC = currentPos.xy / currentPos.w;
-    float2 currentClip = currentNDC * 0.5 + 0.5; // Convert from NDC to screen space
+  float4 currentPos = mul(unjitteredProjection, mul(buffers.camera.view, float4(worldPos, 1.0)));
+  float4 prevPos = mul(unjitteredProjection, mul(buffers.camera.view, float4(prevWorldPos, 1.0)));
+  float2 currentNDC = currentPos.xy / currentPos.w;
+  float2 currentClip = currentNDC * 0.5 + 0.5; // Convert from NDC to screen space
 
-    float2 prevNDC = prevPos.xy / prevPos.w;
-    float2 prevClip = prevNDC * 0.5 + 0.5; // Convert from NDC to screen space
+  float2 prevNDC = prevPos.xy / prevPos.w;
+  float2 prevClip = prevNDC * 0.5 + 0.5; // Convert from NDC to screen space
 
-    return currentClip - prevClip;
+  return currentClip - prevClip;
 }
-
-
-
 
 [shader("vertex")]
 [topology(kt::PrimitiveTopology::TriangleList)]
@@ -122,8 +120,8 @@ kt::DeferredOutput frag(VertexOutput input) {
   output.normal.xyz = kt::Normal(worldNormal).pack();
 
   uint flags = 0;
-
   output.albedo.a = half(kt::packMaterialFlags(flags));
-  output.motion = float4(input.xVel, input.yVel, 0.f, 0.f);  //This is a stub. Actual output is difference in screenspace of object between this and last frame.
+
+  output.motion = float4(input.xVel, input.yVel, 0.f, 0.f);
   return output;
 }

@@ -19,7 +19,6 @@ namespace kt {
   constexpr rhi::ImageFormat materialFormat = rhi::ImageFormat::R8G8B8A8_UNORM;
   constexpr rhi::ImageFormat emissiveFormat = rhi::ImageFormat::R11G11B10_FLOAT;
   constexpr rhi::ImageFormat motionFormat = rhi::ImageFormat::R16G16B16A16_FLOAT;
-
   constexpr rhi::ImageFormat depthFormat = rhi::ImageFormat::D32_FLOAT;
 
   void GeometryPass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -58,6 +57,7 @@ namespace kt {
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
     emissiveIndex = graph.getImageIndex("kt::emissive");
+
     motionIndex = graph.getImageIndex("kt::motion");
     depthIndex = graph.getImageIndex("kt::depth");
     drawCommandsIndex = graph.getBufferIndex("kt::geom::drawCommands");
@@ -132,6 +132,7 @@ namespace kt {
     auto& normal = graph.getImage(normalIndex);
     auto& material = graph.getImage(materialIndex);
     auto& emissive = graph.getImage(emissiveIndex);
+    auto& motion = graph.getImage(motionIndex);
     auto& depth = graph.getImage(depthIndex);
     auto& motion = graph.getImage(motionIndex);
 

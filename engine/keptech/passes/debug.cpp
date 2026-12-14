@@ -121,6 +121,8 @@ namespace kt {
     cmdBuf.writeComputePushConstants(pushConstants);
 
     cmdBuf.dispatch((framebufferSize.x + 7) / 8, (framebufferSize.y + 7) / 8, 1);
+
+    cmdBuf.transitionImageMaybeSame(srcImage, rhi::ImageLayout::BlitSrc, srcLayout);
   }
 
   void DebugPass::addToGraph(RenderGraph& graph) {

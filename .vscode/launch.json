@@ -52,7 +52,7 @@
         },
         {
             "type": "lldb",
-            "name": "Launch Metal Helmet DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Helmet DX12 (VS Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/helmet/Debug/helmet_example.exe",
             "cwd": "${workspaceFolder}"
@@ -77,13 +77,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
             "cwd": "${workspaceFolder}",
-            "args": [
-                "ssao",
-                "shaders::kt",
-                "engine/keptech/passes/ssao.slang",
-                "__output/clang-x64-dx12/shaders/test/ssao.h",
-                "__output/clang-x64-dx12/shaders/test/ssao.cpp"
-            ]
+            "args": ["--batch", "shaders::kt", "engine/keptech/passes", "__output/clang-x64-dx12/shaders/test", "ssao"]
         },
         {
             "type": "lldb",

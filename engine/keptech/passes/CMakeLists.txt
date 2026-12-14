@@ -13,10 +13,9 @@ target_sources(Keptech
     ssao.cpp
 )
 
-compile_shader(Keptech
-  NAMESPACE shaders::kt
-  BASE_DIR
-    ${CMAKE_CURRENT_SOURCE_DIR}
+batch_shaders(Keptech
+  NAMESPACE
+    shaders::kt
   OUTPUT_DIR
     keptech
   LINK PRIVATE

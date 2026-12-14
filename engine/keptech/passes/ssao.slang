@@ -1,7 +1,7 @@
 import keptech;
 
-static const uint SSAO_KERNEL_SIZE = 64;
-static const uint SSAO_NOISE_SIZE = 4;
+extern static const uint SSAO_KERNEL_SIZE = 64;
+extern static const uint SSAO_NOISE_SIZE = 4;
 
 struct Kernel {
   float3 samples[SSAO_KERNEL_SIZE];

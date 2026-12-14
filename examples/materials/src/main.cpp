@@ -44,7 +44,7 @@ std::expected<void, std::string> kt::setupAppLayers(core::layers::LayerStack& la
 
   auto& camComp =
       camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
-                                                  kt::components::Camera::Params::Perspective{.fovY = glm::radians(90.f)});
+                                                  kt::components::Camera::Params::Perspective{.fovY = glm::radians(60.f)});
   camComp.sizeToWindowSize(window.getRenderSize());
 
   scene->useCamera(camera);

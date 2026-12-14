@@ -13,10 +13,8 @@ target_sources(mesh_shader_example
 target_compile_definitions(mesh_shader_example PRIVATE SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG ASSET_DIR="${EXAMPLE_ASSET_DIR}")
 
 
-compile_shader(mesh_shader_example
+batch_shaders(mesh_shader_example
   NAMESPACE shaders
-  BASE_DIR
-    ${CMAKE_CURRENT_SOURCE_DIR}
   OUTPUT_DIR
     examples/mesh
   LINK PRIVATE

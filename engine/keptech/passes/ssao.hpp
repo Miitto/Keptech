@@ -31,21 +31,6 @@ namespace kt {
     rhi::Pipeline pipeline;
   };
 
-  class SsaoBlurPass : public RenderPassInterface {
-  public:
-    SsaoBlurPass() = default;
-
-    void setupDependencies(RenderPass& self, RenderGraph& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
-
-    void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
-
-    void addToGraph(RenderGraph& graph, bool asyncCompute = false);
-
-  private:
-    rhi::Pipeline pipeline;
-  };
-
   class SsaoPass {
   public:
     SsaoPass() = default;

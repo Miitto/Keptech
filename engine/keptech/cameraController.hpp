@@ -38,11 +38,11 @@ namespace kt {
     virtual bool handleEvent(Event& event, Timestep ts) = 0;
     virtual void update(Timestep) {}
 
-    void onViewportResize(glm::uvec2 newSize) {
+    void onViewportResize(glm::uvec2 newSize, bool syncWindowAspect = true) {
       if (!isValid())
         return;
       auto& cam = cameraEntity.getComponents<components::Camera>();
-      cam.sizeToWindowSize(newSize);
+      cam.sizeToWindowSize(newSize, syncWindowAspect);
     }
 
   protected:

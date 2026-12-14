@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <expected>
 #include <slang-com-ptr.h>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -69,14 +70,14 @@ namespace kt::shader_processor {
   public:
     CompilerSession(SessionConfig config);
 
-    Return<slang::IModule*> loadModule(const char* moduleName, const std::string& source, const char* path = nullptr);
+    Return<slang::IModule*> loadModule(const char* path);
+    Return<slang::IModule*> loadModuleFromSource(const char* moduleName, const std::string& source, const char* syntheticPath = nullptr);
 
-    Return<Program> link();
+    Return<Program> link(slang::IModule* module);
+    Return<Program> link(std::span<slang::IModule*> modules);
 
   private:
     Slang::ComPtr<slang::ISession> session;
-    Slang::ComPtr<slang::IModule> keptechModule;
-    std::vector<Slang::ComPtr<slang::IModule>> loadedModules;
   };
 
 } // namespace kt::shader_processor
