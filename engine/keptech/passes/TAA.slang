@@ -4,7 +4,8 @@ Texture2D<float4> historyFrame;
 Texture2D<float4> newFrame;
 Texture2D<float4> velocityFrame;
 
-
+//Partial TAA implementation.
+// 
 
 
 // Gets the colour of the history sample. Gets the sample from the previous frame, then clamps it to the surrounding pixels.
