@@ -60,6 +60,7 @@ namespace kt::shader_processor {
     [[nodiscard]] slang::ProgramLayout* getLayout() const { return program->getLayout(); }
 
     [[nodiscard]] std::expected<Return<kt::shaders::Shader>, std::string> toShader(const char* name, const char* file = nullptr) const;
+    std::expected<void, std::string> reflect(kt::shaders::Shader& shader) const;
 
   private:
     Slang::ComPtr<slang::IComponentType> program;
@@ -70,8 +71,10 @@ namespace kt::shader_processor {
   public:
     CompilerSession(SessionConfig config);
 
-    Return<slang::IModule*> loadModule(const char* path);
-    Return<slang::IModule*> loadModuleFromSource(const char* moduleName, const std::string& source, const char* syntheticPath = nullptr);
+    Return<slang::IModule*> loadModule(const char* moduleName);
+    Return<slang::IModule*> loadModuleFromSource(const char* moduleName, const char* path);
+    Return<slang::IModule*> loadModuleFromSourceString(const char* moduleName, const std::string& source,
+                                                       const char* syntheticPath = nullptr);
 
     Return<Program> link(slang::IModule* module);
     Return<Program> link(std::span<slang::IModule*> modules);

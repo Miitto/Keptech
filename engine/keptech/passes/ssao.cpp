@@ -8,7 +8,7 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/rhi/rhi_impl.hpp"
-#include "shaders/keptech/ssao.h"
+#include "shaders/keptech/ssao.hpp"
 #include <random>
 
 namespace kt {

@@ -5,7 +5,7 @@
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "shaders/examples/triangle/triangle.h"
+#include "shaders/examples/triangle/triangle.hpp"
 #include <keptech/core/kt-logger.hpp>
 #include <keptech/graph/graph.hpp>
 #include <keptech/graph/passInterface.hpp>

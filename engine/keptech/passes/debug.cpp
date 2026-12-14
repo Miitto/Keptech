@@ -5,7 +5,7 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "shaders/keptech/debug.h"
+#include "shaders/keptech/debug.hpp"
 #include <imgui/imgui.h>
 
 namespace kt {

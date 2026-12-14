@@ -20,4 +20,6 @@ batch_shaders(triangle_example
   LINK PRIVATE
   SOURCES
     triangle
+  IMPORTS
+    keptech
 )

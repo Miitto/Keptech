@@ -8,8 +8,8 @@
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "shaders/keptech/integrateBrdf.h"
-#include "shaders/keptech/lightCombine.h"
+#include "shaders/keptech/integrateBrdf.hpp"
+#include "shaders/keptech/lightCombine.hpp"
 
 namespace kt {
 

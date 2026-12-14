@@ -1,12 +1,12 @@
 #include "rhi.hpp"
 
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "shaders/keptech/rhi/compressToBC6HUF.h"
-#include "shaders/keptech/rhi/compressToBC6HUFCube.h"
-#include "shaders/keptech/rhi/convoluteIrradiance.h"
-#include "shaders/keptech/rhi/cubeFromEquirectangular.h"
-#include "shaders/keptech/rhi/generateMips.h"
-#include "shaders/keptech/rhi/preFilterEnvMap.h"
+#include "shaders/keptech/rhi/compressToBC6HUF.hpp"
+#include "shaders/keptech/rhi/compressToBC6HUFCube.hpp"
+#include "shaders/keptech/rhi/convoluteIrradiance.hpp"
+#include "shaders/keptech/rhi/cubeFromEquirectangular.hpp"
+#include "shaders/keptech/rhi/generateMips.hpp"
+#include "shaders/keptech/rhi/preFilterEnvMap.hpp"
 
 namespace kt::rhi {
   std::expected<void, std::string> RHI::initPipelines() {

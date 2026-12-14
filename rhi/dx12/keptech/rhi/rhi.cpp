@@ -13,8 +13,8 @@
 #include "keptech/rhi/descriptorSet.hpp"
 #include "keptech/rhi/imgui.hpp"
 #include "pipelineBuilder.hpp"
-#include "shaders/keptech/rhi/blit.h"
-#include "shaders/keptech/rhi/generateMips.h"
+#include "shaders/keptech/rhi/blit.hpp"
+#include "shaders/keptech/rhi/generateMips.hpp"
 #include <d3d12.h>
 #include <iostream>
 #ifndef NDEBUG

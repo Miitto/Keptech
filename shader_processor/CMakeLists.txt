@@ -55,7 +55,7 @@ target_link_libraries(keptech_shader_processor
 )
 
 target_compile_definitions(keptech_shader_processor
-  PRIVATE
+  PUBLIC
   KEPTECH_SHADER_DIR="${KT_SHADER_DIR}"
   $<$<CONFIG:Debug>:SHADER_LOG_LEVEL=SPDLOG_LEVEL_${SHADER_DEBUG_LOG_LEVEL}>
   $<$<CONFIG:Release>:SHADER_LOG_LEVEL=SPDLOG_LEVEL_${SHADER_RELEASE_LOG_LEVEL}>

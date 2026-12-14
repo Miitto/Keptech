@@ -21,4 +21,6 @@ batch_shaders(Keptech_RHI
     convoluteIrradiance
     preFilterEnvMap
     generateMips
+  IMPORTS
+    keptech
 )

@@ -504,7 +504,7 @@ namespace kt::rhi {
       for (const auto& stage : shader->stages) {
         DX_CRITICAL("  {}", stage.stage);
       }
-      DX_ABORT("Unsupported shader stage combination for pipeline creation");
+      DX_ABORT("Unsupported shader stage combination for pipeline creation in shader '{}'", shader->info.name);
     }
 
 #ifndef NDEBUG

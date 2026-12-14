@@ -30,4 +30,6 @@ batch_shaders(Keptech
     lightCombine
     skybox
     ssao
+  IMPORTS
+    keptech
 )
