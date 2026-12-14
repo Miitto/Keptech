@@ -192,7 +192,7 @@ private:
   kt::GeometryPass geomPass{};
   kt::LightPass lightPass{};
   kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{};
+  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::IBL};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};

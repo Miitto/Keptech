@@ -2,7 +2,6 @@
 
 #include "keptech/cameras/orbitCamera.hpp"
 #include "keptech/components/camera.hpp"
-#include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/events/event.hpp"
 #include "keptech/core/events/window.hpp"
@@ -105,7 +104,7 @@ private:
   kt::GeometryPass geomPass{};
   kt::LightPass lightPass{};
   kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{};
+  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::IBL};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};

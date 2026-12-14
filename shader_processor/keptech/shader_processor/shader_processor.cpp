@@ -142,7 +142,7 @@ namespace kt::shader_processor {
   }
 
   Return<slang::IModule*> CompilerSession::loadModule(const char* name) {
-    Slang::ComPtr<slang::IBlob> diagBlob;
+    Slang::ComPtr<slang::IBlob> diagBlob{};
     auto mod = session->loadModule(name, diagBlob.writeRef());
 
     if (!mod) {
@@ -154,7 +154,7 @@ namespace kt::shader_processor {
   }
 
   Return<slang::IModule*> CompilerSession::loadModuleFromSource(const char* moduleName, const char* path) {
-    Slang::ComPtr<slang::IBlob> diagBlob;
+    Slang::ComPtr<slang::IBlob> diagBlob{};
     auto mod = session->loadModuleFromSource(moduleName, path, nullptr, diagBlob.writeRef());
 
     if (!mod) {
@@ -166,10 +166,10 @@ namespace kt::shader_processor {
   }
 
   Return<slang::IModule*> CompilerSession::loadModuleFromSourceString(const char* moduleName, const std::string& source, const char* path) {
-    Slang::ComPtr<slang::IBlob> diagBlob;
+    Slang::ComPtr<slang::IBlob> diagBlob{};
     auto mod = session->loadModuleFromSourceString(moduleName, path, source.c_str(), diagBlob.writeRef());
 
-    if (mod) {
+    if (!mod) {
       std::string errorMsg =
           diagBlob ? std::string(static_cast<const char*>(diagBlob->getBufferPointer()), diagBlob->getBufferSize()) : "Unknown error";
       throw std::runtime_error("Failed to load module: " + errorMsg);
@@ -177,9 +177,11 @@ namespace kt::shader_processor {
     return {.value = mod, .diagnostics = diagBlob};
   }
 
-  Return<Program> CompilerSession::link(slang::IModule* module) { return link(std::span<slang::IModule*>(&module, 1)); }
+  Return<Program> CompilerSession::link(slang::IModule* module, std::span<const std::string> entryPointNames) {
+    return link(std::span<slang::IModule*>(&module, 1), entryPointNames);
+  }
 
-  Return<Program> CompilerSession::link(std::span<slang::IModule*> mods) {
+  Return<Program> CompilerSession::link(std::span<slang::IModule*> mods, std::span<const std::string> entryPointNames) {
     std::vector<slang::IComponentType*> modules{};
     modules.reserve(mods.size() + 1);
     for (const auto& mod : mods) {
@@ -189,19 +191,42 @@ namespace kt::shader_processor {
     }
 
     std::vector<Slang::ComPtr<slang::IEntryPoint>> entryPoints;
-    for (const auto& mod : mods) {
-      if (!mod) {
-        continue;
-      }
-      auto entryPointCount = mod->getDefinedEntryPointCount();
 
-      for (int32_t j = 0; j < entryPointCount; ++j) {
-        Slang::ComPtr<slang::IEntryPoint> entryPoint;
-        auto res = mod->getDefinedEntryPoint(j, entryPoint.writeRef());
-        if (res != SLANG_OK) {
-          throw std::runtime_error(fmt::format("Failed to get entry point from module: {}", res));
+    if (entryPointNames.empty()) {
+      for (const auto& mod : mods) {
+        if (!mod) {
+          continue;
         }
-        entryPoints.push_back(entryPoint);
+        auto entryPointCount = mod->getDefinedEntryPointCount();
+
+        for (int32_t j = 0; j < entryPointCount; ++j) {
+          Slang::ComPtr<slang::IEntryPoint> entryPoint;
+          auto res = mod->getDefinedEntryPoint(j, entryPoint.writeRef());
+          if (res != SLANG_OK) {
+            throw std::runtime_error(fmt::format("Failed to get entry point from module: {}", res));
+          }
+          entryPoints.push_back(entryPoint);
+        }
+      }
+    } else {
+      for (const auto& entryPointName : entryPointNames) {
+        Slang::ComPtr<slang::IEntryPoint> entryPoint;
+
+        bool found = false;
+        for (const auto& mod : mods) {
+          if (!mod) {
+            continue;
+          }
+          auto res = mod->findEntryPointByName(entryPointName.c_str(), entryPoint.writeRef());
+          if (res == SLANG_OK && entryPoint) {
+            entryPoints.push_back(entryPoint);
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          throw std::runtime_error(fmt::format("Failed to find entry point: {}", entryPointName));
+        }
       }
     }
 
