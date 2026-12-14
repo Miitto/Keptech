@@ -33,3 +33,10 @@ batch_shaders(Keptech
   IMPORTS
     keptech
 )
+
+shader_link_def(MODULE lightCombineUseAmbient VARS AMBIENT_CONFIG:uint=1)
+shader_link_def(MODULE lightCombineUseIbl VARS AMBIENT_CONFIG:uint=2)
+
+shader_file(Keptech MODULE lightCombine NAME lightCombineAmbient NAMESPACE shaders::kt OUTPUT_DIR keptech IMPORTS keptech lightCombineUseAmbient)
+
+shader_file(Keptech MODULE lightCombine NAME lightCombineIbl NAMESPACE shaders::kt OUTPUT_DIR keptech IMPORTS keptech lightCombineUseIbl)

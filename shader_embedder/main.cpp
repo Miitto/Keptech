@@ -9,6 +9,7 @@
 #include <execution>
 #include <keptech/shader_processor/shader_processor.hpp>
 #include <string>
+#include <unordered_set>
 
 using namespace kt::shader_processor;
 
@@ -121,10 +122,16 @@ void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::p
   }
 
   outHeader << "#pragma once\n\n#include <keptech/shaders/shader.hpp>\n";
-  outHeader << "namespace " << ns << " {\n    extern const ::kt::shaders::Shader " << name << ";\n}\n";
 
   outSource << "#include \"" << header.filename().string() << "\"\n\n";
-  outSource << "namespace " << ns << "{\n    const ::kt::shaders::Shader " << name << "{ .file = \"" << shader.file << "\",\n";
+
+  if (!ns.empty()) {
+    outHeader << "namespace " << ns << " {\n";
+    outSource << "namespace " << ns << " {\n";
+  }
+  outHeader << "extern const ::kt::shaders::Shader " << name << ";";
+
+  outSource << "const ::kt::shaders::Shader " << name << "{ .file = \"" << shader.file << "\",\n";
 
   writeCode(outSource, shader);
 
@@ -139,11 +146,17 @@ void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::p
   outSource << "    .globalResources = ";
   writeResources(outSource, shader.info.globalResources);
 
-  outSource << "}\n};\n}";
+  outSource << "}\n};";
+
+  if (!ns.empty()) {
+    outSource << "\n}\n";
+    outHeader << "\n}\n";
+  }
 }
 
 struct ShaderFileInfo {
   std::string name;
+  std::string module;
   std::vector<std::string> entryPoints;
   std::filesystem::path inputPath;
   std::filesystem::path outputHeader;
@@ -167,8 +180,20 @@ struct ShaderLibrary {
   bool upToDate = false;
 };
 
+struct LinkTimeDef {
+  std::string type;
+  std::string name;
+  std::string value;
+};
+
+struct LinkTimeModule {
+  std::string name;
+  std::vector<LinkTimeDef> defs;
+  std::vector<std::string> imports;
+};
+
 int parseShaderInfoFile(const std::filesystem::path& shaderInfoFilePath, const char* config, std::vector<ShaderInfo>& shaderInfos,
-                        std::vector<ShaderLibrary>& shaderLibraries) {
+                        std::vector<ShaderLibrary>& shaderLibraries, std::vector<LinkTimeModule>& linkTimeModules) {
   if (!std::filesystem::exists(shaderInfoFilePath)) {
     SHDR_CRITICAL("Shader info file does not exist: {}", shaderInfoFilePath.string());
     return 1;
@@ -193,7 +218,85 @@ int parseShaderInfoFile(const std::filesystem::path& shaderInfoFilePath, const c
       continue;
     }
 
-    if (next == "BATCH") {
+    if (next == "FILE") {
+      std::filesystem::path baseOutputDir = shaderInfoFilePath.parent_path() / config / "gen" / "shaders";
+
+      std::string ns;
+      std::string module;
+      std::string name;
+      std::filesystem::path workingDir;
+      std::filesystem::path outputDir = baseOutputDir;
+      std::vector<std::string> entryPoints;
+      std::vector<std::string> otherModules;
+
+      while (shaderInfoFile >> next) {
+        if (next == "NAMESPACE") {
+          shaderInfoFile >> ns;
+        } else if (next == "MODULE") {
+          shaderInfoFile >> module;
+        } else if (next == "NAME") {
+          shaderInfoFile >> name;
+        } else if (next == "BASE_DIR") {
+          shaderInfoFile >> workingDir;
+
+          if (workingDir.empty() || workingDir.is_relative()) {
+            SHDR_ERROR("Invalid BASE_DIR in shader info file {}: {}. Leave blank for default.", shaderInfoFilePath.string(),
+                       workingDir.string());
+            break;
+          }
+        } else if (next == "OUTPUT_DIR") {
+          shaderInfoFile >> outputDir;
+
+          if (outputDir.empty()) {
+            SHDR_ERROR("Invalid OUTPUT_DIR in shader info file {}: {}. Leave blank for default.", shaderInfoFilePath.string(),
+                       outputDir.string());
+            break;
+          } else if (outputDir.is_relative()) {
+            outputDir = baseOutputDir / outputDir;
+          }
+        } else if (next == "ENTRY_POINTS") {
+          while (shaderInfoFile >> next) {
+            if (next == "END") {
+              break;
+            }
+            entryPoints.push_back(next);
+          }
+        } else if (next == "IMPORTS") {
+          while (shaderInfoFile >> next) {
+            if (next == "END") {
+              break;
+            }
+            otherModules.push_back(next);
+          }
+        } else if (next == "END") {
+          break;
+        } else {
+          SHDR_ERROR("Unknown directive in shader info file {}: {}. Did you forget to close the previous block with 'END'?",
+                     shaderInfoFilePath.string(), next);
+          break;
+        }
+      }
+
+      if (module.empty()) {
+        SHDR_ERROR("MODULE is not specified in shader info file {}. Please specify a module name using the 'MODULE' directive.",
+                   shaderInfoFilePath.string());
+        break;
+      }
+
+      if (name.empty()) {
+        name = module;
+      }
+
+      if (workingDir.empty()) {
+        SHDR_ERROR("BASE_DIR is not specified in shader info file {}. Please specify a base directory using the 'BASE_DIR' directive.",
+                   shaderInfoFilePath.string());
+        break;
+      }
+
+      ShaderFileInfo shaderFileInfo{name, module, entryPoints};
+
+      shaderInfos.push_back({ns, workingDir, outputDir, std::vector<ShaderFileInfo>{shaderFileInfo}, otherModules});
+    } else if (next == "BATCH") {
       std::filesystem::path baseOutputDir = shaderInfoFilePath.parent_path() / config / "gen" / "shaders";
 
       std::string ns;
@@ -229,7 +332,7 @@ int parseShaderInfoFile(const std::filesystem::path& shaderInfoFilePath, const c
             if (next == "END") {
               break;
             }
-            shaderFiles.push_back({next, {}, {}});
+            shaderFiles.push_back({next, next, {}});
           }
         } else if (next == "IMPORTS") {
           while (shaderInfoFile >> next) {
@@ -299,6 +402,61 @@ int parseShaderInfoFile(const std::filesystem::path& shaderInfoFilePath, const c
       }
 
       shaderLibraries.push_back({name, workingDir, shaderFiles});
+    } else if (next == "LINK_DEF") {
+      std::string moduleName;
+      std::vector<LinkTimeDef> defs;
+      std::vector<std::string> imports;
+
+      while (shaderInfoFile >> next) {
+        if (next == "MODULE") {
+          shaderInfoFile >> moduleName;
+        } else if (next == "VARS") {
+          while (shaderInfoFile >> next) {
+            if (next == "END") {
+              break;
+            }
+            // Format NAME:TYPE=VALUE
+            auto colonPos = next.find(':');
+            auto equalPos = next.find('=');
+            if (colonPos == std::string::npos || equalPos == std::string::npos || colonPos >= equalPos) {
+              SHDR_ERROR("Invalid VARS format in shader info file {}: {}. Expected format is NAME:TYPE=VALUE.", shaderInfoFilePath.string(),
+                         next);
+              break;
+            }
+            std::string name = next.substr(0, colonPos);
+            std::string type = next.substr(colonPos + 1, equalPos - colonPos - 1);
+            std::string value = next.substr(equalPos + 1);
+            defs.push_back({type, name, value});
+          }
+        } else if (next == "IMPORTS") {
+          while (shaderInfoFile >> next) {
+            if (next == "END") {
+              break;
+            }
+            imports.push_back(next);
+          }
+        } else if (next == "END") {
+          break;
+        } else {
+          SHDR_ERROR("Unknown directive in shader info file {}: {}. Did you forget to close the previous block with 'END'?",
+                     shaderInfoFilePath.string(), next);
+          break;
+        }
+      }
+
+      if (moduleName.empty()) {
+        SHDR_ERROR("LINK_DEF missing MODULE name in shader info file {}. Please specify a module name using the 'MODULE' directive.",
+                   shaderInfoFilePath.generic_string());
+        continue;
+      }
+
+      if (defs.empty()) {
+        SHDR_ERROR("LINK_DEF missing VARS in shader info file {}. Please specify at least one variable using the 'VARS' directive.",
+                   shaderInfoFilePath.generic_string());
+        continue;
+      }
+
+      linkTimeModules.push_back({moduleName, defs, imports});
     } else {
       SHDR_ERROR("Unknown directive in shader info file {}: {}. Did you forget to close the previous block with 'END'?",
                  shaderInfoFilePath.string(), next);
@@ -359,7 +517,8 @@ int main(int argc, char** argv) {
 
   std::vector<ShaderInfo> shaderInfos;
   std::vector<ShaderLibrary> shaderLibraries;
-  int result = parseShaderInfoFile(argv[argOffset], argv[1 + argOffset], shaderInfos, shaderLibraries);
+  std::vector<LinkTimeModule> linkTimeModules;
+  int result = parseShaderInfoFile(argv[argOffset], argv[1 + argOffset], shaderInfos, shaderLibraries, linkTimeModules);
   if (result != 0) {
     SHDR_CRITICAL("Failed to parse shader info file: {}", argv[1]);
     return result;
@@ -440,11 +599,17 @@ int main(int argc, char** argv) {
     }
   }
 
+  std::unordered_set<std::string> loadedShaderNames;
   std::unordered_map<std::string, Slang::ComPtr<slang::IModule>> modules;
 
   for (auto& shaderInfo : shaderInfos) {
     for (auto& shaderFileInfo : shaderInfo.shaderFiles) {
-      shaderFileInfo.inputPath = (shaderInfo.workingDir / shaderFileInfo.name).replace_extension(".slang");
+
+      if (loadedShaderNames.contains(shaderFileInfo.name)) {
+        continue;
+      }
+
+      shaderFileInfo.inputPath = (shaderInfo.workingDir / shaderFileInfo.module).replace_extension(".slang");
 
       if (!std::filesystem::exists(shaderFileInfo.inputPath)) {
         SHDR_ERROR("Input file does not exist: {}", shaderFileInfo.inputPath.string());
@@ -470,9 +635,6 @@ int main(int argc, char** argv) {
             libraryUpToDate = false;
             break;
           }
-        } else {
-          SHDR_ERROR("Shader file {} depends on library {} which is not listed in the shader info file.", shaderFileInfo.name, moduleName);
-          return 1;
         }
       }
 
@@ -481,10 +643,64 @@ int main(int argc, char** argv) {
         continue;
       }
 
+      for (const auto& moduleName : shaderInfo.otherModules) {
+        if (modules.contains(moduleName)) {
+          continue;
+        }
+
+        auto libIt = std::find_if(shaderLibraries.begin(), shaderLibraries.end(),
+                                  [&moduleName](const ShaderLibrary& lib) { return lib.name == moduleName; });
+
+        if (libIt != shaderLibraries.end()) {
+          modules[moduleName] = {};
+
+          continue;
+        }
+
+        auto it = std::find_if(linkTimeModules.begin(), linkTimeModules.end(),
+                               [&moduleName](const LinkTimeModule& mod) { return mod.name == moduleName; });
+        if (it == linkTimeModules.end()) {
+          continue;
+        }
+
+        Slang::ComPtr<slang::IModule> linkModule;
+        try {
+          std::stringstream linkSource;
+          for (const auto& import : it->imports) {
+            linkSource << "import " << import << ";\n";
+          }
+
+          for (const auto& def : it->defs) {
+            linkSource << "export static const " << def.type << " " << def.name << " = " << def.value << ";\n";
+          }
+
+          auto [linkMod, linkDiag] = session.loadModuleFromSourceString(moduleName.c_str(), linkSource.str().c_str());
+
+          if (linkDiag)
+            SHDR_WARN("Link diagnostic: {}\n", static_cast<const char*>(linkDiag->getBufferPointer()));
+          if (!linkMod) {
+            SHDR_ERROR("Failed to load link module: {}\n", moduleName);
+            spdlog::shutdown();
+            return 2;
+          }
+          linkModule = linkMod;
+        } catch (const std::exception& e) {
+          SHDR_ERROR("Shader load error while loading {}: {}\n", moduleName, e.what());
+          spdlog::shutdown();
+          return 2;
+        }
+
+        modules[moduleName] = linkModule;
+      }
+
+      if (modules.contains(shaderFileInfo.module)) {
+        continue;
+      }
+
       Slang::ComPtr<slang::IModule> inputModule;
       try {
         auto [inputMod, inputDiag] =
-            session.loadModuleFromSource(shaderFileInfo.name.c_str(), shaderFileInfo.inputPath.generic_string().c_str());
+            session.loadModuleFromSource(shaderFileInfo.module.c_str(), shaderFileInfo.inputPath.generic_string().c_str());
         if (inputDiag)
           SHDR_WARN("Input diagnostic: {}\n", static_cast<const char*>(inputDiag->getBufferPointer()));
         if (!inputMod) {
@@ -494,18 +710,12 @@ int main(int argc, char** argv) {
         }
         inputModule = inputMod;
       } catch (const std::exception& e) {
-        SHDR_ERROR("Shader load error while loading {}: {}\n", shaderFileInfo.name, e.what());
+        SHDR_ERROR("Shader load error while loading {}: {}\n", shaderFileInfo.module, e.what());
         spdlog::shutdown();
         return 4;
       }
 
-      if (modules.contains(shaderFileInfo.name)) {
-        SHDR_ERROR("Duplicate shader module name: {}. Each shader module must have a unique name.", shaderFileInfo.name);
-        spdlog::shutdown();
-        return 5;
-      }
-
-      modules[shaderFileInfo.name] = inputModule;
+      modules[shaderFileInfo.module] = inputModule;
     }
   }
 
@@ -525,11 +735,25 @@ int main(int argc, char** argv) {
         continue;
       }
 
-      auto inputModule = modules[shaderFileInfo.name];
+      std::vector<slang::IModule*> inputModules;
+      inputModules.reserve(shaderInfo.otherModules.size() + 1);
+      inputModules.push_back(modules[shaderFileInfo.module]);
+      for (const auto& moduleName : shaderInfo.otherModules) {
+        if (modules.contains(moduleName)) {
+          if (modules[moduleName] == nullptr) {
+            continue;
+          }
+          inputModules.push_back(modules[moduleName]);
+        } else {
+          SHDR_ERROR("Shader file {} depends on module {} which is not loaded.", shaderFileInfo.name, moduleName);
+          spdlog::shutdown();
+          return 6;
+        }
+      }
 
       auto link = [&]() -> std::expected<Program, int> {
         try {
-          auto [program, diag] = session.link(inputModule);
+          auto [program, diag] = session.link(inputModules, shaderFileInfo.entryPoints);
           if (diag)
             SHDR_WARN("Link diagnostic: {}\n", static_cast<const char*>(diag->getBufferPointer()));
           if (!program.valid()) {

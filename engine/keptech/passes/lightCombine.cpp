@@ -10,6 +10,8 @@
 #include "keptech/rhi/rhi.hpp"
 #include "shaders/keptech/integrateBrdf.hpp"
 #include "shaders/keptech/lightCombine.hpp"
+#include "shaders/keptech/lightCombineAmbient.hpp"
+#include "shaders/keptech/lightCombineIbl.hpp"
 
 namespace kt {
 
@@ -84,13 +86,39 @@ namespace kt {
         kt::rhi::PipelineBuilder pipelineBuilder{};
         pipelineBuilder.setShader(::shaders::kt::lightCombine)
             .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
-            .setName("Light Combine");
+            .setName("Basic Light Combine");
 
         auto pipeline_res = pipelineBuilder.build();
         if (!pipeline_res.has_value()) {
-          KT_ABORT("Failed to create graphics pipeline: {}", pipeline_res.error());
+          KT_ERROR("Failed to create graphics pipeline: {}", pipeline_res.error());
         }
-        pipeline = pipeline_res.value();
+        basePipeline = pipeline_res.value();
+      }
+
+      {
+        kt::rhi::PipelineBuilder pipelineBuilder{};
+        pipelineBuilder.setShader(::shaders::kt::lightCombineAmbient)
+            .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+            .setName("Ambient Light Combine");
+
+        auto pipeline_res = pipelineBuilder.build();
+        if (!pipeline_res.has_value()) {
+          KT_ERROR("Failed to create graphics pipeline: {}", pipeline_res.error());
+        }
+        ambientPipeline = pipeline_res.value();
+      }
+
+      {
+        kt::rhi::PipelineBuilder pipelineBuilder{};
+        pipelineBuilder.setShader(::shaders::kt::lightCombineIbl)
+            .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
+            .setName("IBL Light Combine");
+
+        auto pipeline_res = pipelineBuilder.build();
+        if (!pipeline_res.has_value()) {
+          KT_ERROR("Failed to create graphics pipeline: {}", pipeline_res.error());
+        }
+        iblPipeline = pipeline_res.value();
       }
 
       kt::rhi::PipelineBuilder builder{};
@@ -137,7 +165,17 @@ namespace kt {
     KT_PROFILE_FUNCTION
     auto& lightTex = graph.getImage(lightTexIndex);
 
-    cmd.bindGraphicsPipeline(pipeline);
+    switch (mode) {
+    case Mode::Basic:
+      cmd.bindGraphicsPipeline(basePipeline);
+      break;
+    case Mode::Ambient:
+      cmd.bindGraphicsPipeline(ambientPipeline);
+      break;
+    case Mode::IBL:
+      cmd.bindGraphicsPipeline(iblPipeline);
+      break;
+    }
     cmd.setViewport({static_cast<float>(framebufferSize.x), static_cast<float>(framebufferSize.y)});
     cmd.setScissor({framebufferSize.x, framebufferSize.y});
 
@@ -160,6 +198,14 @@ namespace kt {
     cmd.draw(3);
 
     cmd.endRendering();
+  }
+
+  void LightCombinePass::debugUi(RenderGraph&) {
+    std::array<const char*, 3> modeNames = {"Basic", "Ambient", "IBL"};
+    int currentMode = static_cast<int>(mode);
+    if (ImGui::Combo("Mode", &currentMode, modeNames.data(), modeNames.size())) {
+      mode = static_cast<Mode>(currentMode);
+    }
   }
 
   void LightCombinePass::addToGraph(RenderGraph& graph) {

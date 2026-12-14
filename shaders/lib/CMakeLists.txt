@@ -1,19 +1,19 @@
 shader_library(
     NAME keptech
     INCLUDES
-    keptech
-    kt/attribs
-    kt/buffers
-    kt/camera
-    kt/formats
-    kt/frustum
-    kt/lighting
-    kt/material
-    kt/maths
-    kt/mesh
-    kt/packing
-    kt/samplers
-    kt/sphere
-    kt/struct
-    kt/vertex
+        keptech
+        kt/attribs
+        kt/buffers
+        kt/camera
+        kt/formats
+        kt/frustum
+        kt/lighting
+        kt/material
+        kt/maths
+        kt/mesh
+        kt/packing
+        kt/samplers
+        kt/sphere
+        kt/struct
+        kt/vertex
 )

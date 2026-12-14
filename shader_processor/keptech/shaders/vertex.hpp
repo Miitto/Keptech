@@ -15,20 +15,20 @@ namespace kt::shaders {
 
   struct VertexLayoutEntry {
     DataType type;
-    std::string semantic;
+    std::string semantic{};
     size_t semanticIndex = 0;
     size_t vIndex = 0;
   };
 
   struct VertexBuffer {
-    std::vector<VertexLayoutEntry> layout;
+    std::vector<VertexLayoutEntry> layout{};
     InputRate inputRate = InputRate::Vertex;
   };
 
   struct Vertex {
     PrimitiveTopology topology = PrimitiveTopology::TriangleList;
     CullMode cullMode = CullMode::Back;
-    std::vector<VertexBuffer> layout;
+    std::vector<VertexBuffer> layout{};
   };
 } // namespace kt::shaders
 

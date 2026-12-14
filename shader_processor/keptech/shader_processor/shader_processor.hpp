@@ -76,8 +76,8 @@ namespace kt::shader_processor {
     Return<slang::IModule*> loadModuleFromSourceString(const char* moduleName, const std::string& source,
                                                        const char* syntheticPath = nullptr);
 
-    Return<Program> link(slang::IModule* module);
-    Return<Program> link(std::span<slang::IModule*> modules);
+    Return<Program> link(slang::IModule* module, std::span<const std::string> entryPointNames = {});
+    Return<Program> link(std::span<slang::IModule*> modules, std::span<const std::string> entryPointNames = {});
 
   private:
     Slang::ComPtr<slang::ISession> session;
