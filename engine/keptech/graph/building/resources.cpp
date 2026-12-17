@@ -591,9 +591,17 @@ namespace kt {
         }
         KT_TRACE("Created buffer {} in slot {}", res.name, buffers.size() - 1);
       } else {
+        auto name = res.name;
+        // Images with history have the first as true and the second as false.
+        if (physicalImageHasHistory[static_cast<size_t>(idx)]) {
+          name += "[0]";
+        } else if (idx > 0 && physicalImageHasHistory[static_cast<size_t>(idx) - 1]) {
+          name += "[1]";
+        }
+
         if (res.allocInfo.alloc == ~0ull) {
           auto result =
-              rhi::Image::create({rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, res.name.c_str()});
+              rhi::Image::create({rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, name.c_str()});
           KT_REQUIRE(result.isOk(), "Failed to create image for resource '{}': {}", res.name, result.error());
           auto& img = result.value();
           images.push_back(std::move(img));
@@ -605,17 +613,11 @@ namespace kt {
 
           aliasedIndices[res.allocInfo.alloc].push_back(images.size());
           images.push_back(rhi::Image{}); // Dummy to be filled in later with the aliased image.
-          aliasedResourceInfos[res.allocInfo.alloc].push_back(rhi::ImageCreateInfo{rhi::ImageDim::e2D,
-                                                                                   res.format,
-                                                                                   res.size,
-                                                                                   res.imageUsage,
-                                                                                   res.mipLevels,
-                                                                                   res.layers,
-                                                                                   res.name.c_str(),
-                                                                                   {},
-                                                                                   res.allocInfo.offset});
+          aliasedResourceInfos[res.allocInfo.alloc].push_back(rhi::ImageCreateInfo{
+              rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, name.c_str(), {}, res.allocInfo.offset});
         }
-        if (physicalImageHasHistory[static_cast<size_t>(idx)]) { // History images can't be aliased, so we're safe to directly access.
+        if (idx > 0 &&
+            physicalImageHasHistory[static_cast<size_t>(idx - 1)]) { // History images can't be aliased, so we're safe to directly access.
           imageHistory.push_back(true);
 
           if (res.imageUsage.has(rhi::ImageUsage::RenderTarget)) {

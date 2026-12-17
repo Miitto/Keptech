@@ -429,7 +429,7 @@ namespace kt {
           };
 
           // Where possible we can merge read-only barriers together.
-          if (!hOff && resInfo.lastUsedInPass != ~0u) {
+          if (!hOff && !req.history && resInfo.lastUsedInPass != ~0u) {
             constexpr Bitflag<rhi::ImageLayout> readOnlyLayouts = rhi::ImageLayout::ShaderReadOnly |
                                                                   rhi::ImageLayout::DepthStencilReadOnly | rhi::ImageLayout::TransferSrc |
                                                                   rhi::ImageLayout::GenericRead;
