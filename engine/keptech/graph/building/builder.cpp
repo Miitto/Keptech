@@ -196,7 +196,7 @@ namespace kt {
     cmd.transitionImages(its);
 
     cmd.end();
-    rhi.submitGraphicsCmd(cmd);
+    rhi.submitGraphicsCmd(cmd, graph->graphicsWaitValue, graph->computeWaitValue, graph->copyWaitValue);
 
     graph->graphicsQueuePassCount = 0;
     graph->computeQueuePassCount = 0;
@@ -227,6 +227,7 @@ namespace kt {
       struct PerFrameWrite {
         size_t writeIndex;
         PhysResourceId bufferId;
+        bool useOther = false;
       };
 
       Vec<rhi::DescriptorInfo> infos;
@@ -243,7 +244,9 @@ namespace kt {
 
       auto getImageIndex = [&](const std::string& name) -> size_t { return builtResources.nameToImage[name]; };
       auto getBufferIndex = [&](const std::string& name) -> size_t { return builtResources.nameToBuffer[name]; };
-      auto getImage = [&](const std::string& name) -> Image& { return builtResources.images[getImageIndex(name)]; };
+      auto getImage = [&](const std::string& name, size_t offset = 0) -> Image& {
+        return builtResources.images[getImageIndex(name) + offset];
+      };
       auto getBuffer = [&](const std::string& name, size_t offset = 0) -> Buffer& {
         return builtResources.buffers[getBufferIndex(name) + offset];
       };
@@ -306,6 +309,11 @@ namespace kt {
               .image = getImage(texture.texture->getName()),
           });
 
+          if (physicalImageHasHistory[static_cast<size_t>(texture.texture->getPhysicalId())]) {
+            historyImageWrites.push_back(
+                PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getImageIndex(texture.texture->getName())});
+          }
+
           builtResources.imageUsedInPass[getImageIndex(texture.texture->getName())].push_back(UsedInPass{
               .passIndex = idx,
               .binding = binding,
@@ -328,10 +336,11 @@ namespace kt {
               .binding = binding,
               .arrayIndex = 0,
               .type = rhi::DescriptorType::SampledImage,
-              .image = getImage(texture->getName()),
+              .image = getImage(texture->getName(), 1),
           });
 
-          historyImageWrites.push_back(PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getImageIndex(texture->getName())});
+          historyImageWrites.push_back(
+              PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getImageIndex(texture->getName()), .useOther = true});
 
           builtResources.imageUsedInPass[getImageIndex(texture->getName())].push_back(UsedInPass{
               .passIndex = idx,
@@ -392,6 +401,10 @@ namespace kt {
               .image = getImage(image->getName()),
           });
 
+          if (physicalImageHasHistory[static_cast<size_t>(image->getPhysicalId())]) {
+            historyImageWrites.push_back(PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getImageIndex(image->getName())});
+          }
+
           builtResources.imageUsedInPass[getImageIndex(image->getName())].push_back(
               UsedInPass{.passIndex = idx, .binding = binding, .descriptorType = rhi::DescriptorType::StorageImage});
 
@@ -425,7 +438,7 @@ namespace kt {
 
         for (const auto& historyWrite : historyImageWrites) {
           auto& write = writes[historyWrite.writeIndex];
-          write.image = builtResources.images[historyWrite.bufferId + (frame & 1)];
+          write.image = builtResources.images[historyWrite.bufferId + ((frame + historyWrite.useOther) & 1)];
         }
 
         sets[frame].write(layout, writes);
