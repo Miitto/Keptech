@@ -36,6 +36,10 @@ namespace kt::shader_processor {
   void LayoutManager::addVariable(AccessPath& accessPath, slang::VariableLayoutReflection* variableLayout) {
     if (accessPath.deepestBuffer == nullptr) {
       if (variableLayout->getCategory() == slang::ParameterCategory::Uniform) {
+
+        SHDR_REQUIRE(!stage.has_value() || *stage == shaders::ShaderStages::Compute,
+                     "Push constants are only supported as entry point parameters in compute shaders.");
+
         auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
         if (resources->pushConstants.size < offset.value + variableLayout->getTypeLayout()->getSize()) {
           resources->pushConstants.size = offset.value + variableLayout->getTypeLayout()->getSize();
@@ -164,7 +168,7 @@ namespace kt::shader_processor {
       case SLANG_TEXTURE_3D:
       case SLANG_TEXTURE_CUBE: {
         if (arrayIndex == -1u) {
-          printTypeLayout(typeLayout, variablePath);
+          printTypeLayout(typeLayout, variablePath); // NOLINT
         }
       } break;
       case SLANG_BYTE_ADDRESS_BUFFER: {
@@ -183,10 +187,10 @@ namespace kt::shader_processor {
       // Handles array of vectors/matrices/scalars.
       addVariable(accessPath, variableLayout);
       // Handles array of other things.
-      printTypeLayout(typeLayout, variablePath);
+      printTypeLayout(typeLayout, variablePath); // NOLINT
     } break;
     default:
-      printTypeLayout(typeLayout, variablePath);
+      printTypeLayout(typeLayout, variablePath); // NOLINT
       break;
     }
   }
@@ -259,7 +263,7 @@ namespace kt::shader_processor {
 
       ExtendedAccessPath elementOffsets(innerOffsets, elementVarLayout);
 
-      printTypeLayout(elementVarLayout->getTypeLayout(), elementOffsets);
+      printTypeLayout(elementVarLayout->getTypeLayout(), elementOffsets); // NOLINT
     } break;
 
     case slang::TypeReflection::Kind::Resource: {
@@ -320,9 +324,7 @@ namespace kt::shader_processor {
         }
 
         shaders::ShaderResourceType resourceType =
-            isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture3DArray : shaders::ShaderResourceType::RWTexture3D
-            : isTexArray ? shaders::ShaderResourceType::Texture3DArray
-                         : shaders::ShaderResourceType::Texture3D;
+            isWriteable ? shaders::ShaderResourceType::RWTexture3D : shaders::ShaderResourceType::Texture3D;
 
         addResource(offset.space, shaders::ResourceBinding{
                                       .name = fmt::format("{}", fmt::join(offset.name, ".")),
@@ -348,6 +350,8 @@ namespace kt::shader_processor {
                         .isPush = false,
                     });
       } break;
+      default:
+        break;
       }
     } break;
     default:
@@ -363,24 +367,22 @@ namespace kt::shader_processor {
     AccessPath rootOffsets;
     rootOffsets.valid = true;
 
+    resources = &shaderInfo.resources;
     vertexInfo = nullptr;
 
-    {
-      resources = &shaderInfo.globalResources;
-      printScope(programLayout->getGlobalParamsVarLayout(), rootOffsets);
-    }
+    stage = std::nullopt;
+    printScope(programLayout->getGlobalParamsVarLayout(), rootOffsets);
 
-    int entryPointCount = programLayout->getEntryPointCount();
-    for (int i = 0; i < entryPointCount; ++i) {
-      shaderInfo.entryPointResources.push_back(shaders::Resources{});
-      resources = &shaderInfo.entryPointResources.back();
-
+    uint32_t entryPointCount = static_cast<uint32_t>(programLayout->getEntryPointCount());
+    for (uint32_t i = 0; i < entryPointCount; ++i) {
       auto entryPoint = programLayout->getEntryPointByIndex(i);
       if (entryPoint->getStage() == SLANG_STAGE_VERTEX) {
         vertexInfo = &shaderInfo.vertex;
       } else {
         vertexInfo = nullptr;
       }
+
+      stage = slangStageToKeptechStage(entryPoint->getStage());
 
       printScope(entryPoint->getVarLayout(), rootOffsets);
     }
@@ -396,24 +398,19 @@ namespace kt::shader_processor {
     // #### Parameters are Grouped Into a Structure
     //
     case slang::TypeReflection::Kind::Struct: {
-      int paramCount = scopeTypeLayout->getFieldCount();
-      for (int i = 0; i < paramCount; i++) {
+      uint32_t paramCount = scopeTypeLayout->getFieldCount();
+      for (uint32_t i = 0; i < paramCount; i++) {
         auto param = scopeTypeLayout->getFieldByIndex(i);
 
-        printVariableLayout(param, scopeOffsets);
+        printVariableLayout(param, scopeOffsets); // NOLINT
       }
     } break;
 
-    // #### Wrapped in a Constant Buffer If Needed
+    // #### Wrapped in a Constant Buffer or Parameter If Needed
     //
     case slang::TypeReflection::Kind::ConstantBuffer:
-      printScope(scopeTypeLayout->getElementVarLayout(), scopeOffsets);
-      break;
-
-    // #### Wrapped in a Parameter Block If Needed
-    //
     case slang::TypeReflection::Kind::ParameterBlock:
-      printScope(scopeTypeLayout->getElementVarLayout(), scopeOffsets);
+      printScope(scopeTypeLayout->getElementVarLayout(), scopeOffsets); // NOLINT
       break;
 
     default:

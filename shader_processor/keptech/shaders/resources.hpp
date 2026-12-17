@@ -19,17 +19,17 @@ namespace kt::shaders {
     RWTexture1DArray,
     Texture2DArray,
     RWTexture2DArray,
-    Texture3DArray,
-    RWTexture3DArray,
     Sampler,
     UniformBuffer,
     StorageBuffer,
     RWStorageBuffer
   };
 
+  constexpr size_t INVALID_OFFSET = ~0ull;
+
   struct FieldInfo {
     /// Offset of the field within the buffer or push constant block.
-    size_t offset = 0;
+    size_t offset = INVALID_OFFSET;
     /// Size of the field in bytes.
     size_t size = 0;
     /// Stride of the fields elements in bytes, if the field is an array.
@@ -41,10 +41,12 @@ namespace kt::shaders {
     std::unordered_map<std::string, FieldInfo> fieldOffsets{};
   };
 
+  constexpr uint32_t INVALID_BINDING = ~0u;
+
   struct ResourceBinding {
     std::string name{};
     ShaderResourceType type{};
-    uint32_t binding = ~0u;
+    uint32_t binding = INVALID_BINDING;
     uint32_t count = 0;
     bool isPush = false;
     BufferInfo bufferInfo{};
@@ -63,6 +65,10 @@ namespace kt::shaders {
   struct Resources {
     std::vector<ResourceSet> sets{};
     PushConstantInfo pushConstants{};
+
+    uint32_t getResourceBinding(uint32_t set, uint32_t resourceIndex) const;
+    uint32_t getResourceBinding(uint32_t set, const std::string& name) const;
+    FieldInfo getPushConstantInfo(const std::string& name) const;
   };
 } // namespace kt::shaders
 

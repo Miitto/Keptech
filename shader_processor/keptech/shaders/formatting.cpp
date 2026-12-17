@@ -145,7 +145,6 @@ fmt::format_context::iterator fmt::formatter<ShaderResourceType>::format(ShaderR
     FMT(TextureCube)
     FMT(Texture1DArray)
     FMT(Texture2DArray)
-    FMT(Texture3DArray)
     FMT(Sampler)
     FMT(RWTexture1D)
     FMT(RWTexture2D)
@@ -153,6 +152,5 @@ fmt::format_context::iterator fmt::formatter<ShaderResourceType>::format(ShaderR
     FMT(RWTextureCube)
     FMT(RWTexture1DArray)
     FMT(RWTexture2DArray)
-    FMT(RWTexture3DArray)
   }
 }

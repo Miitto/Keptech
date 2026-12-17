@@ -94,8 +94,6 @@ namespace kt {
     KT_ASSERT(cameraFrustum != nullptr, "Geometry pass requires a pointer to a camera frustum. Make sure that the DataPass is added "
                                         "to the render graph before the GeometryPass, or that \"kt::data::cameraFrustum\" is set in the "
                                         "render graph user data before the GeometryPass was set up.");
-
-    KT_DEBUG("Geometry pass setup");
   }
 
   void GeometryPass::prepare(RenderGraph& graph) {

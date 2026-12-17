@@ -2,6 +2,8 @@
 
 #include "keptech/shaders/info.hpp"
 #include "keptech/shaders/resources.hpp"
+#include "keptech/shaders/stages.hpp"
+#include <optional>
 #include <slang.h>
 #include <spdlog/fmt/bundled/ranges.h>
 
@@ -25,6 +27,8 @@ namespace kt::shader_processor {
     void printScope(slang::VariableLayoutReflection* scopeVarLayout, AccessPath accessPath);
 
     void printVaryingParameterInfo(slang::VariableLayoutReflection* variableLayout, AccessPath accessPath);
+
+    void setStage(shaders::ShaderStages s) { stage = s; }
 
     struct CumulativeOffset {
       size_t value = 0;
@@ -76,5 +80,6 @@ namespace kt::shader_processor {
 
     shaders::Vertex* vertexInfo = nullptr;
     shaders::Resources* resources = nullptr;
+    std::optional<shaders::ShaderStages> stage{};
   };
 } // namespace kt::shader_processor

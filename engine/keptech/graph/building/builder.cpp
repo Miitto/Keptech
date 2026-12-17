@@ -116,7 +116,7 @@ namespace kt {
     KT_REQUIRE(!passes.empty(), "No passes have been added to the render graph. At least one pass must be added before baking.");
 
     auto& rhi = RHI::get();
-    rhi.waitGraphicsIdle();
+    rhi.waitIdle();
 
     clearBuildState();
 
@@ -175,7 +175,7 @@ namespace kt {
 
     graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
 
-    for (const auto& [idx, pass] : graph->passes | std::views::enumerate) {
+    for (const auto& [idx, pass] : graph->activePasses() | std::views::enumerate) {
       pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
     }
 
@@ -252,7 +252,7 @@ namespace kt {
         for (const auto& buffer : pass->getGenericBufferInputs()) {
           if (buffer.buffer && buffer.buffer->getPhysicalId().used() && buffer.buffer->getBufferUsage().has(usage)) {
             uint32_t binding = static_cast<uint32_t>(writes.size());
-            KT_DEBUG("Pass '{}' has {} buffer input '{}' at binding {}", pass->getName(),
+            KT_TRACE("Pass '{}' has {} buffer input '{}' at binding {}", pass->getName(),
                      buffer.buffer->getBufferUsage().has(rhi::BufferUsage::Uniform) ? "uniform" : "storage", buffer.buffer->getName(),
                      binding);
 
@@ -298,7 +298,7 @@ namespace kt {
       for (const auto& texture : pass->getGenericTextureInputs()) {
         if (texture.texture && texture.texture->getPhysicalId().used()) {
           uint32_t binding = static_cast<uint32_t>(writes.size());
-          KT_DEBUG("Pass '{}' has texture input '{}' at binding {}", pass->getName(), texture.texture->getName(), binding);
+          KT_TRACE("Pass '{}' has texture input '{}' at binding {}", pass->getName(), texture.texture->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
               .arrayIndex = 0,
@@ -323,7 +323,7 @@ namespace kt {
       for (const auto texture : pass->getHistoryInputs()) {
         if (texture && texture->getPhysicalId().used()) {
           uint32_t binding = static_cast<uint32_t>(writes.size());
-          KT_DEBUG("Pass '{}' has history texture input '{}' at binding {}", pass->getName(), texture->getName(), binding);
+          KT_TRACE("Pass '{}' has history texture input '{}' at binding {}", pass->getName(), texture->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
               .arrayIndex = 0,
@@ -352,7 +352,7 @@ namespace kt {
       for (const auto& buffer : pass->getStorageOutputs()) {
         if (buffer && buffer->getPhysicalId().used()) {
           uint32_t binding = static_cast<uint32_t>(writes.size());
-          KT_DEBUG("Pass '{}' has storage buffer output '{}' at binding {}", pass->getName(), buffer->getName(), binding);
+          KT_TRACE("Pass '{}' has storage buffer output '{}' at binding {}", pass->getName(), buffer->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
               .arrayIndex = 0,
@@ -383,7 +383,7 @@ namespace kt {
       for (const auto& image : pass->getStorageImageOutputs()) {
         if (image && image->getPhysicalId().used()) {
           uint32_t binding = static_cast<uint32_t>(writes.size());
-          KT_DEBUG("Pass '{}' has storage image output '{}' at binding {}", pass->getName(), image->getName(), binding);
+          KT_TRACE("Pass '{}' has storage image output '{}' at binding {}", pass->getName(), image->getName(), binding);
 
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
@@ -473,10 +473,10 @@ namespace kt {
         auto* input = pass.getColorInputs()[i];
 
         if (extentSourceId.unused() && output != nullptr) {
-          KT_DEBUG("Pass '{}': Color output '{}' is the extent source", pass.getName(), output->getName());
+          KT_TRACE("Pass '{}': Color output '{}' is the extent source", pass.getName(), output->getName());
           extentSourceId = getResId(output->getPhysicalId());
         } else if (extentSourceId.unused() && input != nullptr) {
-          KT_DEBUG("Pass '{}': Color input '{}' is the extent source", pass.getName(), input->getName());
+          KT_TRACE("Pass '{}': Color input '{}' is the extent source", pass.getName(), input->getName());
           extentSourceId = getResId(input->getPhysicalId());
         }
 
@@ -502,12 +502,12 @@ namespace kt {
           auto* input = pass.getStorageImageInputs()[i];
 
           if (output) {
-            KT_DEBUG("Pass '{}': Storage output '{}' is the extent source", pass.getName(), output->getName());
+            KT_TRACE("Pass '{}': Storage output '{}' is the extent source", pass.getName(), output->getName());
             extentSourceId = getResId(output->getPhysicalId());
             break;
           }
           if (input) {
-            KT_DEBUG("Pass '{}': Storage input '{}' is the extent source", pass.getName(), input->getName());
+            KT_TRACE("Pass '{}': Storage input '{}' is the extent source", pass.getName(), input->getName());
             extentSourceId = getResId(input->getPhysicalId());
             break;
           }
@@ -524,10 +524,10 @@ namespace kt {
         auto* dsOutput = pass.getDepthStencilOutput();
 
         if (extentSourceId.unused() && dsOutput != nullptr) {
-          KT_DEBUG("Pass '{}': Depth-stencil output '{}' is the extent source", pass.getName(), dsOutput->getName());
+          KT_TRACE("Pass '{}': Depth-stencil output '{}' is the extent source", pass.getName(), dsOutput->getName());
           extentSourceId = getResId(dsOutput->getPhysicalId());
         } else if (extentSourceId.unused() && dsInput != nullptr) {
-          KT_DEBUG("Pass '{}': Depth-stencil input '{}' is the extent source", pass.getName(), dsInput->getName());
+          KT_TRACE("Pass '{}': Depth-stencil input '{}' is the extent source", pass.getName(), dsInput->getName());
           extentSourceId = getResId(dsInput->getPhysicalId());
         }
 

@@ -25,6 +25,7 @@ target_sources(keptech_shaders
   ${CMAKE_CURRENT_SOURCE_DIR}/keptech/shaders/vertex.hpp
   PRIVATE
     keptech/shaders/formatting.cpp
+    keptech/shaders/resources.cpp
 )
 
 project(Keptech_shader_processor)

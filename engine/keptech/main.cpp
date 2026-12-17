@@ -66,10 +66,6 @@ int main() {
 
     rg.setActiveGraph(&rg);
 
-#ifndef NDEBUG
-    rg.log();
-#endif
-
     auto& io = ImGui::GetIO();
 
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | // Enable Keyboard Controls

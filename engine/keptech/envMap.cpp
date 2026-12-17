@@ -202,7 +202,7 @@ namespace kt {
 
     auto compressPipeline = rhi.getCompressBC6HUFloatCubePipeline();
 
-    uint32_t compressStorageBinding = compressPipeline.info.globalResources.sets[0].resources[1].binding;
+    uint32_t compressStorageBinding = compressPipeline.info.resources.getResourceBinding(0, 1);
 
     std::array<rhi::DescriptorInfo, 2> descs{
         rhi::DescriptorInfo{.type = rhi::DescriptorType::SampledImage, .binding = 0, .count = 1},

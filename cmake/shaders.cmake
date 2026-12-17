@@ -69,7 +69,6 @@ function(batch_shaders target)
     COMMAND echo Compiled shaders for target ${target}
     DEPENDS ${IN_FILES} Keptech_shader_embedder
     COMMENT ""
-    DEPENDS_EXPLICIT_ONLY
   )
 
   if (NOT TARGET ${target}_shaders)
@@ -78,6 +77,7 @@ function(batch_shaders target)
     add_dependencies(${target}_shaders compile_shaders)
   endif()
 
+  target_sources(compile_shaders PRIVATE ${IN_FILES})
 
   target_sources(${target}_shaders PUBLIC FILE_SET HEADERS BASE_DIRS "${CMAKE_BINARY_DIR}/shaders/$<CONFIG>/gen" FILES ${OUT_HEADERS} PRIVATE ${OUT_SOURCES})
 
@@ -191,7 +191,6 @@ function(shader_file target)
     COMMAND echo Compiled shader file ${arg_NAME}
     DEPENDS ${IN_FILE} Keptech_shader_embedder
     COMMENT ""
-    DEPENDS_EXPLICIT_ONLY
   )
 
   add_library(${target}_${arg_NAME}_shader)

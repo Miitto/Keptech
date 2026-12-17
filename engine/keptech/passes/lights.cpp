@@ -97,8 +97,6 @@ namespace kt {
               "Deferred lighting pass requires a pointer to a camera frustum. Make sure that the DataPass is added "
               "to the render graph before the LightPass, or that \"kt::data::cameraFrustum\" is set in the "
               "render graph user data before the LightPass was set up.");
-
-    KT_DEBUG("Deferred lighting pass setup");
   }
 
   void LightPass::prepare(RenderGraph& graph) {

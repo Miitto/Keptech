@@ -35,19 +35,26 @@ public struct Camera {
   public float ndcDepthToViewDepth(float ndcDepth) { return projectionMatrix[3][2] / (ndcDepth - projectionMatrix[2][2]); }
 
   public float3 depthToViewPosition(Texture2D<float> depthTex, float2 uv) {
-    let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
+    let depth = depthTex.Sample(kt::samplers::nearestClamp, uv);
     return depthToViewPosition(depth, uv);
   }
 
-  public float3 depthToViewPosition(float depth, float2 uv) {
+  public float3 depthToViewPosition(float depth, float2 uv) { return depthToViewPositionKeepW(depth, uv).xyz; }
+
+  public float4 depthToViewPositionKeepW(Texture2D<float> depthTex, float2 uv) {
+    let depth = depthTex.Sample(kt::samplers::nearestClamp, uv);
+    return depthToViewPositionKeepW(depth, uv);
+  }
+
+  public float4 depthToViewPositionKeepW(float depth, float2 uv) {
     float2 ndcXy = uv * float2(2.f, -2.f) + float2(-1.f, 1.f);
     let clipPos = float4(ndcXy, depth, 1.f);
     let viewPos = clipToView(clipPos);
-    return viewPos.xyz / viewPos.w;
+    return float4(viewPos.xyz / viewPos.w, max(viewPos.w, 1e-5f));
   }
 
   public float3 depthToWorldPosition(Texture2D<float> depthTex, float2 uv) {
-    let depth = depthTex.Sample(kt::samplers::linearClamp, uv);
+    let depth = depthTex.Sample(kt::samplers::nearestClamp, uv);
     return depthToWorldPosition(depth, uv);
   }
 
@@ -55,7 +62,7 @@ public struct Camera {
     float2 ndcXy = uv * float2(2.f, -2.f) + float2(-1.f, 1.f);
     let clipPos = float4(ndcXy, depth, 1.f);
     let worldPos = clipToWorld(clipPos);
-    return worldPos.xyz / worldPos.w;
+    return worldPos.xyz / max(worldPos.w, 1e-5f);
   }
 
   public property float3 position {
@@ -83,11 +90,11 @@ public struct Camera {
   }
 
   public property float4x4 view {
-      get { return viewMatrix; }
+    get { return viewMatrix; }
   }
 
   public property float2 jitterOffset {
-      get { return jitter; }
+    get { return jitter; }
   }
 
   public float3 forward() { return normalize(-inverseViewMatrix[2].xyz); }
