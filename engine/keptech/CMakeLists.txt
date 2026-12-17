@@ -1,3 +1,4 @@
+add_subdirectory(components)
 add_subdirectory(gltf)
 add_subdirectory(graph)
 add_subdirectory(passes)
@@ -16,6 +17,7 @@ target_sources(Keptech
     ktxImageFile.cpp
     main.cpp
     material.cpp
+    scene.cpp
     stbCubeImageFile.cpp
     stbImageFile.cpp
 )

@@ -72,33 +72,33 @@ namespace kt::rhi {
   struct Members {
     const Window* window = nullptr;
 
-    ComPtr<IDXGIAdapter4> adapter;
-    ComPtr<ID3D12Device12> device;
+    ComPtr<IDXGIAdapter4> adapter{};
+    ComPtr<ID3D12Device12> device{};
     D3D12MA::Allocator* allocator = nullptr;
 
-    Queues queues;
+    Queues queues{};
 
-    Swapchain swapchain;
+    Swapchain swapchain{};
 
     std::array<Frame, MAX_FRAMES_IN_FLIGHT> frames;
 
-    Fence fence;
-    Fence computeFence;
-    Fence copyFence;
+    Fence fence{};
+    Fence computeFence{};
+    Fence copyFence{};
 
-    ComPtr<ID3D12GraphicsCommandList10> copyCmdList;
+    ComPtr<ID3D12GraphicsCommandList10> copyCmdList{};
 
-    DxImGui imGui;
+    DxImGui imGui{};
 
-    DescriptorHeap rtvHeap;
-    DescriptorHeap dsvHeap;
-    DescriptorHeap cbvSrvUavHeap;
-    DescriptorHeap samplerHeap;
+    DescriptorHeap rtvHeap{};
+    DescriptorHeap dsvHeap{};
+    DescriptorHeap cbvSrvUavHeap{};
+    DescriptorHeap samplerHeap{};
 
-    ComPtr<ID3D12CommandSignature> drawIndirectSignature;
-    ComPtr<ID3D12CommandSignature> drawIndexedIndirectSignature;
+    ComPtr<ID3D12CommandSignature> drawIndirectSignature{};
+    ComPtr<ID3D12CommandSignature> drawIndexedIndirectSignature{};
 
-    Vec<rhi::Image> loadedTextures;
+    Vec<rhi::Image> loadedTextures{};
 
     struct SubmittedCmd {
       ComPtr<ID3D12CommandAllocator> alloc{};

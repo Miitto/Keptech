@@ -8,7 +8,6 @@
 #include "keptech/core/events/window.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
-#include "keptech/core/scene.hpp"
 #include "keptech/core/window.hpp"
 #include "keptech/envMap.hpp"
 #include "keptech/gltf/data.hpp"
@@ -23,6 +22,8 @@
 #include "keptech/passes/skybox.hpp"
 #include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
+#include "keptech/scene.hpp"
+
 
 class ExampleLayer : public kt::Layer {
 public:

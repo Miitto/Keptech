@@ -2,7 +2,7 @@
 #include "imgui.h"
 #include "keptech/core/gui.h"
 #include "keptech/core/profile.hpp"
-#include "keptech/core/scene.hpp"
+#include "keptech/scene.hpp"
 
 namespace kt::components {
   namespace {

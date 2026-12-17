@@ -4,11 +4,12 @@
 #include "keptech/components/camera.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/layers/layer.hpp"
-#include "keptech/core/scene.hpp"
 #include "keptech/core/window.hpp"
 #include "keptech/rhi/rhi.hpp"
+#include "keptech/scene.hpp"
 #include "pass.hpp"
 #include <keptech/gltf/data.hpp>
+
 
 class ExampleLayer : public kt::Layer {
 public:

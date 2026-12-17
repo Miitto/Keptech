@@ -1,7 +1,6 @@
 #include "graph.hpp"
 #include "building/builder.hpp"
 #include "keptech/components/transform.hpp"
-#include "keptech/core/scene.hpp"
 #include "keptech/core/version.h"
 #include "keptech/rhi/bufferCreateInfo.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -9,9 +8,11 @@
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/profile.hpp"
 #include "keptech/rhi/rhi.hpp"
+#include "keptech/scene.hpp"
 #include "passInterface.hpp"
 #include <imgui/imgui.h>
 #include <vector>
+
 
 #ifndef NDEBUG
 #include <imgui/imgui_internal.h>
