@@ -3,5 +3,5 @@ public struct SsrParams {
   public float resolution = 0.3f;
   public uint maxSteps = 5u;
   public float thickness = 0.3f;
-  public float edgeFade = 0.1f;
+  public bool enableIbl = true;
 }

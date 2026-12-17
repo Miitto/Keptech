@@ -159,6 +159,8 @@ namespace kt {
 
       graph.waitFor(rhi.submitGraphicsCmd(cmd));
     }
+
+    graph.setUserData("kt::integratedBrdf", &integratedBrdf);
   }
 
   void LightCombinePass::execute(RenderGraph& graph, rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {

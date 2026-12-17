@@ -1,6 +1,7 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
+#include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/pipeline.hpp"
 
 namespace kt {
@@ -41,6 +42,7 @@ namespace kt {
     std::string colorInputName;
     rhi::Pipeline pipeline;
     size_t depthIndex = 0;
+    rhi::ImageRef* integratedBrdf = nullptr;
   };
 
   class SsrCombinePass : public RenderPassInterface {
@@ -68,9 +70,9 @@ namespace kt {
     SsrReflectPass reflectPass;
     SsrCombinePass combinePass;
 
-    void addToGraph(RenderGraph& graph, std::string colorInputName, bool asyncCompute = false) {
+    void addToGraph(RenderGraph& graph, std::string colorInputName, std::string finalOutputName = "kt::ssr", bool asyncCompute = false) {
       uvPass.addToGraph(graph, asyncCompute);
-      reflectPass.addToGraph(graph, colorInputName, asyncCompute);
+      reflectPass.addToGraph(graph, finalOutputName, asyncCompute);
       combinePass.addToGraph(graph, colorInputName, asyncCompute);
     }
   };
