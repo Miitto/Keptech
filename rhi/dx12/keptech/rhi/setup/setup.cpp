@@ -227,7 +227,8 @@ namespace kt::rhi {
       // Suppress individual messages by their ID
       std::array denyIds = {
           D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE, // Allow arbitrary clear values.
-          // These 2 get triggered by a graphcics debugger
+          D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE, // Allow arbitrary clear values.
+          // These 2 get triggered by a graphics debugger
           D3D12_MESSAGE_ID_MAP_INVALID_NULLRANGE,
           D3D12_MESSAGE_ID_UNMAP_INVALID_NULLRANGE,
       };

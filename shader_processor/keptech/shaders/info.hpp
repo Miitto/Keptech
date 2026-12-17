@@ -16,7 +16,6 @@ namespace kt::shaders {
     Vertex vertex{};
     Fragment fragment{};
     uint32_t bindlessIndex = ~0u;
-    Resources globalResources{};
-    std::vector<Resources> entryPointResources{};
+    Resources resources{};
   };
 } // namespace kt::shaders

@@ -22,6 +22,7 @@
 #include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
 #include "keptech/passes/ssao.hpp"
+#include "keptech/passes/ssr.hpp"
 #include "keptech/rhi/rhi.hpp"
 
 class ExampleLayer : public kt::Layer {
@@ -131,11 +132,11 @@ public:
     lightCombinePass.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
+    ssrPass.addToGraph(builder, "kt::colorGraded");
 
     auto& fxaaOptions = fxaaPass.getOptions();
     fxaaOptions.lumaInAlpha = true;
-
-    fxaaPass.addToGraph(builder, "kt::colorGraded");
+    fxaaPass.addToGraph(builder, "kt::ssr");
     // Here we set the backbuffer source for the render graph. This determines which render pass output will be used as the final image to
     // present to the screen. The geometry pass outputs to multiple G-buffers, and we can choose which one to use as the final output.
     //
@@ -192,9 +193,10 @@ private:
   kt::GeometryPass geomPass{};
   kt::LightPass lightPass{};
   kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::IBL};
+  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::Basic};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
+  kt::SsrPass ssrPass{};
   kt::FxaaPass fxaaPass{};
   kt::DebugPass debugPass{};
   kt::ecs::Entity lightEntity;

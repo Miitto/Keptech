@@ -34,36 +34,6 @@ namespace kt::shader_processor {
 
     std::vector<slang::CompilerOptionEntry> compilerOptionEntries{};
 
-    {
-      auto name = slang::CompilerOptionName::Optimization;
-      SlangOptimizationLevel level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_DEFAULT;
-      switch (config.optimizationLevel) {
-      case OptimizationLevel::None:
-        level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_NONE;
-        break;
-      case OptimizationLevel::Basic:
-        break;
-      case OptimizationLevel::Aggressive:
-        level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_HIGH;
-        break;
-      }
-
-      slang::CompilerOptionValue value;
-      value.intValue0 = static_cast<int32_t>(level);
-      compilerOptionEntries.push_back({.name = name, .value = value});
-    }
-
-    if (config.debugInfo) {
-      compilerOptionEntries.push_back({
-          .name = slang::CompilerOptionName::DebugInformation,
-          .value = {.intValue0 = SlangDebugInfoLevel::SLANG_DEBUG_INFO_LEVEL_MAXIMAL},
-      });
-      compilerOptionEntries.push_back({
-          .name = slang::CompilerOptionName::DebugInformationFormat,
-          .value = {.intValue0 = SlangDebugInfoFormat::SLANG_DEBUG_INFO_FORMAT_DEFAULT},
-      });
-    }
-
     std::vector<const char*> searchPaths{KEPTECH_SHADER_DIR "/lib"};
     searchPaths.reserve(searchPaths.size() + config.includePaths.size());
     for (const auto& path : config.includePaths) {
@@ -113,7 +83,7 @@ namespace kt::shader_processor {
 #elif defined(KT_DX12)
     target.format = SLANG_DXIL;
     target.profile = globalSession->findProfile("sm_6_8");
-    std::array compilerOptions{
+    std::vector<slang::CompilerOptionEntry> compilerOptions{
         slang::CompilerOptionEntry{
             .name = slang::CompilerOptionName::DiagnosticColor,
             .value{
@@ -128,6 +98,37 @@ namespace kt::shader_processor {
 #else
 #error "Unsupported graphics API"
 #endif
+
+    {
+      auto name = slang::CompilerOptionName::Optimization;
+      SlangOptimizationLevel level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_DEFAULT;
+      switch (config.optimizationLevel) {
+      case OptimizationLevel::None:
+        level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_NONE;
+        break;
+      case OptimizationLevel::Basic:
+        break;
+      case OptimizationLevel::Aggressive:
+        level = SlangOptimizationLevel::SLANG_OPTIMIZATION_LEVEL_HIGH;
+        break;
+      }
+
+      slang::CompilerOptionValue value;
+      value.intValue0 = static_cast<int32_t>(level);
+      compilerOptions.push_back({.name = name, .value = value});
+    }
+
+    if (config.debugInfo) {
+      SHDR_INFO("Debug info enabled");
+      compilerOptions.push_back({
+          .name = slang::CompilerOptionName::DebugInformation,
+          .value = {.intValue0 = SlangDebugInfoLevel::SLANG_DEBUG_INFO_LEVEL_MAXIMAL},
+      });
+      compilerOptions.push_back({
+          .name = slang::CompilerOptionName::DebugInformationFormat,
+          .value = {.intValue0 = SlangDebugInfoFormat::SLANG_DEBUG_INFO_FORMAT_DEFAULT},
+      });
+    }
 
     target.compilerOptionEntryCount = compilerOptions.size();
     target.compilerOptionEntries = compilerOptions.data();
@@ -418,14 +419,8 @@ namespace kt::shader_processor {
     LayoutManager layoutManager{};
     layoutManager.printProgramLayout(layout, shader.info);
 
-    for (auto& set : shader.info.globalResources.sets) {
+    for (auto& set : shader.info.resources.sets) {
       std::sort(set.resources.begin(), set.resources.end(), [](const auto& a, const auto& b) { return a.binding < b.binding; });
-    }
-
-    for (auto& entryPointResources : shader.info.entryPointResources) {
-      for (auto& set : entryPointResources.sets) {
-        std::sort(set.resources.begin(), set.resources.end(), [](const auto& a, const auto& b) { return a.binding < b.binding; });
-      }
     }
 
     for (auto& buffer : shader.info.vertex.layout) {
@@ -436,7 +431,7 @@ namespace kt::shader_processor {
 
     for (uint32_t i = 0; i < entryPointCount; ++i) {
       auto entryPoint = layout->getEntryPointByIndex(i);
-      kt::shaders::ShaderStages stage = slangStagetoKeptechStage(entryPoint->getStage());
+      kt::shaders::ShaderStages stage = slangStageToKeptechStage(entryPoint->getStage());
       shader.stages.push_back(kt::shaders::ShaderStage{.name = entryPoint->getName(), .stage = stage});
 
       switch (stage) {
@@ -459,26 +454,6 @@ namespace kt::shader_processor {
         if (!res) {
           return std::unexpected<std::string>("Failed to parse fragment attributes for entry point \"" +
                                               std::string(entryPoint->getName()) + "\": " + res.error());
-        }
-      } break;
-      default:
-        break;
-      }
-    }
-
-    for (size_t i = 0; i < shader.info.entryPointResources.size(); ++i) {
-      auto& resources = shader.info.entryPointResources[i];
-
-      auto stage = shader.stages[i].stage;
-      switch (stage) {
-      case shaders::ShaderStages::Vertex:
-      case shaders::ShaderStages::Fragment:
-      case shaders::ShaderStages::Geometry:
-      case shaders::ShaderStages::Mesh:
-      case shaders::ShaderStages::Task: {
-        if (resources.pushConstants.size > 0 || !resources.sets.empty()) {
-          return std::unexpected<std::string>(
-              "Per-entry resources are not supported for multi-stage programs (vertex/fragment/geometry/mesh/task).");
         }
       } break;
       default:

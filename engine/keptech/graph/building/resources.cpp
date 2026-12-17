@@ -589,7 +589,7 @@ namespace kt {
               nameToBuffer[combinedName] = buffers.size() - 1;
           }
         }
-        KT_DEBUG("Created buffer {} in slot {}", res.name, buffers.size() - 1);
+        KT_TRACE("Created buffer {} in slot {}", res.name, buffers.size() - 1);
       } else {
         if (res.allocInfo.alloc == ~0ull) {
           auto result =
@@ -641,7 +641,7 @@ namespace kt {
           }
         }
 
-        KT_DEBUG("Created image {} in slot {}", res.name, images.size() - 1);
+        KT_TRACE("Created image {} in slot {}", res.name, images.size() - 1);
         switch (res.sizeType) {
         case AttachmentSize::SwapchainRelative:
           swapchainRelativeImages.push_back({.index = images.size() - 1, .ratio = res.ratioSize});

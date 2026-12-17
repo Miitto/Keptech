@@ -389,7 +389,12 @@ namespace kt::rhi {
     barriers.reserve(transitions.size());
 
     for (const auto& transition : transitions) {
-      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Transition(transition.imageRef, raw(transition.oldLayout), raw(transition.newLayout)));
+      auto oldLayout = raw(transition.oldLayout);
+      auto newLayout = raw(transition.newLayout);
+
+      if (oldLayout == newLayout)
+        continue;
+      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Transition(transition.imageRef, oldLayout, newLayout));
     }
     self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
     return self;

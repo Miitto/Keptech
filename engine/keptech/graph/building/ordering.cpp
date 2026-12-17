@@ -243,5 +243,11 @@ namespace kt {
 
     std::sort(graph->passes.begin(), graph->passes.end(),
               [](const std::unique_ptr<RenderPass>& a, const std::unique_ptr<RenderPass>& b) { return a->getIndex() < b->getIndex(); });
+
+    // We use the ID to index into the pass array. Index will be ~0u for unscheduled passes, so we need to update the IDs to match the new
+    // order.
+    for (const auto& [idx, pass] : graph->passes | std::views::enumerate) {
+      pass->id = PassId(static_cast<size_t>(idx));
+    }
   }
 } // namespace kt

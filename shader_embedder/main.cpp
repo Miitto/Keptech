@@ -143,8 +143,8 @@ void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::p
 
   writeFragment(outSource, shader.info.fragment);
 
-  outSource << "    .globalResources = ";
-  writeResources(outSource, shader.info.globalResources);
+  outSource << "    .resources = ";
+  writeResources(outSource, shader.info.resources);
 
   outSource << "}\n};";
 

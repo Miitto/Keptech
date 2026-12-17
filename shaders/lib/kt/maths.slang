@@ -17,6 +17,15 @@ public float3 linearToSrgb(float3 color) { return pow(color, float3(LINEAR_TO_SR
 
 static const float2 INVERSE_ATAN = float2(0.1591, 0.3183);
 
+public float3 safeNormalize(float3 v) {
+  let lenSq = dot(v, v);
+  if (lenSq > 0) {
+    return v * rsqrt(lenSq);
+  } else {
+    return float3(0, 1, 0);
+  }
+}
+
 public float2 equirectangularFromSpherical(float3 direction) {
   float2 uv = float2(atan2(direction.z, direction.x), asin(direction.y));
   uv *= INVERSE_ATAN;

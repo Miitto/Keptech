@@ -475,6 +475,10 @@ namespace kt {
     RenderGraphBuilder builder{*this, isFirstBuild};
 
     builder.build();
+
+#ifndef NDEBUG
+    log();
+#endif
   }
 
   void RenderGraph::log() const {

@@ -1,6 +1,29 @@
 implementing keptech;
 
-namespace kt::samplers {
+namespace kt {
+
+public struct NormalTextureHandle {
+  Texture2D<half4>.Handle normalTex;
+
+  float3 Sample(SamplerState sampler, float2 uv) {
+    kt::Normal packed = kt::Normal::unpack(normalTex.Sample(sampler, uv).xyz);
+    return safeNormalize(packed.getVector());
+  }
+}
+
+public struct NormalTexture {
+  public typedef NormalTextureHandle Handle;
+
+  Texture2D<half4> normalTex;
+
+  public float3 Sample(SamplerState sampler, float2 uv) {
+    kt::Normal packed = kt::Normal::unpack(normalTex.Sample(sampler, uv).xyz);
+    let normal = packed.getVector();
+    return safeNormalize(normal);
+  }
+}
+
+namespace samplers {
 public property SamplerState linearClamp {
   get { return SamplerState.Handle(uint2(0, 0)); }
 }
@@ -35,5 +58,6 @@ public property SamplerState nearestRepeat {
 
 public property SamplerState nearestMirror {
   get { return SamplerState.Handle(uint2(8, 0)); }
+}
 }
 }

@@ -44,7 +44,7 @@ const char* slangStagetoString(SlangStage stage) {
   throw std::runtime_error("Unsupported shader stage");
 }
 
-kt::shaders::ShaderStages slangStagetoKeptechStage(SlangStage stage) {
+kt::shaders::ShaderStages slangStageToKeptechStage(SlangStage stage) {
   switch (stage) {
   case SLANG_STAGE_VERTEX:
     return kt::shaders::ShaderStages::Vertex;

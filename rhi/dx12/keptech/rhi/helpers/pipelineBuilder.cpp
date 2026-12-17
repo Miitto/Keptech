@@ -101,7 +101,6 @@ namespace kt::rhi {
       case shaders::ShaderResourceType::Texture2D:
       case shaders::ShaderResourceType::Texture2DArray:
       case shaders::ShaderResourceType::Texture3D:
-      case shaders::ShaderResourceType::Texture3DArray:
       case shaders::ShaderResourceType::TextureCube:
         return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
       case shaders::ShaderResourceType::RWTexture1D:
@@ -109,7 +108,6 @@ namespace kt::rhi {
       case shaders::ShaderResourceType::RWTexture2D:
       case shaders::ShaderResourceType::RWTexture2DArray:
       case shaders::ShaderResourceType::RWTexture3D:
-      case shaders::ShaderResourceType::RWTexture3DArray:
       case shaders::ShaderResourceType::RWTextureCube:
       case shaders::ShaderResourceType::RWStorageBuffer:
         return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
@@ -118,7 +116,7 @@ namespace kt::rhi {
       }
     };
 
-    Vec<Vec<D3D12_DESCRIPTOR_RANGE1>> ranges(shader->info.globalResources.sets.size());
+    Vec<Vec<D3D12_DESCRIPTOR_RANGE1>> ranges(shader->info.resources.sets.size());
 
     struct BindingSpace {
       uint32_t binding;
@@ -130,17 +128,17 @@ namespace kt::rhi {
     Vec<BindingSpace> directUavs;
     Vec<BindingSpace> directSamplers;
 
-    if (!shader->info.globalResources.sets.empty()) {
+    if (!shader->info.resources.sets.empty()) {
       struct Ranges {
         Vec<D3D12_DESCRIPTOR_RANGE1> cbvRanges;
         Vec<D3D12_DESCRIPTOR_RANGE1> srvRanges;
         Vec<D3D12_DESCRIPTOR_RANGE1> uavRanges;
       };
 
-      Vec<Ranges> rangesPerSpace(shader->info.globalResources.sets.size());
+      Vec<Ranges> rangesPerSpace(shader->info.resources.sets.size());
 
-      for (uint32_t space = 0; space < shader->info.globalResources.sets.size(); ++space) {
-        const auto& resourceSet = shader->info.globalResources.sets[space];
+      for (uint32_t space = 0; space < shader->info.resources.sets.size(); ++space) {
+        const auto& resourceSet = shader->info.resources.sets[space];
         auto& [cbvRanges, srvRanges, uavRanges] = rangesPerSpace[space];
 
         for (const auto& resource : resourceSet.resources) {
@@ -216,7 +214,7 @@ namespace kt::rhi {
     size_t tableOffset = ranges.size();
 
     Vec<CD3DX12_ROOT_PARAMETER1> rootParameters{tableOffset + directCbvs.size() + directSrvs.size() + directUavs.size() +
-                                                directSamplers.size() + (shader->info.globalResources.pushConstants.size > 0u ? 1u : 0u)};
+                                                directSamplers.size() + (shader->info.resources.pushConstants.size > 0u ? 1u : 0u)};
 
     for (size_t space = 0; space < ranges.size(); ++space) {
       if (ranges[space].empty()) {
@@ -240,8 +238,8 @@ namespace kt::rhi {
       rootParameters[offset + i].InitAsUnorderedAccessView(directUavs[i].binding, directUavs[i].space);
     }
 
-    if (shader->info.globalResources.pushConstants.size > 0) {
-      rootParameters.back().InitAsConstants(static_cast<UINT>(shader->info.globalResources.pushConstants.size / sizeof(uint32_t)), 0, 0);
+    if (shader->info.resources.pushConstants.size > 0) {
+      rootParameters.back().InitAsConstants(static_cast<UINT>(shader->info.resources.pushConstants.size / sizeof(uint32_t)), 0, 0);
       pipeline.constantSlot = static_cast<uint32_t>(rootParameters.size() - 1);
     }
 
