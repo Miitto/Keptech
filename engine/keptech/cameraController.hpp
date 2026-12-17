@@ -4,8 +4,9 @@
 #include <keptech/components/transform.hpp>
 #include <keptech/core/base.hpp>
 #include <keptech/core/events/event.hpp>
-#include <keptech/core/scene.hpp>
 #include <keptech/ecs/entity.hpp>
+#include <keptech/scene.hpp>
+
 
 namespace kt {
   class CameraController {

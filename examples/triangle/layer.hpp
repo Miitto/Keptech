@@ -3,7 +3,7 @@
 #include "keptech/components/transform.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
-#include "keptech/core/scene.hpp"
+#include "keptech/scene.hpp"
 #include "keptech/core/window.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/rhi.hpp"

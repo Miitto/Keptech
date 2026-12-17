@@ -3,8 +3,6 @@ target_sources(Keptech_Core
     FILE_SET private_headers
     TYPE HEADERS
   PRIVATE
-    components/camera.cpp
-    components/transform.cpp
     core/layers/layerStack.cpp
     maths/maths.cpp
     maths/transform.cpp
@@ -13,7 +11,6 @@ target_sources(Keptech_Core
     core/gui.cpp
     core/imgui.cpp
     core/kt-logger.cpp
-    core/scene.cpp
     core/window.cpp
 )
 

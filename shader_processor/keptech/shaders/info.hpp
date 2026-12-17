@@ -7,7 +7,7 @@
 
 namespace kt::shaders {
   struct PushConstantData {
-    size_t size;
+    size_t size = 0;
     std::unordered_map<const char*, size_t> memberOffsets{};
   };
 
