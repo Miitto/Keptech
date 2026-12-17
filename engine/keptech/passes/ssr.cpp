@@ -61,8 +61,15 @@ namespace kt {
   }
 
   void SsrReflectPass::setupDependencies(RenderPass& self, RenderGraph&) {
-    self.addTextureInput(colorInputName);
+    self.addUniformInput("kt::camera", rhi::PipelineStageFlags::ComputeShader);
+    self.addTextureInput("kt::albedo");
+    self.addTextureInput("kt::normal");
+    self.addTextureInput("kt::material");
+    self.addTextureInput("kt::depth");
+    self.addTextureInput("kt::ssao");
+
     self.addTextureInput("kt::ssrUvs");
+    self.addHistoryInput(colorInputName);
     self.addStorageImageOutput("kt::ssrReflected", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
   }
 
@@ -79,6 +86,7 @@ namespace kt {
     }
 
     depthIndex = graph.getImageIndex("kt::depth");
+    integratedBrdf = graph.getUserData<rhi::ImageRef>("kt::integratedBrdf");
   }
 
   void SsrReflectPass::debugUi(RenderGraph&) {}
@@ -94,7 +102,8 @@ namespace kt {
 
     struct PushConstants {
       glm::vec2 texelSize;
-    } pushConstants{texelSize};
+      rhi::TextureHandle integratedBrdfIndex;
+    } pushConstants{texelSize, integratedBrdf->getTextureHandle()};
 
     cmd.writeComputePushConstants(pushConstants);
     cmd.dispatch((framebufferSize.x + 7) / 8, (framebufferSize.y + 7) / 8, 1);

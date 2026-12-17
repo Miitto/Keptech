@@ -21,7 +21,6 @@
 #include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
 #include "keptech/passes/ssao.hpp"
-#include "keptech/passes/ssr.hpp"
 #include "keptech/rhi/rhi.hpp"
 
 class SpheresLayer : public kt::Layer {
@@ -73,9 +72,8 @@ public:
     lightCombinePass.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
-    ssrPass.addToGraph(builder, "kt::colorGraded");
     fxaaPass.getOptions().lumaInAlpha = true;
-    fxaaPass.addToGraph(builder, "kt::ssr");
+    fxaaPass.addToGraph(builder, "kt::colorGraded");
 
     const char* backBufferSourceEnv = std::getenv("KT_SURFACE");
 
@@ -109,7 +107,6 @@ private:
   kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::Basic};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
-  kt::SsrPass ssrPass{};
   kt::FxaaPass fxaaPass{};
   kt::DebugPass debugPass{};
 };

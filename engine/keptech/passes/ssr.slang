@@ -157,11 +157,19 @@ void calcUvs(uint3 dtid: SV_DispatchThreadID, uniform UvCalc obj) {
 }
 
 struct Reflect {
-  Texture2D<float4> colorTex;
+  ConstantBuffer<kt::Camera> camera;
+  Texture2D<float3> albedoTex;
+  kt::NormalTexture normalTex;
+  Texture2D<half4> materialTex;
+  Texture2D<float> depthTex;
+  Texture2D<float> ssao;
+
   Texture2D<float4> uvTex;
+  Texture2D<float4> colorTex;
   RWTexture2D<float4> outTex;
 
   uniform float2 texelSize;
+  uniform Texture2D<float2>.Handle integratedBrdf;
 }
 
 [shader("compute")]
@@ -177,14 +185,42 @@ void reflections(uint3 dtid: SV_DispatchThreadID, uniform Reflect obj) {
   float2 uv = uvData.xy;
   float visibility = uvData.z;
 
-  float4 color = obj.colorTex.Sample(kt::samplers::linearClamp, uv);
+  half4 material = obj.materialTex.Sample(kt::samplers::linearClamp, uv);
 
-  obj.outTex[dtid.xy] = float4(color.rgb * visibility, color.a);
+  let metallic = material.r;
+  let roughness = material.g;
+
+  let reflectionStrength = lerp(0.04, 1, metallic) * (1 - roughness);
+
+  float4 color = obj.colorTex.Sample(kt::samplers::linearClamp, uv) * reflectionStrength;
+
+  if (params.enableIbl) {
+    let uv = float2(dtid.xy + 0.5f) * obj.texelSize;
+
+    let ssao = obj.ssao.Sample(kt::samplers::linearClamp, uv);
+    let albedo = srgbToLinear(obj.albedoTex.Sample(kt::samplers::linearClamp, uv).rgb);
+    let normal = obj.normalTex.Sample(kt::samplers::linearClamp, uv);
+    let depth = obj.depthTex.Sample(kt::samplers::linearClamp, uv);
+
+    let world = obj.camera.depthToWorldPosition(depth, uv);
+
+    let viewDir = normalize(obj.camera.position - world);
+
+    let ambient = kt::computeIbl(albedo, normal, metallic, roughness, viewDir, obj.camera, obj.integratedBrdf) * ssao * material.a;
+
+    let tonemapped = ambient / (ambient + float3(1.0));
+    let gammaCorrected = linearToSrgb(tonemapped);
+
+    let finalColor = lerp(gammaCorrected, color.rgb, visibility);
+    obj.outTex[dtid.xy] = float4(finalColor, 1.0);
+  } else {
+    obj.outTex[dtid.xy] = float4(color.rgb * visibility, color.a);
+  }
 }
 
 struct Combine {
   Texture2D<float4> colorTex;
-  Texture2D<float4> reflectionTex;
+  Texture2D<float3> reflectionTex;
   Texture2D<half4> materialTex;
   RWTexture2D<float4> outTex;
 
@@ -202,15 +238,7 @@ void combine(uint3 dtid: SV_DispatchThreadID, uniform Combine obj) {
 
   float2 uv = (dtid.xy + 0.5f) * obj.texelSize;
   float4 color = obj.colorTex.Sample(kt::samplers::linearClamp, uv);
-  float4 reflection = obj.reflectionTex.Sample(kt::samplers::linearClamp, uv);
-  half4 material = obj.materialTex.Sample(kt::samplers::linearClamp, uv);
+  float3 reflection = obj.reflectionTex.Sample(kt::samplers::linearClamp, uv);
 
-  let metallic = material.r;
-  let roughness = material.g;
-
-  let reflectionStrength = lerp(0.04, 1, metallic) * (1 - roughness);
-
-  let reflectionColor = reflection.rgb * reflectionStrength;
-
-  obj.outTex[dtid.xy] = float4(color.rgb + reflectionColor, color.a);
+  obj.outTex[dtid.xy] = float4(color.rgb + reflection, color.a);
 }

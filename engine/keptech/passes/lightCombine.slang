@@ -50,35 +50,15 @@ float4 frag(kt::PosUv input) : SV_Target {
     let normal = normalize(normalOct.getVector());
 
     float3 viewDir = normalize(camera.position - world);
-    float3 reflectDir = reflect(-viewDir, normal);
 
     let albedo = srgbToLinear(albedoSample.rgb);
     let matFlags = kt::unpackMaterialFlags(albedoSample.a);
 
-    float3 F0 = float3(0.04);
     float metallic = materialSample.r;
     float roughness = materialSample.g;
     float occlusion = materialSample.a;
 
-    F0 = lerp(F0, albedo, metallic);
-
-    let F = kt::fresnelSchlickRoughness(max(dot(normal, viewDir), 0.0), F0, roughness);
-
-    float3 kS = F;
-    float3 kD = float3(1.0) - kS;
-    kD *= 1.0 - metallic;
-
-    float3 irradiance = camera.envMapIrradiance.Sample(kt::samplers::linearClamp, normal).rgb;
-    float3 diffuse = irradiance * albedo;
-
-    static const float MAX_REFLECTION_LOD = 4.0;
-    float3 prefilteredColor =
-        camera.envMapPreFilter.SampleLevel(kt::samplers::linearMipmapClamp, reflectDir, roughness * MAX_REFLECTION_LOD).rgb;
-    float2 brdf = integratedBrdf.Sample(kt::samplers::linearClamp, float2(max(dot(normal, viewDir), 0.0), roughness)).rg;
-
-    float3 specular = prefilteredColor * (F * brdf.x + brdf.y);
-
-    float3 ambient = (kD * diffuse + specular) * ssao * occlusion;
+    let ambient = kt::computeIbl(albedo, normal, metallic, roughness, viewDir, camera, integratedBrdf).rgb * ssao * occlusion;
 
     float3 lit = ambient + lightingSample.rgb;
     return float4(lit, 1.0);
