@@ -12,7 +12,7 @@ namespace kt::rhi {
 
   class PipelineBuilder {
   public:
-    PipelineBuilder& setShader(const shaders::Shader& shader);
+    PipelineBuilder& setShader(const Shader& shader);
     PipelineBuilder& setPolygonMode(PolygonMode mode);
     PipelineBuilder& setFrontFace(FrontFace face);
     PipelineBuilder& setDepthCompareOp(DepthCompareOp op);
@@ -24,7 +24,7 @@ namespace kt::rhi {
 
   private:
     std::string name;
-    const shaders::Shader* shader = nullptr;
+    const Shader* shader = nullptr;
     PolygonMode polygonMode = PolygonMode::Fill;
     FrontFace frontFace = FrontFace::CounterClockwise;
     DepthCompareOp depthCompareOp = DepthCompareOp::Always;

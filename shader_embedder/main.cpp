@@ -13,7 +13,7 @@
 
 using namespace kt::shader_processor;
 
-void writeCode(std::ofstream& file, const kt::shaders::Shader& shader) {
+void writeCode(std::ofstream& file, const kt::Shader& shader) {
   file << "    .code = {\n";
   for (size_t i = 0; i < shader.code.size(); ++i) {
 #ifdef KT_VULKAN
@@ -40,57 +40,56 @@ void writeCode(std::ofstream& file, const kt::shaders::Shader& shader) {
   file << "\n},\n";
 }
 
-void writeStages(std::ofstream& file, const std::vector<kt::shaders::ShaderStage>& stages) {
+void writeStages(std::ofstream& file, const std::vector<kt::ShaderStage>& stages) {
   file << "    .stages = {\n";
   for (auto& stage : stages) {
-    file << "        {.name = \"" << stage.name << "\", .stage = static_cast<::kt::shaders::ShaderStages>(" << std::dec
+    file << "        {.name = \"" << stage.name << "\", .stage = static_cast<::kt::ShaderStages>(" << std::dec
          << static_cast<uint32_t>(stage.stage) << ")},\n";
   }
   file << "    },\n";
 }
 
-void writeVertex(std::ofstream& file, const kt::shaders::Vertex& vertex) {
-  file << "    .vertex = {\n        .topology = static_cast<::kt::shaders::PrimitiveTopology>(" << static_cast<uint32_t>(vertex.topology)
-       << "),\n        .cullMode = static_cast<::kt::shaders::CullMode>(" << static_cast<uint32_t>(vertex.cullMode) << "),\n"
+void writeVertex(std::ofstream& file, const kt::ShaderVertexInfo& vertex) {
+  file << "    .vertex = {\n        .topology = static_cast<::kt::PrimitiveTopology>(" << static_cast<uint32_t>(vertex.topology)
+       << "),\n        .cullMode = static_cast<::kt::CullMode>(" << static_cast<uint32_t>(vertex.cullMode) << "),\n"
        << "        .layout = {\n";
   for (auto& buffer : vertex.layout) {
     file << "            {\n.layout = {\n";
     for (auto& entry : buffer.layout) {
-      file << "                {.type = static_cast<::kt::shaders::DataType>(" << std::dec << static_cast<uint32_t>(entry.type) << "),\n"
+      file << "                {.type = static_cast<::kt::ShaderDataType>(" << std::dec << static_cast<uint32_t>(entry.type) << "),\n"
            << "                 .semantic = \"" << entry.semantic << "\",\n"
            << "                 .semanticIndex = " << entry.semanticIndex << ",\n"
            << "                 .vIndex = " << entry.vIndex << "},\n";
     }
-    file << "},\n            .inputRate = static_cast<::kt::shaders::InputRate>(" << std::dec << static_cast<uint32_t>(buffer.inputRate)
-         << "),\n"
+    file << "},\n            .inputRate = static_cast<::kt::InputRate>(" << std::dec << static_cast<uint32_t>(buffer.inputRate) << "),\n"
          << "            },\n";
   }
   file << "        },\n    },\n";
 }
 
-void writeFragment(std::ofstream& file, const kt::shaders::Fragment& fragment) {
+void writeFragment(std::ofstream& file, const kt::ShaderFragmentInfo& fragment) {
   file << "    .fragment = {\n        .enableBlending = " << (fragment.enableBlending ? "true" : "false") << ",\n"
-       << "        .srcColorBlendFactor = static_cast<::kt::shaders::BlendFactor>(" << std::dec
+       << "        .srcColorBlendFactor = static_cast<::kt::BlendFactor>(" << std::dec
        << static_cast<uint32_t>(fragment.srcColorBlendFactor) << "),\n"
-       << "        .dstColorBlendFactor = static_cast<::kt::shaders::BlendFactor>(" << std::dec
+       << "        .dstColorBlendFactor = static_cast<::kt::BlendFactor>(" << std::dec
        << static_cast<uint32_t>(fragment.dstColorBlendFactor) << "),\n"
        << "        .depthWrite = " << (fragment.depthWrite ? "true" : "false") << ",\n    },\n";
 }
 
-void writeResources(std::ofstream& file, const kt::shaders::Resources& resources) {
+void writeResources(std::ofstream& file, const kt::ShaderResources& resources) {
   file << "{.sets = {\n";
   for (size_t i = 0; i < resources.sets.size(); ++i) {
     const auto& resource = resources.sets[i];
 
-    file << "         ::kt::shaders::ResourceSet(std::move(std::vector<::kt::shaders::ResourceBinding>{\n";
+    file << "         ::kt::ShaderResourceSet(std::move(std::vector<::kt::ShaderResourceBinding>{\n";
     for (const auto& res : resource.resources) {
-      file << "             ::kt::shaders::ResourceBinding{"
+      file << "             ::kt::ShaderResourceBinding{"
            << "              .name = \"" << res.name << "\",\n"
-           << "              .type = static_cast<::kt::shaders::ShaderResourceType>(" << static_cast<uint32_t>(res.type) << "),\n"
+           << "              .type = static_cast<::kt::ShaderResourceType>(" << static_cast<uint32_t>(res.type) << "),\n"
            << "              .binding = " << res.binding << ",\n"
            << "              .count = " << res.count << ",\n"
            << "              .isPush = " << (res.isPush ? "true" : "false") << ",\n"
-           << "              .bufferInfo = ::kt::shaders::BufferInfo{.sizeOrStride = " << res.bufferInfo.sizeOrStride << ",\n"
+           << "              .bufferInfo = ::kt::ShaderBufferInfo{.sizeOrStride = " << res.bufferInfo.sizeOrStride << ",\n"
            << "               .fieldOffsets = {\n";
       for (const auto& offset : res.bufferInfo.fieldOffsets) {
         file << "                    {\"" << offset.first << "\", {" << offset.second.offset << ", " << offset.second.size << ", "
@@ -108,8 +107,7 @@ void writeResources(std::ofstream& file, const kt::shaders::Resources& resources
   file << "            }}},\n";
 }
 
-void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::path source, std::string name,
-                const kt::shaders::Shader& shader) {
+void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::path source, std::string name, const kt::Shader& shader) {
   std::ofstream outHeader(header);
   std::ofstream outSource(source);
 
@@ -129,9 +127,9 @@ void writeFiles(std::string ns, std::filesystem::path header, std::filesystem::p
     outHeader << "namespace " << ns << " {\n";
     outSource << "namespace " << ns << " {\n";
   }
-  outHeader << "extern const ::kt::shaders::Shader " << name << ";";
+  outHeader << "extern const ::kt::Shader " << name << ";";
 
-  outSource << "const ::kt::shaders::Shader " << name << "{ .file = \"" << shader.file << "\",\n";
+  outSource << "const ::kt::Shader " << name << "{ .file = \"" << shader.file << "\",\n";
 
   writeCode(outSource, shader);
 
@@ -719,7 +717,7 @@ int main(int argc, char** argv) {
     }
   }
 
-  std::vector<std::tuple<Program, kt::shaders::Shader, std::string, ShaderFileInfo>> compiledShaders;
+  std::vector<std::tuple<Program, kt::Shader, std::string, ShaderFileInfo>> compiledShaders;
   for (const auto& shaderInfo : shaderInfos) {
     if (!std::filesystem::exists(shaderInfo.outputDir)) {
       std::error_code ec;

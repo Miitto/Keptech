@@ -33,8 +33,8 @@ public:
                                  kt::rhi::PipelineStageFlags::TaskShader | kt::rhi::PipelineStageFlags::MeshShader);
   }
 
-  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout, bool isFirstBuild) override {
-    if (isFirstBuild) {
+  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout) override {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::mesh)
           .addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM)

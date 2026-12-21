@@ -21,8 +21,8 @@ namespace kt {
       return history;
     };
 
-    auto postBufferId = [&](bool host) {
-      if (host) {
+    auto postBufferId = [&](bool needsDuplicate) {
+      if (needsDuplicate) {
         physicalResourceInfos.back().lifetime.blocked = true;
         for (size_t i = 0; i < (MAX_FRAMES_IN_FLIGHT - 1); ++i) {
           physicalResourceInfos.push_back(physicalResourceInfos.back());
@@ -43,12 +43,12 @@ namespace kt {
     };
 
     auto updateBuffer = [&](PhysResourceId id, Bitflag<QueueType> queues, Bitflag<rhi::BufferUsage> usage, const BufferInfo& info) {
-      bool host = info.isHostAccessible();
-      for (size_t i = 0; i < (host ? MAX_FRAMES_IN_FLIGHT : 1); ++i) {
+      bool needsDup = info.needsDuplicateBuffer();
+      for (size_t i = 0; i < (needsDup ? MAX_FRAMES_IN_FLIGHT : 1); ++i) {
         physicalResourceInfos[id + i].queues |= queues;
         physicalResourceInfos[id + i].bufferInfo.usage |= usage;
 
-        physicalResourceInfos[id + i].lifetime.blocked |= host || info.persistent;
+        physicalResourceInfos[id + i].lifetime.blocked |= needsDup;
       }
     };
 #pragma endregion
@@ -126,15 +126,18 @@ namespace kt {
       }
 
       for (auto& input : pass.getGenericBufferInputs()) {
-        bool host = input.buffer->getBufferInfo().isHostAccessible();
+        bool needsDup = input.buffer->getBufferInfo().needsDuplicateBuffer();
         if (!input.buffer->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*input.buffer));
           input.buffer->setPhysicalId(physId++);
-          postBufferId(host);
+          postBufferId(needsDup);
         } else {
           updateBuffer(input.buffer->getPhysicalId(), input.buffer->getUsedQueues(), input.buffer->getBufferUsage(),
                        input.buffer->getBufferInfo());
         }
+
+        if (input.buffer->getBufferInfo().stride > 0)
+          physicalResourceInfos[input.buffer->getPhysicalId()].bufferInfo.stride = input.buffer->getBufferInfo().stride;
       }
 
       for (const auto& [jdxL, inputPtr] : pass.getColorInputs() | std::views::enumerate) {
@@ -218,15 +221,18 @@ namespace kt {
         auto& input = *inputPtr;
         size_t jdx = static_cast<size_t>(jdxL);
 
-        bool host = input.getBufferInfo().isHostAccessible();
+        bool needsDup = input.getBufferInfo().needsDuplicateBuffer();
 
         if (!input.getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(input));
           input.setPhysicalId(physId++);
-          postBufferId(host);
+          postBufferId(needsDup);
         } else {
           updateBuffer(input.getPhysicalId(), input.getUsedQueues(), input.getBufferUsage(), input.getBufferInfo());
         }
+
+        if (input.getBufferInfo().stride > 0)
+          physicalResourceInfos[input.getPhysicalId()].bufferInfo.stride = input.getBufferInfo().stride;
 
         auto output = pass.getStorageOutputs()[jdx];
 
@@ -277,37 +283,40 @@ namespace kt {
       }
 
       for (auto* output : pass.getStorageOutputs()) {
-        bool host = output->getBufferInfo().isHostAccessible();
+        bool needsDup = output->getBufferInfo().needsDuplicateBuffer();
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
           output->setPhysicalId(physId++);
-          postBufferId(host);
+          postBufferId(needsDup);
         } else {
           updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
+
+        if (output->getBufferInfo().stride > 0)
+          physicalResourceInfos[output->getPhysicalId()].bufferInfo.stride = output->getBufferInfo().stride;
       }
 
       for (auto* mapped : pass.getMappedBuffers()) {
-        bool host = mapped->getBufferInfo().isHostAccessible();
-        if (!host) {
+        bool needsDup = mapped->getBufferInfo().needsDuplicateBuffer();
+        if (!needsDup) {
           KT_WARN("Pass '{}': Mapped buffer '{}' is not host accessible. Mapped buffers should be host accessible.", pass.getName(),
                   mapped->getName());
         }
         if (!mapped->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*mapped));
           mapped->setPhysicalId(physId++);
-          postBufferId(host);
+          postBufferId(needsDup);
         } else {
           updateBuffer(mapped->getPhysicalId(), mapped->getUsedQueues(), mapped->getBufferUsage(), mapped->getBufferInfo());
         }
       }
 
       for (auto* output : pass.getTransferOutputs()) {
-        bool host = output->getBufferInfo().isHostAccessible();
+        bool needsDup = output->getBufferInfo().needsDuplicateBuffer();
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
           output->setPhysicalId(physId++);
-          postBufferId(host);
+          postBufferId(needsDup);
         } else {
           updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
@@ -581,6 +590,8 @@ namespace kt {
         }
         if (!nameToBuffer.contains(res.name)) // Mapped buffers share a name, we want the index to point to the first one, not the last
           nameToBuffer[res.name] = buffers.size() - 1;
+
+        resources.bufferStrideMap[buffers.size() - 1] = res.bufferInfo.stride;
 
         if (combinedPhysicalResourceNames.contains(PhysResourceId(static_cast<size_t>(idx)))) {
           auto& combinedNames = combinedPhysicalResourceNames[PhysResourceId(static_cast<size_t>(idx))];

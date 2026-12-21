@@ -44,59 +44,59 @@ const char* slangStagetoString(SlangStage stage) {
   throw std::runtime_error("Unsupported shader stage");
 }
 
-kt::shaders::ShaderStages slangStageToKeptechStage(SlangStage stage) {
+kt::ShaderStages slangStageToKeptechStage(SlangStage stage) {
   switch (stage) {
   case SLANG_STAGE_VERTEX:
-    return kt::shaders::ShaderStages::Vertex;
+    return kt::ShaderStages::Vertex;
   case SLANG_STAGE_FRAGMENT:
-    return kt::shaders::ShaderStages::Fragment;
+    return kt::ShaderStages::Fragment;
   case SLANG_STAGE_GEOMETRY:
-    return kt::shaders::ShaderStages::Geometry;
+    return kt::ShaderStages::Geometry;
   case SLANG_STAGE_COMPUTE:
-    return kt::shaders::ShaderStages::Compute;
+    return kt::ShaderStages::Compute;
   case SLANG_STAGE_MESH:
-    return kt::shaders::ShaderStages::Mesh;
+    return kt::ShaderStages::Mesh;
   case SLANG_STAGE_AMPLIFICATION:
-    return kt::shaders::ShaderStages::Task;
+    return kt::ShaderStages::Task;
   default:
     throw std::runtime_error("Unsupported shader stage");
   }
 }
-const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeReflection* type) {
-  using namespace kt::shaders;
+const std::vector<kt::ShaderDataType> slangTypeToKeptechTypes(slang::TypeReflection* type) {
+  using namespace kt;
 
   switch (type->getKind()) {
   case slang::TypeReflection::Kind::Scalar: {
     auto scalarType = type->getScalarType();
     switch (scalarType) {
     case slang::TypeReflection::None:
-      return {DataType::None};
+      return {ShaderDataType::None};
     case slang::TypeReflection::Void:
-      return {DataType::Void};
+      return {ShaderDataType::Void};
     case slang::TypeReflection::Bool:
-      return {DataType::Bool};
+      return {ShaderDataType::Bool};
     case slang::TypeReflection::Int32:
-      return {DataType::I32};
+      return {ShaderDataType::I32};
     case slang::TypeReflection::UInt32:
-      return {DataType::U32};
+      return {ShaderDataType::U32};
     case slang::TypeReflection::Int64:
-      return {DataType::I64};
+      return {ShaderDataType::I64};
     case slang::TypeReflection::UInt64:
-      return {DataType::U64};
+      return {ShaderDataType::U64};
     case slang::TypeReflection::Float16:
-      return {DataType::F16};
+      return {ShaderDataType::F16};
     case slang::TypeReflection::Float32:
-      return {DataType::F32};
+      return {ShaderDataType::F32};
     case slang::TypeReflection::Float64:
-      return {DataType::F64};
+      return {ShaderDataType::F64};
     case slang::TypeReflection::Int8:
-      return {DataType::I8};
+      return {ShaderDataType::I8};
     case slang::TypeReflection::UInt8:
-      return {DataType::U8};
+      return {ShaderDataType::U8};
     case slang::TypeReflection::Int16:
-      return {DataType::I16};
+      return {ShaderDataType::I16};
     case slang::TypeReflection::UInt16:
-      return {DataType::U16};
+      return {ShaderDataType::U16};
     case slang::TypeReflection::IntPtr:
     case slang::TypeReflection::UIntPtr:
     case slang::TypeReflection::BFloat16:
@@ -121,27 +121,27 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
       case slang::TypeReflection::FloatE5M2:
         throw std::runtime_error("Unsupported type in vector for resource type extraction");
       case slang::TypeReflection::Int32:
-        return {DataType::I32_2};
+        return {ShaderDataType::I32_2};
       case slang::TypeReflection::UInt32:
-        return {DataType::U32_2};
+        return {ShaderDataType::U32_2};
       case slang::TypeReflection::Int64:
-        return {DataType::I64_2};
+        return {ShaderDataType::I64_2};
       case slang::TypeReflection::UInt64:
-        return {DataType::U64_2};
+        return {ShaderDataType::U64_2};
       case slang::TypeReflection::Float16:
-        return {DataType::F16_2};
+        return {ShaderDataType::F16_2};
       case slang::TypeReflection::Float32:
-        return {DataType::F32_2};
+        return {ShaderDataType::F32_2};
       case slang::TypeReflection::Float64:
-        return {DataType::F64_2};
+        return {ShaderDataType::F64_2};
       case slang::TypeReflection::Int8:
-        return {DataType::I8_2};
+        return {ShaderDataType::I8_2};
       case slang::TypeReflection::UInt8:
-        return {DataType::U8_2};
+        return {ShaderDataType::U8_2};
       case slang::TypeReflection::Int16:
-        return {DataType::I16_2};
+        return {ShaderDataType::I16_2};
       case slang::TypeReflection::UInt16:
-        return {DataType::U16_2};
+        return {ShaderDataType::U16_2};
       }
     case 3:
       switch (elemType) {
@@ -155,27 +155,27 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
       case slang::TypeReflection::FloatE5M2:
         throw std::runtime_error("Unsupported type in vector for resource type extraction");
       case slang::TypeReflection::Int32:
-        return {DataType::I32_3};
+        return {ShaderDataType::I32_3};
       case slang::TypeReflection::UInt32:
-        return {DataType::U32_3};
+        return {ShaderDataType::U32_3};
       case slang::TypeReflection::Int64:
-        return {DataType::I64_3};
+        return {ShaderDataType::I64_3};
       case slang::TypeReflection::UInt64:
-        return {DataType::U64_3};
+        return {ShaderDataType::U64_3};
       case slang::TypeReflection::Float16:
-        return {DataType::F16_3};
+        return {ShaderDataType::F16_3};
       case slang::TypeReflection::Float32:
-        return {DataType::F32_3};
+        return {ShaderDataType::F32_3};
       case slang::TypeReflection::Float64:
-        return {DataType::F64_3};
+        return {ShaderDataType::F64_3};
       case slang::TypeReflection::Int8:
-        return {DataType::I8_3};
+        return {ShaderDataType::I8_3};
       case slang::TypeReflection::UInt8:
-        return {DataType::U8_3};
+        return {ShaderDataType::U8_3};
       case slang::TypeReflection::Int16:
-        return {DataType::I16_3};
+        return {ShaderDataType::I16_3};
       case slang::TypeReflection::UInt16:
-        return {DataType::U16_3};
+        return {ShaderDataType::U16_3};
       }
 
     case 4:
@@ -190,27 +190,27 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
       case slang::TypeReflection::FloatE5M2:
         throw std::runtime_error("Unsupported type in vector for resource type extraction");
       case slang::TypeReflection::Int32:
-        return {DataType::I32_4};
+        return {ShaderDataType::I32_4};
       case slang::TypeReflection::UInt32:
-        return {DataType::U32_4};
+        return {ShaderDataType::U32_4};
       case slang::TypeReflection::Int64:
-        return {DataType::I64_4};
+        return {ShaderDataType::I64_4};
       case slang::TypeReflection::UInt64:
-        return {DataType::U64_4};
+        return {ShaderDataType::U64_4};
       case slang::TypeReflection::Float16:
-        return {DataType::F16_4};
+        return {ShaderDataType::F16_4};
       case slang::TypeReflection::Float32:
-        return {DataType::F32_4};
+        return {ShaderDataType::F32_4};
       case slang::TypeReflection::Float64:
-        return {DataType::F64_4};
+        return {ShaderDataType::F64_4};
       case slang::TypeReflection::Int8:
-        return {DataType::I8_4};
+        return {ShaderDataType::I8_4};
       case slang::TypeReflection::UInt8:
-        return {DataType::U8_4};
+        return {ShaderDataType::U8_4};
       case slang::TypeReflection::Int16:
-        return {DataType::I16_4};
+        return {ShaderDataType::I16_4};
       case slang::TypeReflection::UInt16:
-        return {DataType::U16_4};
+        return {ShaderDataType::U16_4};
       }
 
     default:
@@ -221,7 +221,7 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
     auto typeElem = type->getElementType();
     auto t = slangTypeToKeptechTypes(typeElem)[0];
     auto elemCount = type->getElementCount();
-    std::vector<DataType> arrayTypes;
+    std::vector<ShaderDataType> arrayTypes;
     arrayTypes.reserve(elemCount);
     for (size_t i = 0; i < elemCount; ++i) {
       arrayTypes.push_back(t);
@@ -230,7 +230,7 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
   }
   case slang::TypeReflection::Kind::Struct: {
     auto fieldCount = type->getFieldCount();
-    std::vector<DataType> fieldTypes{};
+    std::vector<ShaderDataType> fieldTypes{};
     for (uint32_t i = 0; i < fieldCount; ++i) {
       slang::VariableReflection* field = type->getFieldByIndex(i);
       auto fieldType = field->getType();
@@ -252,7 +252,7 @@ const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeRefl
     }
   }
 
-    return {DataType::F32_4x4};
+    return {ShaderDataType::F32_4x4};
   }
   throw std::runtime_error("Unsupported type kind for resource type extraction");
 }

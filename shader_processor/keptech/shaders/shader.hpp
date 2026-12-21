@@ -5,7 +5,7 @@
 #include <spdlog/fmt/bundled/format.h>
 #include <vector>
 
-namespace kt::shaders {
+namespace kt {
 
   struct Shader {
     std::string file{};
@@ -17,4 +17,4 @@ namespace kt::shaders {
     std::vector<ShaderStage> stages;
     ShaderInfo info;
   };
-} // namespace kt::shaders
+} // namespace kt

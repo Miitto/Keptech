@@ -10,7 +10,7 @@
 
 #include <glm/glm.hpp>
 
-namespace kt::maths {
+namespace kt {
   template <typename O, typename S = O> struct Rect2D {
     O x;
     O y;
@@ -33,4 +33,4 @@ namespace kt::maths {
     Viewport(float width, float height, float x = 0.0f, float y = 0.0f, float minDepth = 0.0f, float maxDepth = 1.0f)
         : width(width), height(height), x(x), y(y), minDepth(minDepth), maxDepth(maxDepth) {}
   };
-} // namespace kt::maths
+} // namespace kt

@@ -176,7 +176,7 @@ namespace kt::rhi {
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::bindVertexBuffer(this CommandBuffer& self, size_t slot, const BufferRef& buffer, size_t stride,
+  CommandBuffer& CommandBufferBase::bindVertexBuffer(this CommandBuffer& self, const BufferRef& buffer, size_t stride, size_t slot,
                                                      size_t offset) {
     D3D12_VERTEX_BUFFER_VIEW view{
         .BufferLocation = buffer.dxGetResource()->GetGPUVirtualAddress() + offset,
@@ -186,8 +186,8 @@ namespace kt::rhi {
     self.cmdList->IASetVertexBuffers(static_cast<UINT>(slot), 1, &view);
     return self;
   }
-  CommandBuffer& CommandBufferBase::bindVertexBuffers(this CommandBuffer& self, size_t firstSlot,
-                                                      const std::span<const VertexBufferBinding> bindings) {
+  CommandBuffer& CommandBufferBase::bindVertexBuffers(this CommandBuffer& self,
+                                                      const std::span<const VertexBufferBinding> bindings, size_t firstSlot) {
     Vec<D3D12_VERTEX_BUFFER_VIEW> views;
     views.reserve(bindings.size());
     for (const auto& binding : bindings) {
@@ -349,7 +349,7 @@ namespace kt::rhi {
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::setViewport(this CommandBuffer& self, const maths::Viewport& viewport) {
+  CommandBuffer& CommandBufferBase::setViewport(this CommandBuffer& self, const Viewport& viewport) {
     D3D12_VIEWPORT dxViewport{
         .TopLeftX = viewport.x,
         .TopLeftY = viewport.y,
@@ -362,7 +362,7 @@ namespace kt::rhi {
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::setScissor(this CommandBuffer& self, const maths::Rect2D<uint32_t, uint32_t>& rect) {
+  CommandBuffer& CommandBufferBase::setScissor(this CommandBuffer& self, const Rect2D<uint32_t, uint32_t>& rect) {
     D3D12_RECT dxRect{
         .left = static_cast<LONG>(rect.x),
         .top = static_cast<LONG>(rect.y),

@@ -12,7 +12,7 @@ namespace kt {
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
     bool validate(const RenderPass& self, RenderGraph& graph) const final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void prepare(RenderGraph& graph) final;
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
@@ -32,8 +32,8 @@ namespace kt {
     size_t cameraIndex = 0;
 
     const Vec<Object>* writtenObjects = nullptr;
-    const maths::Frustum* cameraFrustum = nullptr;
-    //const glm::vec2* jitter = nullptr;
+    const Frustum* cameraFrustum = nullptr;
+    // const glm::vec2* jitter = nullptr;
     uint32_t drawCommandCount = 0;
 
     rhi::Pipeline pipeline;

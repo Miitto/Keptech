@@ -78,10 +78,10 @@ namespace kt {
     return !errored;
   }
 
-  void LightCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void LightCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     lightTexIndex = graph.getImageIndex("kt::lit");
 
-    if (isFirstBuild) {
+    if (!basePipeline) {
       {
         kt::rhi::PipelineBuilder pipelineBuilder{};
         pipelineBuilder.setShader(::shaders::kt::lightCombine)

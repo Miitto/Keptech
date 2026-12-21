@@ -16,7 +16,7 @@ namespace kt {
     self.addStorageImageOutput(outputName, attachmentInfo);
   }
 
-  void ComputeBlurPass::setup(RenderGraph&, const rhi::DescriptorLayout&, bool) {
+  void ComputeBlurPass::setup(RenderGraph&, const rhi::DescriptorLayout&) {
     if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::computeBlur).setName(passName);

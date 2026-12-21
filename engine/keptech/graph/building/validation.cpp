@@ -44,9 +44,11 @@ namespace kt {
       KT_REQUIRE(pass.getStorageInputs().size() == pass.getStorageOutputs().size(),
                  "Pass '{}': Size of storage inputs and outputs must match", pass.getName());
 
-      if (pass.getQueue() == QueueType::Graphics) {
-        KT_REQUIRE(!pass.getColorOutputs().empty() || !pass.getBlitOutputs().empty() || pass.getDepthStencilOutput() != nullptr,
-                   "Graphics Pass {} does not output any color or depth/stencil attachments.", pass.getName());
+      if (!pass.hasProxyOutput() && pass.getQueue() == QueueType::Graphics && pass.getColorOutputs().empty() &&
+          pass.getBlitOutputs().empty() && pass.getDepthStencilOutput() == nullptr) {
+        KT_WARN("Graphics Pass {} does not output any color or depth/stencil attachments. Call `setProxyOutput(true)` to silence this "
+                "warning if this is intentional.",
+                pass.getName());
       }
 
       for (const auto& [idx, output] : pass.getColorOutputs() | std::views::enumerate) {

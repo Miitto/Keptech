@@ -20,9 +20,9 @@ namespace kt {
 
 #define LOG(...) KT_TRACE(__VA_ARGS__) // NOLINT
 
-  void RenderPass::setup(rhi::DescriptorLayout& layout, bool isFirstBuild) {
+  void RenderPass::setup(rhi::DescriptorLayout& layout) {
     if (passInterface)
-      passInterface->setup(*graph, layout, isFirstBuild);
+      passInterface->setup(*graph, layout);
   }
 
   void RenderPass::prepare() {
@@ -60,6 +60,15 @@ namespace kt {
     auto& res = graph->getBufferResource(n);
 
     res.addBufferUsage(usage).addQueue(queue).readInPass(id);
+
+    if (stride > 0) {
+      KT_ASSERT(res.getBufferInfo().stride == 0 || res.getBufferInfo().stride == stride,
+                "Generic buffer input '{}' has a different stride than previously added. Previous: {}, New: {}", res.getName(),
+                res.getBufferInfo().stride, stride);
+      auto info = res.getBufferInfo();
+      info.stride = stride;
+      res.setBufferInfo(info);
+    }
 
     KT_ASSERT(res.getBufferUsage().intersect(rhi::BufferUsage::Uniform | rhi::BufferUsage::Storage).bitCount() != 2,
               "Generic buffer input '{}' must be either a uniform or storage buffer", res.getName());
@@ -166,7 +175,7 @@ namespace kt {
     return *this;
   }
 
-  RenderBufferResource& RenderPass::addMappedBuffer(const std::string& n, size_t size) {
+  RenderBufferResource& RenderPass::addMappedBuffer(const std::string& n, size_t size, bool writtenPerFrame) {
     LOG("Adding mapped buffer input '{}' to pass '{}'", name, this->name);
     auto& res = graph->getBufferResource(n);
 
@@ -174,7 +183,7 @@ namespace kt {
 
     auto type = rhi.getGPUInfo().reBar ? BufferType::GpuMapped : BufferType::Staging;
 
-    res.setBufferInfo({.size = size, .type = type}).writtenInPass(id);
+    res.setBufferInfo({.size = size, .type = type, .perFrame = writtenPerFrame}).writtenInPass(id);
 
     mappedBuffers.push_back(&res);
 

@@ -7,10 +7,8 @@
 #include <span>
 
 namespace kt {
-  namespace maths {
-    struct Viewport;
-    template <typename T, typename U> struct Rect2D;
-  } // namespace maths
+  struct Viewport;
+  template <typename T, typename U> struct Rect2D;
 } // namespace kt
 
 namespace kt::rhi {
@@ -27,8 +25,8 @@ namespace kt::rhi {
     CommandBuffer& clearColorImage(this CommandBuffer& self, const rhi::ImageRef& image, const std::array<float, 4>& clearColor);
     CommandBuffer& clearDepthStencilImage(this CommandBuffer& self, const rhi::ImageRef& image, float clearDepth, uint8_t clearStencil);
 
-    CommandBuffer& setViewport(this CommandBuffer& self, const maths::Viewport& viewport);
-    CommandBuffer& setScissor(this CommandBuffer& self, const maths::Rect2D<uint32_t, uint32_t>& rect);
+    CommandBuffer& setViewport(this CommandBuffer& self, const Viewport& viewport);
+    CommandBuffer& setScissor(this CommandBuffer& self, const Rect2D<uint32_t, uint32_t>& rect);
 
     struct ColorAttachmentDesc {
       ImageRef imageRef{};
@@ -48,10 +46,10 @@ namespace kt::rhi {
     CommandBuffer& beginRendering(this CommandBuffer& self, const std::span<ColorAttachmentDesc> colorAttachments,
                                   std::optional<DepthStencilAttachmentDesc> depthStencilAttachment = std::nullopt);
 
-    CommandBuffer& bindVertexBuffer(this CommandBuffer& self, size_t slot, const BufferRef& buffer, size_t stride, size_t offset = 0);
+    CommandBuffer& bindVertexBuffer(this CommandBuffer& self, const BufferRef& buffer, size_t stride, size_t slot = 0, size_t offset = 0);
     template <typename T, typename Self>
-    CommandBuffer& bindVertexBuffer(this Self& self, size_t slot, const BufferRef& buffer, size_t offset = 0) {
-      return self.bindVertexBuffer(slot, buffer, sizeof(T), offset);
+    CommandBuffer& bindVertexBuffer(this Self& self, const BufferRef& buffer, size_t slot = 0, size_t offset = 0) {
+      return self.bindVertexBuffer(buffer, sizeof(T), slot, offset);
     }
 
     struct VertexBufferBinding {
@@ -59,7 +57,8 @@ namespace kt::rhi {
       size_t stride = 0;
       size_t offset = 0;
     };
-    CommandBuffer& bindVertexBuffers(this CommandBuffer& self, size_t firstSlot, const std::span<const VertexBufferBinding> bindings);
+    CommandBuffer& bindVertexBuffers(this CommandBuffer& self, VertexBufferBinding binding, size_t firstSlot = 0);
+    CommandBuffer& bindVertexBuffers(this CommandBuffer& self, const std::span<const VertexBufferBinding> bindings, size_t firstSlot = 0);
 
     enum class IndexType : uint8_t { UInt16, UInt32 };
     CommandBuffer& bindIndexBuffer(this CommandBuffer& self, const BufferRef& buffer, IndexType indexType = IndexType::UInt32,

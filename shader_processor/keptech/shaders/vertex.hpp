@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace kt::shaders {
+namespace kt {
   enum class PrimitiveTopology : uint8_t { TriangleList, TriangleStrip };
 
   enum class CullMode : uint8_t { None, Front, Back, FrontAndBack };
@@ -14,32 +14,32 @@ namespace kt::shaders {
   enum class InputRate : uint8_t { Vertex, Instance };
 
   struct VertexLayoutEntry {
-    DataType type;
+    ShaderDataType type;
     std::string semantic{};
     size_t semanticIndex = 0;
     size_t vIndex = 0;
   };
 
-  struct VertexBuffer {
+  struct ShaderVertexBufferInfo {
     std::vector<VertexLayoutEntry> layout{};
     InputRate inputRate = InputRate::Vertex;
   };
 
-  struct Vertex {
+  struct ShaderVertexInfo {
     PrimitiveTopology topology = PrimitiveTopology::TriangleList;
     CullMode cullMode = CullMode::Back;
-    std::vector<VertexBuffer> layout{};
+    std::vector<ShaderVertexBufferInfo> layout{};
   };
-} // namespace kt::shaders
+} // namespace kt
 
-template <> struct fmt::formatter<kt::shaders::PrimitiveTopology> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(const kt::shaders::PrimitiveTopology& pt, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::PrimitiveTopology> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(const kt::PrimitiveTopology& pt, fmt::format_context& ctx) const;
 };
 
-template <> struct fmt::formatter<kt::shaders::CullMode> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(const kt::shaders::CullMode& cm, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::CullMode> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(const kt::CullMode& cm, fmt::format_context& ctx) const;
 };
 
-template <> struct fmt::formatter<kt::shaders::InputRate> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(const kt::shaders::InputRate& ir, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::InputRate> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(const kt::InputRate& ir, fmt::format_context& ctx) const;
 };

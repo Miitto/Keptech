@@ -15,15 +15,12 @@
 #include "keptech/graph/graph.hpp"
 #include "keptech/passes/colorGrade.hpp"
 #include "keptech/passes/debug.hpp"
+#include "keptech/passes/defaultDeferred.hpp"
 #include "keptech/passes/fxaa.hpp"
-#include "keptech/passes/geometry.hpp"
-#include "keptech/passes/lightCombine.hpp"
-#include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
-#include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/scene.hpp"
-
+#include "keptech/components/castsShadows.hpp"
 
 class ExampleLayer : public kt::Layer {
 public:
@@ -55,7 +52,7 @@ public:
 
     rhi.waitGraphicsIdle();
 
-    dataPass.setEnvironmentMap(envMap);
+    deferredPasses.data.setEnvironmentMap(envMap);
 
     auto sphereMesh = sphereUpload.scene.meshes[0];
 
@@ -96,6 +93,7 @@ public:
     // Add the point light component to the light entity. This is a simple point light with a blueish color, intensity of 1, and radius
     // of 10.
     lightEntity.addComponent<kt::components::PointLight>(glm::vec3{.5f, .5f, .7f}, 1.f, 10.f);
+    lightEntity.addComponent<kt::components::CastsShadows>();
 
     // Create an entity for a camera.
     auto camera = scene.createEntity("Camera");
@@ -125,11 +123,7 @@ public:
     // orbits around a target point.
     orbitController = kt::cameras::OrbitCameraController(camera, 3, true);
 
-    dataPass.addToGraph(builder);
-    geomPass.addToGraph(builder);
-    lightPass.addToGraph(builder);
-    ssaoPass.addToGraph(builder);
-    lightCombinePass.addToGraph(builder);
+    deferredPasses.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
 
@@ -188,11 +182,7 @@ public:
 
 private:
   kt::cameras::OrbitCameraController orbitController{};
-  kt::DataPass dataPass{};
-  kt::GeometryPass geomPass{};
-  kt::LightPass lightPass{};
-  kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::Basic};
+  kt::DefaultDeferredPasses deferredPasses{};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};

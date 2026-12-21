@@ -33,6 +33,7 @@ namespace kt::components {
     [[nodiscard]] const maths::Transform& getLocal() const;
     [[nodiscard]] const glm::mat4& getGlobal() const;
     [[nodiscard]] const glm::mat4& getPrevGlobal() const;
+    glm::vec3 getGlobalPosition() const;
 
     maths::Transform& getLocalMut();
 

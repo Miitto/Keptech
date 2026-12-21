@@ -288,7 +288,7 @@ namespace kt::shader_processor {
   }
 
   namespace {
-    std::expected<void, std::string> parseVertexAttribs(shaders::Vertex& v, slang::FunctionReflection& func) {
+    std::expected<void, std::string> parseVertexAttribs(ShaderVertexInfo& v, slang::FunctionReflection& func) {
       auto attribCount = func.getUserAttributeCount();
       for (uint32_t idx = 0; idx < attribCount; ++idx) {
         auto attribute = func.getUserAttributeByIndex(idx);
@@ -303,10 +303,10 @@ namespace kt::shader_processor {
           attribute->getArgumentValueInt(0, &value);
           switch (value) {
           case 0:
-            v.topology = kt::shaders::PrimitiveTopology::TriangleList;
+            v.topology = kt::PrimitiveTopology::TriangleList;
             break;
           case 1:
-            v.topology = kt::shaders::PrimitiveTopology::TriangleStrip;
+            v.topology = kt::PrimitiveTopology::TriangleStrip;
             break;
           default:
             return std::unexpected<std::string>("Invalid value for topology attribute");
@@ -320,16 +320,16 @@ namespace kt::shader_processor {
           attribute->getArgumentValueInt(0, &value);
           switch (value) {
           case 0:
-            v.cullMode = kt::shaders::CullMode::None;
+            v.cullMode = kt::CullMode::None;
             break;
           case 1:
-            v.cullMode = kt::shaders::CullMode::Front;
+            v.cullMode = kt::CullMode::Front;
             break;
           case 2:
-            v.cullMode = kt::shaders::CullMode::Back;
+            v.cullMode = kt::CullMode::Back;
             break;
           case 3:
-            v.cullMode = kt::shaders::CullMode::FrontAndBack;
+            v.cullMode = kt::CullMode::FrontAndBack;
             break;
           default:
             return std::unexpected<std::string>("Invalid value for cull attribute");
@@ -339,7 +339,7 @@ namespace kt::shader_processor {
       return {};
     }
 
-    std::expected<void, std::string> parseFragmentAttribs(shaders::Fragment& f, slang::FunctionReflection& func) {
+    std::expected<void, std::string> parseFragmentAttribs(ShaderFragmentInfo& f, slang::FunctionReflection& func) {
       auto attribCount = func.getUserAttributeCount();
       for (uint32_t idx = 0; idx < attribCount; ++idx) {
         auto attribute = func.getUserAttributeByIndex(idx);
@@ -353,9 +353,9 @@ namespace kt::shader_processor {
           f.enableBlending = true;
           int value = 0;
           attribute->getArgumentValueInt(0, &value);
-          f.srcColorBlendFactor = static_cast<shaders::BlendFactor>(value);
+          f.srcColorBlendFactor = static_cast<BlendFactor>(value);
           attribute->getArgumentValueInt(1, &value);
-          f.dstColorBlendFactor = static_cast<shaders::BlendFactor>(value);
+          f.dstColorBlendFactor = static_cast<BlendFactor>(value);
         } else if (strcmp(attributeName, "depthWrite") == 0) {
           auto argCount = attribute->getArgumentCount();
           if (argCount != 1) {
@@ -370,7 +370,7 @@ namespace kt::shader_processor {
     }
   } // namespace
 
-  std::expected<Return<kt::shaders::Shader>, std::string> Program::toShader(const char* name, const char* file) const {
+  std::expected<Return<kt::Shader>, std::string> Program::toShader(const char* name, const char* file) const {
     SHDR_INFO("Shader {}:", name);
     if (file)
       SHDR_INFO("  File: {}", file);
@@ -395,7 +395,7 @@ namespace kt::shader_processor {
       return std::unexpected<std::string>("Failed to get code for shader: " + std::string(e.what()));
     }
 
-    kt::shaders::Shader shader = {
+    kt::Shader shader = {
         .file = file,
         .code =
 #ifdef KT_VULKAN
@@ -410,10 +410,10 @@ namespace kt::shader_processor {
             },
     };
 
-    return Return<kt::shaders::Shader>{.value = std::move(shader), .diagnostics = std::move(diag)};
+    return Return<kt::Shader>{.value = std::move(shader), .diagnostics = std::move(diag)};
   }
 
-  std::expected<void, std::string> Program::reflect(kt::shaders::Shader& shader) const {
+  std::expected<void, std::string> Program::reflect(kt::Shader& shader) const {
     auto layout = program->getLayout();
 
     LayoutManager layoutManager{};
@@ -431,25 +431,25 @@ namespace kt::shader_processor {
 
     for (uint32_t i = 0; i < entryPointCount; ++i) {
       auto entryPoint = layout->getEntryPointByIndex(i);
-      kt::shaders::ShaderStages stage = slangStageToKeptechStage(entryPoint->getStage());
-      shader.stages.push_back(kt::shaders::ShaderStage{.name = entryPoint->getName(), .stage = stage});
+      kt::ShaderStages stage = slangStageToKeptechStage(entryPoint->getStage());
+      shader.stages.push_back(kt::ShaderStage{.name = entryPoint->getName(), .stage = stage});
 
       switch (stage) {
-      case shaders::ShaderStages::Vertex: {
+      case ShaderStages::Vertex: {
         auto res = parseVertexAttribs(shader.info.vertex, *entryPoint->getFunction());
         if (!res) {
           return std::unexpected<std::string>("Failed to parse vertex attributes for entry point \"" + std::string(entryPoint->getName()) +
                                               "\": " + res.error());
         }
       } break;
-      case shaders::ShaderStages::Mesh: {
+      case ShaderStages::Mesh: {
         auto res = parseVertexAttribs(shader.info.vertex, *entryPoint->getFunction());
         if (!res) {
           return std::unexpected<std::string>("Failed to parse geometry attributes for entry point \"" +
                                               std::string(entryPoint->getName()) + "\": " + res.error());
         }
       } break;
-      case shaders::ShaderStages::Fragment: {
+      case ShaderStages::Fragment: {
         auto res = parseFragmentAttribs(shader.info.fragment, *entryPoint->getFunction());
         if (!res) {
           return std::unexpected<std::string>("Failed to parse fragment attributes for entry point \"" +

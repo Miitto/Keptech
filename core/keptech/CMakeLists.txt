@@ -1,9 +1,12 @@
+add_subdirectory(std)
+
 target_sources(Keptech_Core
   PRIVATE
     FILE_SET private_headers
     TYPE HEADERS
   PRIVATE
     core/layers/layerStack.cpp
+    maths/frustum.cpp
     maths/maths.cpp
     maths/transform.cpp
     core/events/event.cpp

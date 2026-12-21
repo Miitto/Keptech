@@ -18,7 +18,7 @@ namespace kt {
                              RenderGraphSettingsFlags::StorageImagesBlitable;
   }
 
-  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     debugImageIndex = graph.getImageIndex("kt::debug");
     auto& images = graph.getImages();
     auto& histories = graph.getImageHasHistory();
@@ -35,7 +35,7 @@ namespace kt {
 
     debugView = graph.getImageIndex(backbufferSource);
 
-    if (isFirstBuild) {
+    if (!debugPipeline) {
       rhi::PipelineBuilder builder{};
       builder.setShader(::shaders::kt::debug).setName("KT Debug");
       auto result = builder.build();

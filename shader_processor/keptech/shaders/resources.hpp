@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace kt::shaders {
+namespace kt {
   enum class ShaderResourceType : uint8_t {
     Texture1D,
     RWTexture1D,
@@ -27,7 +27,7 @@ namespace kt::shaders {
 
   constexpr size_t INVALID_OFFSET = ~0ull;
 
-  struct FieldInfo {
+  struct ShaderFieldInfo {
     /// Offset of the field within the buffer or push constant block.
     size_t offset = INVALID_OFFSET;
     /// Size of the field in bytes.
@@ -36,42 +36,42 @@ namespace kt::shaders {
     size_t stride = 0;
   };
 
-  struct BufferInfo {
+  struct ShaderBufferInfo {
     size_t sizeOrStride = 0;
-    std::unordered_map<std::string, FieldInfo> fieldOffsets{};
+    std::unordered_map<std::string, ShaderFieldInfo> fieldOffsets{};
   };
 
   constexpr uint32_t INVALID_BINDING = ~0u;
 
-  struct ResourceBinding {
+  struct ShaderResourceBinding {
     std::string name{};
     ShaderResourceType type{};
     uint32_t binding = INVALID_BINDING;
     uint32_t count = 0;
     bool isPush = false;
-    BufferInfo bufferInfo{};
+    ShaderBufferInfo bufferInfo{};
   };
 
-  struct ResourceSet {
-    std::vector<ResourceBinding> resources{};
+  struct ShaderResourceSet {
+    std::vector<ShaderResourceBinding> resources{};
   };
 
-  struct PushConstantInfo {
+  struct ShaderPushConstantInfo {
     size_t size = 0;
     size_t space = 0;
-    std::unordered_map<std::string, FieldInfo> fieldOffsets{};
+    std::unordered_map<std::string, ShaderFieldInfo> fieldOffsets{};
   };
 
-  struct Resources {
-    std::vector<ResourceSet> sets{};
-    PushConstantInfo pushConstants{};
+  struct ShaderResources {
+    std::vector<ShaderResourceSet> sets{};
+    ShaderPushConstantInfo pushConstants{};
 
     uint32_t getResourceBinding(uint32_t set, uint32_t resourceIndex) const;
     uint32_t getResourceBinding(uint32_t set, const std::string& name) const;
-    FieldInfo getPushConstantInfo(const std::string& name) const;
+    ShaderFieldInfo getPushConstantInfo(const std::string& name) const;
   };
-} // namespace kt::shaders
+} // namespace kt
 
-template <> struct fmt::formatter<kt::shaders::ShaderResourceType> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(kt::shaders::ShaderResourceType type, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::ShaderResourceType> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(kt::ShaderResourceType type, fmt::format_context& ctx) const;
 };

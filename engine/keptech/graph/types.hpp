@@ -143,7 +143,6 @@ namespace kt {
     uint32_t samples = 1;
     uint32_t mipLevels = 1;
     uint32_t layers = 1;
-    bool persistent = true;
   };
 
   struct BufferInfo {
@@ -151,9 +150,10 @@ namespace kt {
     size_t stride = 0;
     Bitflag<rhi::BufferUsage> usage = rhi::BufferUsage::None;
     rhi::BufferType type = rhi::BufferType::Default;
-    bool persistent = true;
+    bool perFrame = false;
 
     bool isHostAccessible() const;
+    bool needsDuplicateBuffer() const;
   };
 
   struct LifetimeRange {
@@ -300,6 +300,7 @@ namespace kt {
     Vec<RelativeImage> resolutionRelativeImages;
     Vec<Vec<UsedInPass>> imageUsedInPass;
     Vec<Vec<UsedInPass>> bufferUsedInPass;
+    std::unordered_map<size_t, size_t> bufferStrideMap;
   };
 
   struct Descriptors {

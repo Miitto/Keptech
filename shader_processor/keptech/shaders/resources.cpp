@@ -1,7 +1,7 @@
 #include "resources.hpp"
 
-namespace kt::shaders {
-  uint32_t Resources::getResourceBinding(uint32_t set, uint32_t resourceIndex) const {
+namespace kt {
+  uint32_t ShaderResources::getResourceBinding(uint32_t set, uint32_t resourceIndex) const {
     if (set >= sets.size()) {
       return INVALID_BINDING;
     }
@@ -12,15 +12,15 @@ namespace kt::shaders {
     return resourceSet.resources[resourceIndex].binding;
   }
 
-  FieldInfo Resources::getPushConstantInfo(const std::string& name) const {
+  ShaderFieldInfo ShaderResources::getPushConstantInfo(const std::string& name) const {
     auto it = pushConstants.fieldOffsets.find(name);
     if (it != pushConstants.fieldOffsets.end()) {
       return it->second;
     }
-    return FieldInfo{};
+    return ShaderFieldInfo{};
   }
 
-  uint32_t Resources::getResourceBinding(uint32_t set, const std::string& name) const {
+  uint32_t ShaderResources::getResourceBinding(uint32_t set, const std::string& name) const {
     if (set >= sets.size()) {
       return INVALID_BINDING;
     }
@@ -32,4 +32,4 @@ namespace kt::shaders {
     }
     return INVALID_BINDING;
   }
-} // namespace kt::shaders
+} // namespace kt

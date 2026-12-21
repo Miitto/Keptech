@@ -4,8 +4,8 @@
 #include <spdlog/fmt/bundled/format.h>
 #include <string_view>
 
-namespace kt::shaders {
-  enum class DataType : uint8_t {
+namespace kt {
+  enum class ShaderDataType : uint8_t {
     None,
     Void,
     Bool,
@@ -58,6 +58,6 @@ namespace kt::shaders {
   };
 }
 
-template <> struct fmt::formatter<kt::shaders::DataType> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(kt::shaders::DataType dt, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::ShaderDataType> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(kt::ShaderDataType dt, fmt::format_context& ctx) const;
 };

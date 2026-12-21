@@ -59,8 +59,8 @@ namespace kt::shader_processor {
 
     [[nodiscard]] slang::ProgramLayout* getLayout() const { return program->getLayout(); }
 
-    [[nodiscard]] std::expected<Return<kt::shaders::Shader>, std::string> toShader(const char* name, const char* file = nullptr) const;
-    std::expected<void, std::string> reflect(kt::shaders::Shader& shader) const;
+    [[nodiscard]] std::expected<Return<kt::Shader>, std::string> toShader(const char* name, const char* file = nullptr) const;
+    std::expected<void, std::string> reflect(kt::Shader& shader) const;
 
   private:
     Slang::ComPtr<slang::IComponentType> program;

@@ -33,7 +33,7 @@ namespace kt::components {
       glm::mat4 invProjectionMatrix{};
       glm::mat4 invViewMatrix{};
       glm::mat4 invViewProjectionMatrix{};
-      maths::Frustum frustum{};
+      Frustum frustum{};
       glm::uvec2 envMapIndex = {-1u, -1u};
       glm::uvec2 envMapIrrIndex = {-1u, -1u};
       glm::uvec2 envMapPreFilterIndex = {-1u, -1u};
@@ -64,8 +64,8 @@ namespace kt::components {
       };
     };
 
-    Camera(PerspectiveType perspectiveType, Params::Common common, Params::Perspective perspective, maths::Viewport viewport = {},
-           maths::Rect2D<uint32_t, uint32_t> scissor = {})
+    Camera(PerspectiveType perspectiveType, Params::Common common, Params::Perspective perspective, Viewport viewport = {},
+           Rect2D<uint32_t, uint32_t> scissor = {})
         : projectionType(static_cast<ProjectionType>(perspectiveType)), viewport(viewport), scissor(scissor),
           params({.common = common, .perspective = perspective}) {}
 
@@ -112,17 +112,17 @@ namespace kt::components {
       return *this;
     }
 
-    maths::Viewport& getViewport() { return viewport; }
-    maths::Rect2D<uint32_t, uint32_t>& getScissor() { return scissor; }
-    [[nodiscard]] const maths::Viewport& getViewport() const { return viewport; }
-    [[nodiscard]] const maths::Rect2D<uint32_t, uint32_t>& getScissor() const { return scissor; }
+    Viewport& getViewport() { return viewport; }
+    Rect2D<uint32_t, uint32_t>& getScissor() { return scissor; }
+    [[nodiscard]] const Viewport& getViewport() const { return viewport; }
+    [[nodiscard]] const Rect2D<uint32_t, uint32_t>& getScissor() const { return scissor; }
 
   private:
     glm::mat4 projectionMatrix{1.0f};
     ProjectionType projectionType{ProjectionType::Perspective};
 
-    maths::Viewport viewport{};
-    maths::Rect2D<uint32_t, uint32_t> scissor{};
+    Viewport viewport{};
+    Rect2D<uint32_t, uint32_t> scissor{};
 
     Params params{};
     bool dirty = true;

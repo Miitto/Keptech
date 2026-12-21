@@ -23,8 +23,8 @@ public:
                                  });
   }
 
-  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout, bool isFirstBuild) override {
-    if (isFirstBuild) {
+  void setup(kt::RenderGraph& g, const kt::rhi::DescriptorLayout& layout) override {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::triangle).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("Triangle");
 

@@ -52,7 +52,7 @@ namespace kt {
     return true;
   }
 
-  void GeometryPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void GeometryPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     albedoIndex = graph.getImageIndex("kt::albedo");
     normalIndex = graph.getImageIndex("kt::normal");
     materialIndex = graph.getImageIndex("kt::material");
@@ -64,7 +64,7 @@ namespace kt {
     cameraIndex = graph.getBufferIndex("kt::camera");
     objectsIndex = graph.getBufferIndex("kt::objects");
 
-    if (isFirstBuild) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::geometry)
           .addColorAttachment(albedoFormat)
@@ -82,8 +82,8 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    writtenObjects = graph.getUserData<Vec<Object>>("kt::data::writtenObjects");
-    cameraFrustum = graph.getUserData<maths::Frustum>("kt::data::cameraFrustum");
+    writtenObjects = graph.getUserData<Vec<Object>>(DataPass::OBJECTS_KEY);
+    cameraFrustum = graph.getUserData<Frustum>(DataPass::CAMERA_FRUSTUM_KEY);
     // jitter = graph.getUserData<glm::vec2>("kt::data::jitter");
 
     KT_ASSERT(writtenObjects != nullptr,
@@ -105,7 +105,7 @@ namespace kt {
     drawCommands.reserve(writtenObjects->size());
     for (uint32_t i = 0; i < writtenObjects->size(); ++i) {
       auto& obj = (*writtenObjects)[i];
-      if (frustum.intersects(obj.submesh.boundingSphere) != maths::IntersectionType::eNone) {
+      if (frustum.intersects(obj.submesh.boundingSphere) != IntersectionType::eNone) {
         drawCommands.emplace_back(obj.submesh.indexCount, 1, obj.submesh.indexOffset, obj.submesh.vertexOffset, i);
       }
     }
@@ -166,7 +166,7 @@ namespace kt {
         rhi::CommandBuffer::VertexBufferBinding{.buffer = buffers.positions, .stride = sizeof(glm::vec3), .offset = 0},
         rhi::CommandBuffer::VertexBufferBinding{.buffer = buffers.vertexAttribs, .stride = sizeof(kt::VertexAttribs), .offset = 0},
     };
-    cmd.bindVertexBuffers(0, vertexBindings);
+    cmd.bindVertexBuffers(vertexBindings);
     cmd.bindIndexBuffer(buffers.indices);
 
     cmd.drawIndexedIndirect(graph.getFrameBuffer(drawCommandsIndex), drawCommandCount);

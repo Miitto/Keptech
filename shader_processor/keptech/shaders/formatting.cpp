@@ -5,12 +5,12 @@
 
 #include <spdlog/fmt/bundled/ranges.h>
 
-using kt::shaders::CullMode;
-using kt::shaders::DataType;
-using kt::shaders::InputRate;
-using kt::shaders::PrimitiveTopology;
-using kt::shaders::ShaderResourceType;
-using kt::shaders::ShaderStages;
+using kt::CullMode;
+using kt::InputRate;
+using kt::PrimitiveTopology;
+using kt::ShaderDataType;
+using kt::ShaderResourceType;
+using kt::ShaderStages;
 
 fmt::format_context::iterator fmt::formatter<ShaderStages>::format(ShaderStages stage, fmt::format_context& ctx) const {
   std::vector<std::string_view> stages;
@@ -42,9 +42,9 @@ fmt::format_context::iterator fmt::formatter<ShaderStages>::format(ShaderStages 
   return fmt::format_to(ctx.out(), "{}", fmt::join(stages, " | "));
 }
 
-fmt::format_context::iterator fmt::formatter<DataType>::format(DataType dt, fmt::format_context& ctx) const {
+fmt::format_context::iterator fmt::formatter<ShaderDataType>::format(ShaderDataType dt, fmt::format_context& ctx) const {
 #define C(x)                                                                                                                               \
-  case DataType::x:                                                                                                                        \
+  case ShaderDataType::x:                                                                                                                  \
     return fmt::format_to(ctx.out(), #x);
   switch (dt) {
     C(None)

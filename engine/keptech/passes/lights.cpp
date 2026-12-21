@@ -1,5 +1,6 @@
 #include "lights.hpp"
 
+#include "components/castsShadows.hpp"
 #include "graph/graph.hpp"
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
@@ -13,7 +14,6 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "keptech/scene.hpp"
 #include "shaders/keptech/pointLight.hpp"
-
 
 namespace kt {
 
@@ -30,6 +30,8 @@ namespace kt {
     self.addTextureInput("kt::normal");
     self.addTextureInput("kt::material");
     self.addTextureInput("kt::depth");
+
+    self.addStorageReadOnlyInput("kt::shadowAtlases", sizeof(rhi::TextureHandle), rhi::PipelineStageFlags::FragmentShader);
   }
 
   bool LightPass::validate(const RenderPass&, RenderGraph& graph) const {
@@ -74,11 +76,11 @@ namespace kt {
     return true;
   }
 
-  void LightPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void LightPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     lightingIndex = graph.getImageIndex("kt::lighting");
     lightBufferIndex = graph.getBufferIndex("kt::lights");
 
-    if (isFirstBuild) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::pointLight)
           .addColorAttachment(kt::rhi::ImageFormat::R11G11B10_FLOAT)
@@ -92,7 +94,7 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    cameraFrustum = graph.getUserData<maths::Frustum>("kt::data::cameraFrustum");
+    cameraFrustum = graph.getUserData<Frustum>("kt::data::cameraFrustum");
 
     KT_ASSERT(cameraFrustum != nullptr,
               "Deferred lighting pass requires a pointer to a camera frustum. Make sure that the DataPass is added "
@@ -111,8 +113,14 @@ namespace kt {
 
     for (const auto& [entity, pointLight, transform] : view.each()) {
       glm::vec3 position = transform.getGlobal()[3];
-      if (frustum.intersects(maths::Sphere{.center = position, .radius = pointLight.radius}) != maths::IntersectionType::eNone) {
-        lights.push_back({.position = position, .radius = pointLight.radius, .color = pointLight.color, .intensity = pointLight.intensity});
+      if (frustum.intersects(Sphere{.center = position, .radius = pointLight.radius}) != IntersectionType::eNone) {
+        const auto e = kt::ecs::Entity{entity, Scene::active().getEcs()};
+        const auto castsShadows = e.tryGetComponents<kt::components::CastsShadows>();
+        lights.push_back({.position = position,
+                          .radius = pointLight.radius,
+                          .color = pointLight.color * pointLight.intensity,
+                          .shadowMapIndex = castsShadows ? castsShadows->shadowMapIndex : -1u,
+                          .usedFaceMask = castsShadows ? castsShadows->flags : 0});
       }
     }
 

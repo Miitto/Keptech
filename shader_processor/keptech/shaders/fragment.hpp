@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace kt::shaders {
+namespace kt {
   enum class BlendFactor : uint8_t {
     Zero,
     One,
@@ -16,10 +16,10 @@ namespace kt::shaders {
     OneMinusDstAlpha,
   };
 
-  struct Fragment {
+  struct ShaderFragmentInfo {
     bool enableBlending = false;
     BlendFactor srcColorBlendFactor = BlendFactor::One;
     BlendFactor dstColorBlendFactor = BlendFactor::Zero;
     bool depthWrite = true;
   };
-} // namespace kt::shaders
+} // namespace kt

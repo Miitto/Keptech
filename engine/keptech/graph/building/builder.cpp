@@ -176,7 +176,7 @@ namespace kt {
     graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
 
     for (const auto& [idx, pass] : graph->activePasses() | std::views::enumerate) {
-      pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout, isFirstBuild);
+      pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout);
     }
 
     auto cmds = rhi.allocateGraphicsCommandBuffers(1);

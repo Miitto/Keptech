@@ -147,7 +147,7 @@ namespace kt {
     RenderBufferResource& addIndirectBufferInput(const std::string& name);
 
     /// Adds a mapped buffer for this pass. The buffer will be mapped to the CPU and can be used for data transfer.
-    RenderBufferResource& addMappedBuffer(const std::string& name, size_t size);
+    RenderBufferResource& addMappedBuffer(const std::string& name, size_t size, bool writtenPerFrame = true);
     RenderBufferResource& addStagingBuffer(const std::string& name, size_t size);
 
     RenderBufferResource& addGeneratedBuffer(const std::string& name, const BufferInfo& info);
@@ -156,6 +156,12 @@ namespace kt {
     /// Makes an explicit dependency on another pass without any resource usage. This is useful for synchronizing passes that share
     /// resources not tracked by the render graph.
     RenderPass& addProxyPass(const std::string& name, QueueType queue = QueueType::Graphics);
+
+    RenderPass& setProxyOutput(bool proxy) {
+      proxyOutput = proxy;
+      return *this;
+    }
+    [[nodiscard]] bool hasProxyOutput() const { return proxyOutput; }
 
     RenderPass& clearDependencies();
 
@@ -166,7 +172,7 @@ namespace kt {
     void setupDependencies();
     bool validate() const;
 
-    void setup(rhi::DescriptorLayout& layout, bool isFirstBuild);
+    void setup(rhi::DescriptorLayout& layout);
     void prepare();
     void execute(rhi::CommandBuffer& cmd, const rhi::DescriptorSet& set, glm::uvec2 renderResolution);
 
@@ -255,6 +261,8 @@ namespace kt {
     std::unordered_set<PassId> proxyPasses;
 
     rhi::ImageLayout depthStencilLayout = rhi::ImageLayout::Undefined;
+
+    bool proxyOutput = false;
 
     PhysResourceId extentSourceId{};
     Requirements requirements;

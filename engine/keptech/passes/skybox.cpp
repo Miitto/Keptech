@@ -19,10 +19,10 @@ namespace kt {
     self.addTextureInput("kt::depth");
   }
 
-  void SkyboxPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void SkyboxPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     resultIndex = graph.getImageIndex("kt::skybox");
 
-    if (isFirstBuild) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::skybox).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("Skybox");
 

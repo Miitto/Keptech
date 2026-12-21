@@ -10,7 +10,7 @@ namespace kt {
     SsrUvPass() = default;
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 
@@ -29,7 +29,7 @@ namespace kt {
     SsrReflectPass() = default;
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 
@@ -50,7 +50,7 @@ namespace kt {
     SsrCombinePass() = default;
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 

@@ -12,7 +12,7 @@ namespace kt::rhi {
     uint32_t constantSlot = 0;
     uint32_t cbvOffset = 0;
     uint32_t srvOffset = 0;
-    shaders::ShaderInfo info{};
+    ShaderInfo info{};
 
     operator bool() const { return pipelineState != nullptr && rootSignature != nullptr; }
 

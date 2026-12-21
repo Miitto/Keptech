@@ -28,11 +28,11 @@ namespace kt {
   };
 
   struct Meshlet {
-    uint32_t vertexCount;
-    uint32_t vertexOffset;
-    uint32_t triangleCount;
-    uint32_t triangleOffset;
-    kt::maths::Sphere boundingSphere;
+    uint32_t vertexCount = 0;
+    uint32_t vertexOffset = 0;
+    uint32_t triangleCount = 0;
+    uint32_t triangleOffset = 0;
+    kt::Sphere boundingSphere{};
   };
 
   struct Submesh {
@@ -57,7 +57,7 @@ namespace kt {
 
     /// Index of the default material in the global material buffer
     Material defaultMaterial{};
-    kt::maths::Sphere boundingSphere{};
+    kt::Sphere boundingSphere{};
     uint32_t id = ~0u;
   };
 
@@ -76,21 +76,21 @@ namespace kt {
   };
 
   struct GpuSubmesh {
-    uint32_t indexCount;
-    uint32_t indexOffset;
+    uint32_t indexCount = 0;
+    uint32_t indexOffset = 0;
 
-    uint32_t vertexCount;
-    int32_t vertexOffset;
+    uint32_t vertexCount = 0;
+    int32_t vertexOffset = 0;
 
-    uint32_t meshletCount;
-    uint32_t meshletOffset;
+    uint32_t meshletCount = 0;
+    uint32_t meshletOffset = 0;
 
-    uint32_t meshletVertexCount;
-    uint32_t meshletVertexOffset;
+    uint32_t meshletVertexCount = 0;
+    uint32_t meshletVertexOffset = 0;
 
-    uint32_t meshletTriangleCount;
-    uint32_t meshletTriangleOffset;
+    uint32_t meshletTriangleCount = 0;
+    uint32_t meshletTriangleOffset = 0;
 
-    kt::maths::Sphere boundingSphere;
+    kt::Sphere boundingSphere{};
   };
 } // namespace kt

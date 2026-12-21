@@ -11,7 +11,7 @@
 #undef min
 #endif
 
-namespace kt::maths {
+namespace kt {
   struct Sphere;
 
   template <class T>
@@ -59,4 +59,4 @@ namespace kt::maths {
 
   static_assert(SphereIntersectable<Sphere>, "Sphere does not satisfy SphereIntersectable concept");
   static_assert(PlaneIntersectable<Sphere>, "Sphere does not satisfy PlaneIntersectable concept");
-} // namespace kt::maths
+} // namespace kt

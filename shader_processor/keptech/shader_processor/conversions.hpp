@@ -8,6 +8,6 @@
 
 const char* slangStagetoString(SlangStage stage);
 
-kt::shaders::ShaderStages slangStageToKeptechStage(SlangStage stage);
+kt::ShaderStages slangStageToKeptechStage(SlangStage stage);
 
-const std::vector<kt::shaders::DataType> slangTypeToKeptechTypes(slang::TypeReflection* type);
+const std::vector<kt::ShaderDataType> slangTypeToKeptechTypes(slang::TypeReflection* type);

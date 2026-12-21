@@ -54,7 +54,7 @@ namespace kt::gltf {
 
     uint32_t materialIndex;
 
-    kt::maths::Sphere boundingSphere;
+    kt::Sphere boundingSphere;
   };
 
   struct MeshSize {

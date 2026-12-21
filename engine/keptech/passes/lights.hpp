@@ -11,7 +11,7 @@ namespace kt {
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
     bool validate(const RenderPass& self, RenderGraph& graph) const final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void prepare(RenderGraph& graph) final;
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
@@ -22,7 +22,8 @@ namespace kt {
       glm::vec3 position;
       float radius;
       glm::vec3 color;
-      float intensity;
+      uint32_t shadowMapIndex;
+      uint32_t usedFaceMask;
     };
 
   private:
@@ -31,7 +32,7 @@ namespace kt {
 
     size_t lightCount = 0;
 
-    const maths::Frustum* cameraFrustum = nullptr;
+    const Frustum* cameraFrustum = nullptr;
     rhi::Pipeline pipeline;
   };
 } // namespace kt

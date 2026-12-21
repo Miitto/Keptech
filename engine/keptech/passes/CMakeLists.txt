@@ -9,6 +9,7 @@ target_sources(Keptech
     hbao.cpp
     lightCombine.cpp
     lights.cpp
+    shadows.cpp
     skybox.cpp
     ssao.cpp
     ssr.cpp
@@ -27,8 +28,9 @@ batch_shaders(Keptech
     fxaa
     geometry
     integrateBrdf
-    pointLight
     lightCombine
+    pointLight
+    shadows
     skybox
     ssao
   IMPORTS

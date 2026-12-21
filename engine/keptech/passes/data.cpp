@@ -8,7 +8,6 @@
 #include "keptech/mesh.hpp"
 #include "keptech/scene.hpp"
 
-
 namespace kt {
 
   void DataPass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -16,13 +15,13 @@ namespace kt {
     self.addMappedBuffer("kt::objects", 1000 * sizeof(Object));
   }
 
-  void DataPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool) {
+  void DataPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     camIndex = graph.getBufferIndex("kt::camera");
     objectsIndex = graph.getBufferIndex("kt::objects");
 
-    graph.setUserData("kt::data::writtenObjects", &objects);
-    graph.setUserData("kt::data::cameraFrustum", &cameraFrustum);
-    graph.setUserData("kt::data::jitter", &jitter);
+    graph.setUserData(OBJECTS_KEY, &objects);
+    graph.setUserData(CAMERA_FRUSTUM_KEY, &cameraFrustum);
+    graph.setUserData(JITTER_KEY, &jitter);
     screenSize = graph.getSwapchainSize();
   }
 
@@ -84,7 +83,7 @@ namespace kt {
     camUniforms.envMapIrrIndex = envMap.getEnvMapIrr().getTextureHandle();
     camUniforms.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureHandle();
     camUniforms.jitter = jitter;
-    camUniforms.frustum = maths::Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
+    camUniforms.frustum = Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
 
     cameraFrustum = camUniforms.frustum;
 

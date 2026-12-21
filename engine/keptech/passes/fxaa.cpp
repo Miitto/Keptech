@@ -17,10 +17,10 @@ namespace kt {
     self.addTextureInput(srcTexName);
   }
 
-  void FxaaPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void FxaaPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     resultIndex = graph.getImageIndex("kt::antialiased");
 
-    if (isFirstBuild) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::fxaa).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("FXAA");
 

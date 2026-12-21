@@ -20,33 +20,33 @@ template <typename T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
 namespace kt::rhi {
   namespace {
-    DXGI_FORMAT dxgiFormatFromDataType(shaders::DataType type) {
+    DXGI_FORMAT dxgiFormatFromDataType(ShaderDataType type) {
       switch (type) {
-      case shaders::DataType::F32:
+      case ShaderDataType::F32:
         return DXGI_FORMAT_R32_FLOAT;
-      case shaders::DataType::F32_2:
+      case ShaderDataType::F32_2:
         return DXGI_FORMAT_R32G32_FLOAT;
-      case shaders::DataType::F32_3:
+      case ShaderDataType::F32_3:
         return DXGI_FORMAT_R32G32B32_FLOAT;
-      case shaders::DataType::F32_4:
+      case ShaderDataType::F32_4:
         return DXGI_FORMAT_R32G32B32A32_FLOAT;
-      case shaders::DataType::I32:
+      case ShaderDataType::I32:
         return DXGI_FORMAT_R32_SINT;
-      case shaders::DataType::I32_2:
+      case ShaderDataType::I32_2:
         return DXGI_FORMAT_R32G32_SINT;
-      case shaders::DataType::I32_3:
+      case ShaderDataType::I32_3:
         return DXGI_FORMAT_R32G32B32_SINT;
-      case shaders::DataType::I32_4:
+      case ShaderDataType::I32_4:
         return DXGI_FORMAT_R32G32B32A32_SINT;
-      case shaders::DataType::U32:
+      case ShaderDataType::U32:
         return DXGI_FORMAT_R32_UINT;
-      case shaders::DataType::U32_2:
+      case ShaderDataType::U32_2:
         return DXGI_FORMAT_R32G32_UINT;
-      case shaders::DataType::U32_3:
+      case ShaderDataType::U32_3:
         return DXGI_FORMAT_R32G32B32_UINT;
-      case shaders::DataType::U32_4:
+      case ShaderDataType::U32_4:
         return DXGI_FORMAT_R32G32B32A32_UINT;
-      case shaders::DataType::F16_2:
+      case ShaderDataType::F16_2:
         return DXGI_FORMAT_R16G16_FLOAT;
       default:
         DX_ABORT("Unsupported data type for DXGI format conversion: {}", static_cast<uint32_t>(type));
@@ -76,9 +76,9 @@ namespace kt::rhi {
             .Format = dxgiFormatFromDataType(entry.type),
             .InputSlot = static_cast<UINT>(bufIdx),
             .AlignedByteOffset = D3D12_APPEND_ALIGNED_ELEMENT,
-            .InputSlotClass = buffer.inputRate == shaders::InputRate::Vertex ? D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA
-                                                                             : D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,
-            .InstanceDataStepRate = buffer.inputRate == shaders::InputRate::Vertex ? 0u : 1u,
+            .InputSlotClass = buffer.inputRate == InputRate::Vertex ? D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA
+                                                                    : D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,
+            .InstanceDataStepRate = buffer.inputRate == InputRate::Vertex ? 0u : 1u,
         });
       }
     }
@@ -91,27 +91,27 @@ namespace kt::rhi {
 
     int32_t maxCbvBinding = -1;
 
-    auto rangeTypeFromResourceType = [](shaders::ShaderResourceType type) {
+    auto rangeTypeFromResourceType = [](ShaderResourceType type) {
       switch (type) {
-      case shaders::ShaderResourceType::UniformBuffer:
+      case ShaderResourceType::UniformBuffer:
         return D3D12_DESCRIPTOR_RANGE_TYPE_CBV;
-      case shaders::ShaderResourceType::StorageBuffer:
-      case shaders::ShaderResourceType::Texture1D:
-      case shaders::ShaderResourceType::Texture1DArray:
-      case shaders::ShaderResourceType::Texture2D:
-      case shaders::ShaderResourceType::Texture2DArray:
-      case shaders::ShaderResourceType::Texture3D:
-      case shaders::ShaderResourceType::TextureCube:
+      case ShaderResourceType::StorageBuffer:
+      case ShaderResourceType::Texture1D:
+      case ShaderResourceType::Texture1DArray:
+      case ShaderResourceType::Texture2D:
+      case ShaderResourceType::Texture2DArray:
+      case ShaderResourceType::Texture3D:
+      case ShaderResourceType::TextureCube:
         return D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-      case shaders::ShaderResourceType::RWTexture1D:
-      case shaders::ShaderResourceType::RWTexture1DArray:
-      case shaders::ShaderResourceType::RWTexture2D:
-      case shaders::ShaderResourceType::RWTexture2DArray:
-      case shaders::ShaderResourceType::RWTexture3D:
-      case shaders::ShaderResourceType::RWTextureCube:
-      case shaders::ShaderResourceType::RWStorageBuffer:
+      case ShaderResourceType::RWTexture1D:
+      case ShaderResourceType::RWTexture1DArray:
+      case ShaderResourceType::RWTexture2D:
+      case ShaderResourceType::RWTexture2DArray:
+      case ShaderResourceType::RWTexture3D:
+      case ShaderResourceType::RWTextureCube:
+      case ShaderResourceType::RWStorageBuffer:
         return D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
-      case shaders::ShaderResourceType::Sampler:
+      case ShaderResourceType::Sampler:
         return D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
       }
     };
@@ -151,8 +151,7 @@ namespace kt::rhi {
               directCbvs.push_back({resource.binding, space});
               break;
             case D3D12_DESCRIPTOR_RANGE_TYPE_SRV:
-              DX_ASSERT(resource.type == shaders::ShaderResourceType::StorageBuffer,
-                        "Only storage buffers can be directly bound as SRVs in DX12");
+              DX_ASSERT(resource.type == ShaderResourceType::StorageBuffer, "Only storage buffers can be directly bound as SRVs in DX12");
               directSrvs.push_back({resource.binding, space});
               break;
             case D3D12_DESCRIPTOR_RANGE_TYPE_UAV:
@@ -272,7 +271,7 @@ namespace kt::rhi {
     }
 
     auto setPrimitiveTopologyInfo = [&](CD3DX12_PIPELINE_STATE_STREAM_PRIMITIVE_TOPOLOGY& i) {
-      i = shader->info.vertex.topology == shaders::PrimitiveTopology::TriangleList
+      i = shader->info.vertex.topology == PrimitiveTopology::TriangleList
               ? D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE
               : D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // TODO: Properly map all topologies.
     };
@@ -281,16 +280,16 @@ namespace kt::rhi {
       raster.FrontCounterClockwise =
           TRUE; // TODO: Properly handle front face winding from shader attributes. Engine loads models CCW though so fine for now.
       switch (shader->info.vertex.cullMode) {
-      case shaders::CullMode::None:
+      case CullMode::None:
         raster.CullMode = D3D12_CULL_MODE_NONE;
         break;
-      case shaders::CullMode::Front:
+      case CullMode::Front:
         raster.CullMode = D3D12_CULL_MODE_FRONT;
         break;
-      case shaders::CullMode::Back:
+      case CullMode::Back:
         raster.CullMode = D3D12_CULL_MODE_BACK;
         break;
-      case shaders::CullMode::FrontAndBack:
+      case CullMode::FrontAndBack:
         DX_ABORT("DX12 does not support culling front and back faces");
       }
 
@@ -313,7 +312,7 @@ namespace kt::rhi {
       i = depthStencil;
     };
 
-    Bitflag<shaders::ShaderStages> stages{};
+    Bitflag<ShaderStages> stages{};
     for (const auto& stage : shader->stages) {
       stages |= stage.stage;
     }
@@ -326,13 +325,12 @@ namespace kt::rhi {
   DX_MAKE(RHI::get().dxGetDevice()->CreatePipelineState(&psoDesc, IID_PPV_ARGS(&pipeline.pipelineState)),                                  \
           "Failed to create pipeline state");
 
-    constexpr uint8_t vertFragmentMask = (Bitflag(shaders::ShaderStages::Vertex) | shaders::ShaderStages::Fragment).as_underlying();
+    constexpr uint8_t vertFragmentMask = (Bitflag(ShaderStages::Vertex) | ShaderStages::Fragment).as_underlying();
     constexpr uint8_t vertGeomFragmentMask =
-        (Bitflag(shaders::ShaderStages::Vertex) | shaders::ShaderStages::Geometry | shaders::ShaderStages::Fragment).as_underlying();
-    constexpr uint8_t meshFragmentMask = (Bitflag(shaders::ShaderStages::Mesh) | shaders::ShaderStages::Fragment).as_underlying();
-    constexpr uint8_t taskMeshFragmentMask =
-        (Bitflag(shaders::ShaderStages::Task) | shaders::ShaderStages::Mesh | shaders::ShaderStages::Fragment).as_underlying();
-    constexpr uint8_t computeMask = (Bitflag(shaders::ShaderStages::Compute)).as_underlying();
+        (Bitflag(ShaderStages::Vertex) | ShaderStages::Geometry | ShaderStages::Fragment).as_underlying();
+    constexpr uint8_t meshFragmentMask = (Bitflag(ShaderStages::Mesh) | ShaderStages::Fragment).as_underlying();
+    constexpr uint8_t taskMeshFragmentMask = (Bitflag(ShaderStages::Task) | ShaderStages::Mesh | ShaderStages::Fragment).as_underlying();
+    constexpr uint8_t computeMask = (Bitflag(ShaderStages::Compute)).as_underlying();
 
     using CD3DX12_PIPELINE_STATE_STREAM_MS =
         CD3DX12_PIPELINE_STATE_STREAM_SUBOBJECT<D3D12_SHADER_BYTECODE, D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS>;
@@ -362,10 +360,10 @@ namespace kt::rhi {
       setDepthStencilInfo(pss.DepthStencil);
       for (size_t i = 0; i < shader->stages.size(); ++i) {
         switch (shader->stages[i].stage) {
-        case shaders::ShaderStages::Vertex:
+        case ShaderStages::Vertex:
           pss.VS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Fragment:
+        case ShaderStages::Fragment:
           pss.PS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
         default:
@@ -398,13 +396,13 @@ namespace kt::rhi {
       setDepthStencilInfo(pss.DepthStencil);
       for (size_t i = 0; i < shader->stages.size(); ++i) {
         switch (shader->stages[i].stage) {
-        case shaders::ShaderStages::Vertex:
+        case ShaderStages::Vertex:
           pss.VS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Geometry:
+        case ShaderStages::Geometry:
           pss.GS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Fragment:
+        case ShaderStages::Fragment:
           pss.PS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
         default:
@@ -435,10 +433,10 @@ namespace kt::rhi {
       setDepthStencilInfo(pss.DepthStencil);
       for (size_t i = 0; i < shader->stages.size(); ++i) {
         switch (shader->stages[i].stage) {
-        case shaders::ShaderStages::Mesh:
+        case ShaderStages::Mesh:
           pss.MS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Fragment:
+        case ShaderStages::Fragment:
           pss.PS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
         default:
@@ -469,13 +467,13 @@ namespace kt::rhi {
       setDepthStencilInfo(pss.DepthStencil);
       for (size_t i = 0; i < shader->stages.size(); ++i) {
         switch (shader->stages[i].stage) {
-        case shaders::ShaderStages::Task:
+        case ShaderStages::Task:
           pss.AS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Mesh:
+        case ShaderStages::Mesh:
           pss.MS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
-        case shaders::ShaderStages::Fragment:
+        case ShaderStages::Fragment:
           pss.PS = CD3DX12_SHADER_BYTECODE(code[i].Get());
           break;
         default:
@@ -492,7 +490,7 @@ namespace kt::rhi {
         CD3DX12_PIPELINE_STATE_STREAM_CS CS;
       } pss;
       pss.pRootSignature = pipeline.rootSignature.Get();
-      DX_ASSERT(shader->stages.size() == 1 && shader->stages[0].stage == shaders::ShaderStages::Compute,
+      DX_ASSERT(shader->stages.size() == 1 && shader->stages[0].stage == ShaderStages::Compute,
                 "Compute pipeline must have exactly one compute shader stage");
       pss.CS = CD3DX12_SHADER_BYTECODE(code[0].Get());
       MAKE_PSO(PipelineStateStream, &pss);

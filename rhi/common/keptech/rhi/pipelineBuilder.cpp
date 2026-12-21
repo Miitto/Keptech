@@ -6,7 +6,7 @@ namespace kt::rhi {
     return *this;
   }
 
-  PipelineBuilder& PipelineBuilder::setShader(const shaders::Shader& s) {
+  PipelineBuilder& PipelineBuilder::setShader(const Shader& s) {
     shader = &s;
     return *this;
   }

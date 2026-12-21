@@ -13,7 +13,6 @@
 #include <imgui/imgui.h>
 #include <vector>
 
-
 #ifndef NDEBUG
 #include <imgui/imgui_internal.h>
 #endif
@@ -471,9 +470,7 @@ namespace kt {
   void RenderGraph::build() {
     KT_PROFILE_FUNCTION
 
-    bool isFirstBuild = activePassCount == 0;
-
-    RenderGraphBuilder builder{*this, isFirstBuild};
+    RenderGraphBuilder builder{*this};
 
     builder.build();
 
@@ -539,8 +536,6 @@ namespace kt {
   }
 
   void RenderGraph::updateDescriptors() {
-    // TODO: Update descriptors for buffers that have been realloc'd and images that have been resized.
-
     auto& rhi = RHI::get();
     auto frameIndex = rhi.getFrameIndex();
 
@@ -556,6 +551,11 @@ namespace kt {
             .arrayIndex = 0,
             .type = used.descriptorType,
             .buffer = buf,
+            .bufferInfo = {
+              .offset = 0,
+              .range = buf.size(),
+              .stride = resources.bufferStrideMap[bufIdx],
+            }
         });
       }
     }

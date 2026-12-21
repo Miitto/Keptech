@@ -7,7 +7,7 @@
 #define BIT(x) (1u << (x##u))
 #endif
 
-namespace kt::shaders {
+namespace kt {
   enum class ShaderStages : uint8_t {
     Vertex = BIT(0),
     Fragment = BIT(1),
@@ -21,8 +21,8 @@ namespace kt::shaders {
     const char* name;
     ShaderStages stage;
   };
-} // namespace kt::shaders
+} // namespace kt
 
-template <> struct fmt::formatter<kt::shaders::ShaderStages> : fmt::formatter<std::string_view> {
-  fmt::format_context::iterator format(kt::shaders::ShaderStages stage, fmt::format_context& ctx) const;
+template <> struct fmt::formatter<kt::ShaderStages> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(kt::ShaderStages stage, fmt::format_context& ctx) const;
 };

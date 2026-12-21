@@ -1,28 +1,89 @@
 implementing keptech;
 
 namespace kt {
+static const uint SHADOW_RESOLUTION = 1024;
+static const uint SHADOW_ATLAS_SIZE = 4096;
+static const uint SHADOWS_PER_ATLAS_ROW = SHADOW_ATLAS_SIZE / SHADOW_RESOLUTION;
+static const uint SHADOWS_PER_ATLAS = SHADOWS_PER_ATLAS_ROW * SHADOWS_PER_ATLAS_ROW;
+static const float SHADOWS_UV_SCALE = 1.f / SHADOWS_PER_ATLAS_ROW;
+
+enum CubeMapFaceBitmask {
+  PosX = 1 << 0,
+  NegX = 1 << 1,
+  PosY = 1 << 2,
+  NegY = 1 << 3,
+  PosZ = 1 << 4,
+  NegZ = 1 << 5,
+};
+
 public struct PointLight {
   public float3 position;
   public float radius;
   public float3 color;
-  public float intensity;
+  public uint shadowMapIndex;
+  public uint usedFaceMask;
 };
 
-public float calculatePointLightOcclusion(float3 worldToLight, float distToLight, PointLight light) {
-  return 1.f;
-  // TODO: Shadow mapping
-  // if (!valid(light.shadowMap)) {
-  //   return 1.f;
-  // }
-  // let shadowMapSample = light.shadowMap.Sample(worldToLight).r;
+public float calculatePointLightOcclusion(float3 worldToLight, float distToLight, PointLight light,
+                                          StructuredBuffer<Texture2D<float>.Handle> shadowAtlases) {
+  if (light.shadowMapIndex == -1u) {
+    return 1.f;
+  }
 
-  // float closestDepth = shadowMapSample * light.radius;
-  // float currentDepth = distToLight;
+  uint usedFaceMask = light.usedFaceMask;
 
-  // float bias = 0.05;
-  // var shadow = currentDepth - bias > closestDepth ? 0.0 : 1.0;
+  uint atlasIndex = light.shadowMapIndex / SHADOWS_PER_ATLAS;
+  uint shadowIndex = light.shadowMapIndex % SHADOWS_PER_ATLAS;
 
-  // return shadow;
+  uint faceIndex = 0;
+  let dir = normalize(-worldToLight);
+
+  float3 absDir = abs(dir);
+
+  float2 uv = float2(0.f, 0.f);
+  float ma = 0.f;
+  if (absDir.z >= absDir.x && absDir.z >= absDir.y) {
+    faceIndex = dir.z < 0.0 ? 5 : 4;
+    ma = 0.5 / absDir.z;
+    uv = float2(dir.z < 0.0 ? -dir.x : dir.x, -dir.y);
+  } else if (absDir.y >= absDir.x) {
+    faceIndex = dir.y < 0.0 ? 3 : 2;
+    ma = 0.5 / absDir.y;
+    uv = float2(dir.x, dir.y < 0.0 ? -dir.z : dir.z);
+  } else {
+    faceIndex = dir.x < 0.0 ? 1 : 0;
+    ma = 0.5 / absDir.x;
+    uv = float2(dir.x < 0.0 ? dir.z : -dir.z, -dir.y);
+  }
+
+  uint adjustedFaceIndex = faceIndex;
+  for (uint i = 0; i < faceIndex; ++i) {
+    if ((usedFaceMask & (1 << i)) == 0) {
+      --adjustedFaceIndex;
+    }
+  }
+
+  shadowIndex += adjustedFaceIndex;
+
+  uint row = shadowIndex / SHADOWS_PER_ATLAS_ROW;
+  uint col = shadowIndex % SHADOWS_PER_ATLAS_ROW;
+
+  float2 startUv = float2(col * SHADOWS_UV_SCALE, row * SHADOWS_UV_SCALE);
+  uv = uv * ma + 0.5;
+
+  uv = startUv + uv * SHADOWS_UV_SCALE;
+
+  Texture2D<float> shadowMap = shadowAtlases[atlasIndex];
+
+  let shadowMapSample = shadowMap.Sample(kt::samplers::nearestClamp, uv);
+
+  float closestDepth = shadowMapSample * light.radius;
+  float currentDepth = distToLight;
+
+  static const float BIAS = 0.05;
+  let shadow = currentDepth - BIAS > closestDepth ? 0.0 : 1.0;
+
+  return shadow;
 }
 
 public float distributionGGX(float NdotH, float roughness) {

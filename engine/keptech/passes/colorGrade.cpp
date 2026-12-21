@@ -17,10 +17,10 @@ namespace kt {
     self.addTextureInput(srcTexName);
   }
 
-  void ColorGradePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
+  void ColorGradePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     resultIndex = graph.getImageIndex("kt::colorGraded");
 
-    if (isFirstBuild) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::colorGrade).addColorAttachment(kt::rhi::ImageFormat::R8G8B8A8_UNORM).setName("Color Grade");
 

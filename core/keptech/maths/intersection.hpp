@@ -1,6 +1,6 @@
 #pragma once
 
 #include <cstdint>
-namespace kt::maths {
+namespace kt {
   enum class IntersectionType : uint8_t { eNone, ePartial, eWhole };
 }

@@ -12,7 +12,7 @@ namespace kt::shader_processor {
   struct LayoutManager {
     struct AccessPath;
 
-    shaders::ResourceBinding& addResource(size_t space, shaders::ResourceBinding resource);
+    ShaderResourceBinding& addResource(size_t space, ShaderResourceBinding resource);
 
     void addVariable(AccessPath& accessPath, slang::VariableLayoutReflection* variableLayout);
 
@@ -22,13 +22,13 @@ namespace kt::shader_processor {
     void printTypeLayout(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath, uint32_t arraySize = 1);
     void printKindSpecificInfo(slang::TypeLayoutReflection* typeLayout, AccessPath accessPath, uint32_t arraySize = 1);
 
-    void printProgramLayout(slang::ProgramLayout* programLayout, shaders::ShaderInfo& shaderInfo);
+    void printProgramLayout(slang::ProgramLayout* programLayout, ShaderInfo& shaderInfo);
 
     void printScope(slang::VariableLayoutReflection* scopeVarLayout, AccessPath accessPath);
 
     void printVaryingParameterInfo(slang::VariableLayoutReflection* variableLayout, AccessPath accessPath);
 
-    void setStage(shaders::ShaderStages s) { stage = s; }
+    void setStage(ShaderStages s) { stage = s; }
 
     struct CumulativeOffset {
       size_t value = 0;
@@ -78,8 +78,8 @@ namespace kt::shader_processor {
 
     CumulativeOffset calculateCumulativeOffset(slang::ParameterCategory layoutUnit, AccessPath accessPath, bool useArraySize = false);
 
-    shaders::Vertex* vertexInfo = nullptr;
-    shaders::Resources* resources = nullptr;
-    std::optional<shaders::ShaderStages> stage{};
+    ShaderVertexInfo* vertexInfo = nullptr;
+    ShaderResources* resources = nullptr;
+    std::optional<ShaderStages> stage{};
   };
 } // namespace kt::shader_processor

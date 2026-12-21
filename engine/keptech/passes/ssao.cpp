@@ -32,8 +32,8 @@ namespace kt {
                                             });
   }
 
-  void SsaoNoisyPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
-    if (isFirstBuild) {
+  void SsaoNoisyPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::ssao).setName("SSAO");
 

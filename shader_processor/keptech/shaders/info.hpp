@@ -5,7 +5,7 @@
 #include "keptech/shaders/vertex.hpp"
 #include <unordered_map>
 
-namespace kt::shaders {
+namespace kt {
   struct PushConstantData {
     size_t size = 0;
     std::unordered_map<const char*, size_t> memberOffsets{};
@@ -13,9 +13,9 @@ namespace kt::shaders {
 
   struct ShaderInfo {
     const char* name = nullptr;
-    Vertex vertex{};
-    Fragment fragment{};
+    ShaderVertexInfo vertex{};
+    ShaderFragmentInfo fragment{};
     uint32_t bindlessIndex = ~0u;
-    Resources resources{};
+    ShaderResources resources{};
   };
-} // namespace kt::shaders
+} // namespace kt

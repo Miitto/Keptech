@@ -25,7 +25,7 @@ struct Buffers {
   StructuredBuffer<Object> objects;
 }
 
-ParameterBlock<Buffers> buffers;
+Buffers buffers;
 ParameterBlock<kt::EngineBuffers> engineBuffers;
 
 float2 calcScreenSpaceVelocity(float3 worldPos, float3 prevWorldPos) {

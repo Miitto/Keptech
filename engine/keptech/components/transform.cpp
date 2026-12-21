@@ -116,6 +116,9 @@ namespace kt::components {
   [[nodiscard]] const maths::Transform& Transform::getLocal() const { return local; }
   [[nodiscard]] const glm::mat4& Transform::getGlobal() const { return global; }
   [[nodiscard]] const glm::mat4& Transform::getPrevGlobal() const { return prevGlobal; }
+
+  glm::vec3 Transform::getGlobalPosition() const { return glm::vec3(global[3]); }
+
   maths::Transform& Transform::getLocalMut() {
     markDirty();
     return local;

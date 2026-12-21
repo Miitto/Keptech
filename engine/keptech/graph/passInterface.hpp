@@ -54,7 +54,7 @@ namespace kt {
     /// @note The exact layout can be seen in the debug output if `KT_LOG_LEVEL` is set to `DEBUG` or lower.
     /// @param isFirstBuild True if this is the first time the render graph has been built. This can be used to create resources that are
     /// only needed once, such as pipelines.
-    virtual void setup(RenderGraph& graph, const rhi::DescriptorLayout& descriptorLayout, bool isFirstBuild) {}
+    virtual void setup(RenderGraph& graph, const rhi::DescriptorLayout& descriptorLayout) {}
 
     /// Called before the pass is executed. This is where you should update any resources that are used by the pass.
     virtual void prepare(RenderGraph& graph) {}

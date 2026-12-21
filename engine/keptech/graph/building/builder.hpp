@@ -15,7 +15,7 @@ namespace kt {
 
   class RenderGraphBuilder {
   public:
-    RenderGraphBuilder(RenderGraph& g, bool isFirstBuild) : graph(&g), isFirstBuild(isFirstBuild) {}
+    RenderGraphBuilder(RenderGraph& g) : graph(&g) {}
 
     /// @brief Constructs the render graph.
     void build();
@@ -31,7 +31,6 @@ namespace kt {
     Vec<ResourceInfo> physicalResourceInfos;
     Vec<bool> physicalImageHasHistory;
     std::unordered_map<PhysResourceId, Vec<std::string>> combinedPhysicalResourceNames;
-    bool isFirstBuild = true;
 
 #pragma region Internal building functions
     void clearBuildState();

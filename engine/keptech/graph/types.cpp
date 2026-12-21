@@ -2,6 +2,7 @@
 
 namespace kt {
   bool BufferInfo::isHostAccessible() const { return type != rhi::BufferType::Default; }
+  bool BufferInfo::needsDuplicateBuffer() const { return perFrame; }
   void LifetimeRange::readFrom(size_t passIndex) {
     firstReadPass = std::min(firstReadPass, passIndex);
     lastReadPass = std::max(lastReadPass, passIndex);

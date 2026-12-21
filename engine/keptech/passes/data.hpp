@@ -6,7 +6,6 @@
 #include "keptech/mesh.hpp"
 #include "keptech/std/vec.hpp"
 
-
 namespace kt {
   struct GpuObject {
     glm::mat4 modelMatrix;
@@ -22,10 +21,14 @@ namespace kt {
 
   class DataPass : public RenderPassInterface {
   public:
+    static constexpr const char* CAMERA_FRUSTUM_KEY = "kt::data::cameraFrustum";
+    static constexpr const char* OBJECTS_KEY = "kt::data::objects";
+    static constexpr const char* JITTER_KEY = "kt::data::jitter";
+
     DataPass() = default;
 
     void setupDependencies(RenderPass& self, RenderGraph& graph) final;
-    void setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) final;
+    void setup(RenderGraph& graph, const rhi::DescriptorLayout&) final;
 
     void prepare(RenderGraph& graph) final;
 
@@ -40,13 +43,11 @@ namespace kt {
     size_t camIndex = 0;
     size_t objectsIndex = 0;
     Vec<Object> objects{};
-    maths::Frustum cameraFrustum{};
+    Frustum cameraFrustum{};
     EnvMap envMap{};
     glm::vec2 jitter{}; // Jitter[0] = x, Jitter[1] = y
     glm::uvec2 screenSize{};
     int jitterIndex = 0;
     int jitterSequenceLength = 8;
-
-
   };
 } // namespace kt

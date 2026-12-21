@@ -20,8 +20,8 @@ namespace kt {
     self.addStorageImageOutput("kt::ssrUvs", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
   }
 
-  void SsrUvPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
-    if (isFirstBuild) {
+  void SsrUvPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::ssrUvs).setName("SSR UVs");
 
@@ -73,8 +73,8 @@ namespace kt {
     self.addStorageImageOutput("kt::ssrReflected", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
   }
 
-  void SsrReflectPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
-    if (isFirstBuild) {
+  void SsrReflectPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::ssrReflect).setName("SSR Reflect");
 
@@ -122,8 +122,8 @@ namespace kt {
     self.addStorageImageOutput("kt::ssr", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
   }
 
-  void SsrCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&, bool isFirstBuild) {
-    if (isFirstBuild) {
+  void SsrCombinePass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
+    if (!pipeline) {
       kt::rhi::PipelineBuilder pipelineBuilder{};
       pipelineBuilder.setShader(::shaders::kt::ssrCombine).setName("SSR Combine");
 

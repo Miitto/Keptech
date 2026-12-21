@@ -61,10 +61,12 @@ namespace kt::rhi {
                                                                       &allocation, IID_NULL, NULL)),
                "Failed to create image resource");
 
-    Image i(info.getName(), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), mips, info.getArrayLayers(),
+               auto name = info.getName() == nullptr ? "Unnamed Image" : info.getName();
+
+    Image i(std::move(name), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), mips, info.getArrayLayers(),
             info.getFlags(), Allocation::unique(allocation));
 
-    i.setName(info.getName());
+    i.setName(i.name);
 
     if (info.getUsage().has(kt::rhi::ImageUsage::RenderTarget)) {
       RHI::get().dxRegisterRenderTargetImage(i);

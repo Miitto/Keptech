@@ -15,6 +15,7 @@ struct v2f {
 
 ConstantBuffer<kt::Camera> camera;
 StructuredBuffer<kt::PointLight> lightBuffer;
+StructuredBuffer<Texture2D<float>.Handle> shadowAtlases;
 
 Texture2D<float4> albedoTex;
 Texture2D<half4> normalTex;
@@ -40,18 +41,15 @@ v2f vert(uint vid: SV_VertexID, uint iid: SV_InstanceID, uint bid: SV_StartInsta
   output.position = camera.worldToClip(worldPos);
 
   output.light = light;
-  output.light.color *= light.intensity;
 
   return output;
 }
 
 [shader("pixel")]
 float4 frag(v2f input) : SV_Target {
-  let fragCoord = input.position;
-
   kt::PointLight light = input.light;
 
-  float2 uv = fragCoord.xy * invViewportSize;
+  let uv = input.position.xy * invViewportSize;
 
   float3 irradiance = float3(0.1);
 
@@ -63,8 +61,6 @@ float4 frag(v2f input) : SV_Target {
 
   let toLight = light.position - world;
 
-  float shadowMapSample = 1.f;
-
   float dist = length(toLight);
 
   float attenuation = 1.0 - clamp(dist / light.radius, 0.0, 1.0);
@@ -75,7 +71,7 @@ float4 frag(v2f input) : SV_Target {
 
   float3 radiance = light.color * attenuation;
 
-  let shadow = kt::calculatePointLightOcclusion(toLight, dist, light);
+  let shadow = kt::calculatePointLightOcclusion(toLight, dist, light, shadowAtlases);
 
   radiance *= shadow;
 

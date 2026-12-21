@@ -11,7 +11,7 @@
 
 namespace kt::shader_processor {
 
-  shaders::ResourceBinding& LayoutManager::addResource(size_t space, shaders::ResourceBinding resource) {
+  ShaderResourceBinding& LayoutManager::addResource(size_t space, ShaderResourceBinding resource) {
     if (resources->sets.size() <= space) {
       resources->sets.resize(space + 1);
     }
@@ -22,7 +22,7 @@ namespace kt::shader_processor {
 
     auto found =
         std::find_if(resources->sets[space].resources.begin(), resources->sets[space].resources.end(),
-                     [&resource](const shaders::ResourceBinding& b) { return b.binding == resource.binding && b.type == resource.type; });
+                     [&resource](const ShaderResourceBinding& b) { return b.binding == resource.binding && b.type == resource.type; });
 
     if (found == resources->sets[space].resources.end()) {
       resources->sets[space].resources.push_back(std::move(resource));
@@ -37,7 +37,7 @@ namespace kt::shader_processor {
     if (accessPath.deepestBuffer == nullptr) {
       if (variableLayout->getCategory() == slang::ParameterCategory::Uniform) {
 
-        SHDR_REQUIRE(!stage.has_value() || *stage == shaders::ShaderStages::Compute,
+        SHDR_REQUIRE(!stage.has_value() || *stage == ShaderStages::Compute,
                      "Push constants are only supported as entry point parameters in compute shaders.");
 
         auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
@@ -48,13 +48,13 @@ namespace kt::shader_processor {
         resources->pushConstants
             .fieldOffsets[fmt::format("{}{}", fmt::join(offset.name, "."),
                                       variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
-            shaders::FieldInfo{offset.value, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
+            ShaderFieldInfo{offset.value, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
       }
     } else {
       auto bufferVar = accessPath.deepestBuffer->variableLayout;
 
       size_t sizeOrStride = 0;
-      shaders::ShaderResourceType type = shaders::ShaderResourceType::UniformBuffer;
+      ShaderResourceType type = ShaderResourceType::UniformBuffer;
       switch (bufferVar->getTypeLayout()->getKind()) {
       case slang::TypeReflection::Kind::ParameterBlock:
       case slang::TypeReflection::Kind::ConstantBuffer:
@@ -66,9 +66,9 @@ namespace kt::shader_processor {
           auto access = bufferVar->getTypeLayout()->getResourceAccess();
           bool writable = (access == SLANG_RESOURCE_ACCESS_WRITE || access == SLANG_RESOURCE_ACCESS_READ_WRITE);
           if (writable) {
-            type = shaders::ShaderResourceType::RWStorageBuffer;
+            type = ShaderResourceType::RWStorageBuffer;
           } else {
-            type = shaders::ShaderResourceType::StorageBuffer;
+            type = ShaderResourceType::StorageBuffer;
           }
           sizeOrStride = bufferVar->getTypeLayout()->getElementTypeLayout()->getStride();
         } else {
@@ -108,7 +108,7 @@ namespace kt::shader_processor {
       std::vector<std::string> name = bufName;
       name.append_range(varName);
 
-      auto res = addResource(space, shaders::ResourceBinding{
+      auto res = addResource(space, ShaderResourceBinding{
                                         .name = fmt::format("{}", fmt::join(bufName, ".")),
                                         .type = type,
                                         .binding = static_cast<uint32_t>(binding),
@@ -120,7 +120,7 @@ namespace kt::shader_processor {
       if (!varName.empty()) {
         res.bufferInfo.fieldOffsets[fmt::format(
             "{}{}", fmt::join(name, "."), variableLayout->getTypeLayout()->getKind() == slang::TypeReflection::Kind::Array ? "[]" : "")] =
-            shaders::FieldInfo{byteOffset, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
+            ShaderFieldInfo{byteOffset, variableLayout->getTypeLayout()->getSize(), variableLayout->getTypeLayout()->getStride()};
       }
     }
   }
@@ -144,8 +144,7 @@ namespace kt::shader_processor {
       case SLANG_STRUCTURED_BUFFER: {
         auto elementTypeLayout = typeLayout->getElementTypeLayout();
         size_t stride = elementTypeLayout->getStride();
-        shaders::ShaderResourceType resourceType =
-            isWriteable ? shaders::ShaderResourceType::RWStorageBuffer : shaders::ShaderResourceType::StorageBuffer;
+        ShaderResourceType resourceType = isWriteable ? ShaderResourceType::RWStorageBuffer : ShaderResourceType::StorageBuffer;
 
         auto offset = calculateCumulativeOffset(variableLayout, variableLayout->getCategory(), accessPath);
 
@@ -154,7 +153,7 @@ namespace kt::shader_processor {
         }
         auto bufName = fmt::format("{}", fmt::join(offset.name, "."));
 
-        addResource(offset.space, shaders::ResourceBinding{
+        addResource(offset.space, ShaderResourceBinding{
                                       .name = bufName,
                                       .type = resourceType,
                                       .binding = static_cast<uint32_t>(offset.value),
@@ -285,12 +284,11 @@ namespace kt::shader_processor {
           resources->sets.resize(offset.space + 1);
         }
 
-        shaders::ShaderResourceType resourceType =
-            isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture1DArray : shaders::ShaderResourceType::RWTexture1D
-            : isTexArray ? shaders::ShaderResourceType::Texture1DArray
-                         : shaders::ShaderResourceType::Texture1D;
+        ShaderResourceType resourceType = isWriteable  ? isTexArray ? ShaderResourceType::RWTexture1DArray : ShaderResourceType::RWTexture1D
+                                          : isTexArray ? ShaderResourceType::Texture1DArray
+                                                       : ShaderResourceType::Texture1D;
 
-        addResource(offset.space, shaders::ResourceBinding{
+        addResource(offset.space, ShaderResourceBinding{
                                       .name = fmt::format("{}", fmt::join(offset.name, ".")),
                                       .type = resourceType,
                                       .binding = static_cast<uint32_t>(offset.value),
@@ -304,12 +302,11 @@ namespace kt::shader_processor {
           resources->sets.resize(offset.space + 1);
         }
 
-        shaders::ShaderResourceType resourceType =
-            isWriteable  ? isTexArray ? shaders::ShaderResourceType::RWTexture2DArray : shaders::ShaderResourceType::RWTexture2D
-            : isTexArray ? shaders::ShaderResourceType::Texture2DArray
-                         : shaders::ShaderResourceType::Texture2D;
+        ShaderResourceType resourceType = isWriteable  ? isTexArray ? ShaderResourceType::RWTexture2DArray : ShaderResourceType::RWTexture2D
+                                          : isTexArray ? ShaderResourceType::Texture2DArray
+                                                       : ShaderResourceType::Texture2D;
 
-        addResource(offset.space, shaders::ResourceBinding{
+        addResource(offset.space, ShaderResourceBinding{
                                       .name = fmt::format("{}", fmt::join(offset.name, ".")),
                                       .type = resourceType,
                                       .binding = static_cast<uint32_t>(offset.value),
@@ -323,10 +320,9 @@ namespace kt::shader_processor {
           resources->sets.resize(offset.space + 1);
         }
 
-        shaders::ShaderResourceType resourceType =
-            isWriteable ? shaders::ShaderResourceType::RWTexture3D : shaders::ShaderResourceType::Texture3D;
+        ShaderResourceType resourceType = isWriteable ? ShaderResourceType::RWTexture3D : ShaderResourceType::Texture3D;
 
-        addResource(offset.space, shaders::ResourceBinding{
+        addResource(offset.space, ShaderResourceBinding{
                                       .name = fmt::format("{}", fmt::join(offset.name, ".")),
                                       .type = resourceType,
                                       .binding = static_cast<uint32_t>(offset.value),
@@ -341,14 +337,13 @@ namespace kt::shader_processor {
           resources->sets.resize(offset.space + 1);
         }
 
-        addResource(offset.space,
-                    shaders::ResourceBinding{
-                        .name = fmt::format("{}", fmt::join(offset.name, ".")),
-                        .type = isWriteable ? shaders::ShaderResourceType::RWTextureCube : shaders::ShaderResourceType::TextureCube,
-                        .binding = static_cast<uint32_t>(offset.value),
-                        .count = arraySize,
-                        .isPush = false,
-                    });
+        addResource(offset.space, ShaderResourceBinding{
+                                      .name = fmt::format("{}", fmt::join(offset.name, ".")),
+                                      .type = isWriteable ? ShaderResourceType::RWTextureCube : ShaderResourceType::TextureCube,
+                                      .binding = static_cast<uint32_t>(offset.value),
+                                      .count = arraySize,
+                                      .isPush = false,
+                                  });
       } break;
       default:
         break;
@@ -362,7 +357,7 @@ namespace kt::shader_processor {
   // Programs and Scopes
   // -------------------
   //
-  void LayoutManager::printProgramLayout(slang::ProgramLayout* programLayout, shaders::ShaderInfo& shaderInfo) {
+  void LayoutManager::printProgramLayout(slang::ProgramLayout* programLayout, ShaderInfo& shaderInfo) {
 
     AccessPath rootOffsets;
     rootOffsets.valid = true;
@@ -458,11 +453,10 @@ namespace kt::shader_processor {
         }
         auto types = slangTypeToKeptechTypes(variableLayout->getType());
         for (auto type : types) {
-          vertexInfo->layout[vertexBufferSlot].layout.push_back(
-              shaders::VertexLayoutEntry{.type = type,
-                                         .semantic = variableLayout->getSemanticName(),
-                                         .semanticIndex = variableLayout->getSemanticIndex(),
-                                         .vIndex = static_cast<uint32_t>(offsets.value)});
+          vertexInfo->layout[vertexBufferSlot].layout.push_back(VertexLayoutEntry{.type = type,
+                                                                                  .semantic = variableLayout->getSemanticName(),
+                                                                                  .semanticIndex = variableLayout->getSemanticIndex(),
+                                                                                  .vIndex = static_cast<uint32_t>(offsets.value)});
         }
       }
     }
