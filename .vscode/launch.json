@@ -3,63 +3,65 @@
     "configurations": [
         {
             "type": "lldb",
-            "name": "Launch Basic DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Basic DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/basic/Debug/basic_example.exe",
-            "cwd": "${workspaceFolder}"
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build Basic DX12 (Debug, Clang x64)"
         },
         {
             "type": "lldb",
-            "name": "Launch Basic DX12 PROFILED (VS Debug, Clang x64, Windows)",
+            "name": "Launch Basic DX12 (Profiled, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/basic/Profile/basic_example.exe",
-            "cwd": "${workspaceFolder}"
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build Basic DX12 (Profiled, Clang x64)"
         },
         {
             "type": "lldb",
-            "name": "Launch Clear DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Clear DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/clear_screen/Debug/clear_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Triangle DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Triangle DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/triangle/Debug/triangle_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Mesh Shader DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Mesh Shader DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/mesh_shader/Debug/mesh_shader_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Sponza DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Sponza DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/sponza/Debug/sponza_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Metal Rough Spheres DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Metal Rough Spheres DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/metRoughSpheres/Debug/metRoughSpheres_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Helmet DX12 (VS Debug, Clang x64, Windows)",
+            "name": "Launch Helmet DX12 (Debug, Clang x64, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/examples/helmet/Debug/helmet_example.exe",
             "cwd": "${workspaceFolder}"
         },
         {
             "type": "lldb",
-            "name": "Launch Shader Embedder (VS Debug, Clang x64 DX12, Windows)",
+            "name": "Launch Shader Embedder (Debug, Clang x64 DX12, Windows)",
             "request": "launch",
             "program": "${workspaceFolder}/__output/clang-x64-dx12/shader_embedder/Debug/Keptech_shader_embedder.exe",
             "cwd": "${workspaceFolder}",

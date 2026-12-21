@@ -1,15 +1,43 @@
 {
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "Build Materials example (Clang x64)",
-      "type": "shell",
-      "command": "cmake --build --preset clang-x64 --config Debug --target materials",
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
-      "problemMatcher": ["$cmake"]
-    }
-  ]
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build All DX12 (Debug, Clang x64)",
+            "type": "shell",
+            "command": "cmake --build --preset clang-x64-dx12 --config Debug",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$cmake"]
+        },
+        {
+            "label": "Build All DX12 (Release, Clang x64)",
+            "type": "shell",
+            "command": "cmake --build --preset clang-x64-dx12 --config Release",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$cmake"]
+        },
+        {
+            "label": "Build Basic DX12 (Debug, Clang x64)",
+            "type": "shell",
+            "command": "cmake --build --preset clang-x64-dx12 --config Debug --target basic_example",
+            "group": {
+                "kind": "build"
+            },
+            "problemMatcher": ["$cmake"]
+        },
+        {
+            "label": "Build Basic DX12 (Profiled, Clang x64)",
+            "type": "shell",
+            "command": "cmake --build --preset clang-x64-dx12 --config Profile --target basic_example",
+            "group": {
+                "kind": "build"
+            },
+            "problemMatcher": ["$cmake"]
+        }
+    ]
 }
