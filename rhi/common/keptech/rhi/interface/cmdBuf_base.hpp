@@ -1,10 +1,15 @@
 #pragma once
 
+#include "keptech/rhi/accessFlags.hpp"
 #include "keptech/rhi/bufferRef.hpp"
 #include "keptech/rhi/imageLayout.hpp"
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/loadStoreOps.hpp"
+#include "keptech/rhi/pipelineStageFlags.hpp"
+#include <array>
 #include <span>
+#include <variant>
+#include <vector>
 
 namespace kt {
   struct Viewport;
@@ -99,24 +104,42 @@ namespace kt::rhi {
 
     CommandBuffer& dispatch(this CommandBuffer& self, uint32_t groupCountX, uint32_t groupCountY = 1, uint32_t groupCountZ = 1);
 
-    /// Same as transitionImage, but only performs the transition if the old and new layouts are different.
-    CommandBuffer& transitionImageMaybeSame(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout,
-                                            ImageLayout newLayout);
-    CommandBuffer& transitionImage(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout, ImageLayout newLayout);
+    struct SubresourceRange {
+      uint32_t baseMipLevel = 0xffffffff;
+      uint32_t levelCount = 0;
+      uint32_t baseArrayLayer = 0;
+      uint32_t layerCount = 1;
 
-    struct ImageLayoutTransition {
-      rhi::ImageRef imageRef{};
-      ImageLayout oldLayout = ImageLayout::Undefined;
-      ImageLayout newLayout = ImageLayout::Undefined;
+      static SubresourceRange all() { return SubresourceRange{0xffffffff, 0}; }
     };
 
-    CommandBuffer& transitionImage(this CommandBuffer& self, const ImageLayoutTransition& transition);
-    CommandBuffer& transitionImages(this CommandBuffer& self, std::span<const ImageLayoutTransition> transitions);
+    struct ImageBarrier {
+      rhi::ImageRef image{};
+      Bitflag<PipelineStageFlags> srcStage = PipelineStageFlags::TopOfPipe;
+      Bitflag<AccessFlags> srcAccess = AccessFlags::None;
+      Bitflag<PipelineStageFlags> dstStage = PipelineStageFlags::BottomOfPipe;
+      Bitflag<AccessFlags> dstAccess = AccessFlags::None;
+      ImageLayout oldLayout = ImageLayout::Undefined;
+      ImageLayout newLayout = ImageLayout::Undefined;
+      SubresourceRange subresourceRange{};
+      bool discard = false;
+    };
 
-    CommandBuffer& aliasingBarrier(this CommandBuffer& self, const rhi::ImageRef& image);
-    CommandBuffer& aliasingBarrier(this CommandBuffer& self, const rhi::BufferRef& buffer);
-    CommandBuffer& aliasingBarrier(this CommandBuffer& self, std::span<const rhi::ImageRef> images,
-                                   std::span<const rhi::BufferRef> buffers);
+    struct BufferBarrier {
+      rhi::BufferRef buffer{};
+      Bitflag<PipelineStageFlags> srcStage = PipelineStageFlags::TopOfPipe;
+      Bitflag<AccessFlags> srcAccess = AccessFlags::None;
+      Bitflag<PipelineStageFlags> dstStage = PipelineStageFlags::BottomOfPipe;
+      Bitflag<AccessFlags> dstAccess = AccessFlags::None;
+      SubresourceRange subresourceRange{};
+    };
+
+    CommandBuffer& barrier(this CommandBuffer& self, const ImageBarrier& barrier);
+    CommandBuffer& barrier(this CommandBuffer& self, const BufferBarrier& barrier);
+    CommandBuffer& barrier(this CommandBuffer& self, const std::span<const ImageBarrier> imageBarriers,
+                           const std::span<const BufferBarrier> bufferBarriers);
+    CommandBuffer& barrier(this CommandBuffer& self, const std::span<const ImageBarrier> imageBarriers);
+    CommandBuffer& barrier(this CommandBuffer& self, const std::span<const BufferBarrier> bufferBarriers);
 
     /// Blits the contents of the source image to the destination image. Source image needs to be in `ImageLayout::BlitSrc` and destination
     /// image needs to be in `ImageLayout::BlitDst`.
@@ -124,10 +147,9 @@ namespace kt::rhi {
 
     /// Generates mipmaps for the given image.
     /// @param image The image to generate mipmaps for.
-    /// @param layoutStart The layout of the image before generating mipmaps.
-    /// @param layoutEnd The desired layout of the image after generating mipmaps.
-    CommandBuffer& generateMips(this CommandBuffer& self, const rhi::ImageRef& image, rhi::ImageLayout layoutStart,
-                                rhi::ImageLayout layoutEnd = rhi::ImageLayout::ShaderReadOnly);
+    /// @param barrier The image barrier to transition the image. Will transition from src -> storage -> dst. The image and subresource
+    /// fields will be overwritten.
+    CommandBuffer& generateMips(this CommandBuffer& self, const rhi::ImageRef& image, ImageBarrier barrier);
 
     CommandBuffer& copyBufferRegion(this CommandBuffer& self, const rhi::BufferRef& dst, const rhi::BufferRef& src, size_t dstOffset,
                                     size_t srcOffset, size_t size);

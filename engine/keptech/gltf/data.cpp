@@ -487,9 +487,21 @@ namespace kt::gltf {
     auto& rhi = rhi::RHI::get();
     auto graphicsCmd = rhi.allocateGraphicsCommandBuffers(1)[0];
 
+    std::vector<rhi::CommandBuffer::ImageBarrier> imageBarriers;
+    imageBarriers.reserve(imagesRes.value().result.size());
     for (const auto& tex : imagesRes.value().result) {
-      graphicsCmd.transitionImage(tex, rhi::ImageLayout::TransferDst, rhi::ImageLayout::ShaderReadOnly);
+      imageBarriers.emplace_back(rhi::CommandBuffer::ImageBarrier{
+          .image = tex,
+          .srcStage = rhi::PipelineStageFlags::Transfer,
+          .srcAccess = rhi::AccessFlags::TransferWrite,
+          .dstStage = rhi::PipelineStageFlags::FragmentShader,
+          .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+          .oldLayout = rhi::ImageLayout::TransferDst,
+          .newLayout = rhi::ImageLayout::ShaderReadOnly,
+          .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+      });
     }
+    graphicsCmd.barrier(imageBarriers);
 
     graphicsCmd.end();
 
@@ -1029,6 +1041,8 @@ namespace kt::gltf {
       Vec<rhi::Buffer> stagingBuffers;
       stagingBuffers.reserve(texturesToLoad.size());
 
+      std::vector<rhi::CommandBuffer::ImageBarrier> imageBarriers;
+      imageBarriers.reserve(texturesToLoad.size());
       for (const auto& tex : texturesToLoad) {
         auto imageRes = rhi.createTexture({rhi::ImageDim::e2D,
                                            tex.format,
@@ -1041,6 +1055,23 @@ namespace kt::gltf {
         auto& image = imageRes.value();
         resultTextures.emplace_back(image);
 
+        imageBarriers.emplace_back(rhi::CommandBuffer::ImageBarrier{
+            .image = image,
+            .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+            .srcAccess = rhi::AccessFlags::None,
+            .dstStage = rhi::PipelineStageFlags::Transfer,
+            .dstAccess = rhi::AccessFlags::TransferWrite,
+            .oldLayout = rhi::ImageLayout::Undefined,
+            .newLayout = rhi::ImageLayout::TransferDst,
+            .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+        });
+      }
+
+      cmd.barrier(imageBarriers);
+
+      for (const auto& [idx, tex] : texturesToLoad | std::views::enumerate) {
+        auto& image = resultTextures[static_cast<size_t>(idx)];
+
         if (tex.ktx2Texture != nullptr) {
           auto stagingRes = rhi::Buffer::create(
               {tex.ktx2Texture->dataSize, rhi::BufferUsage::TransferSrc, rhi::BufferType::Staging, "GLTF KTX2 Staging Buffer"});
@@ -1050,7 +1081,6 @@ namespace kt::gltf {
 
           std::memcpy(staging.mapping<void>(0), tex.ktx2Texture->pData, tex.ktx2Texture->dataSize);
 
-          cmd.transitionImageMaybeSame(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
           for (ktx_uint32_t level = 0; level < tex.ktx2Texture->numLevels; ++level) {
             size_t offset = 0;
             ktxTexture2_GetImageOffset(tex.ktx2Texture, level, 0, 0, &offset);
@@ -1067,7 +1097,6 @@ namespace kt::gltf {
 
           std::memcpy(staging.mapping<void>(0), tex.data, tex.size);
 
-          cmd.transitionImageMaybeSame(image, rhi::ImageLayout::Undefined, rhi::ImageLayout::TransferDst);
           cmd.copyBufferToImage(staging, image, tex.dimensions.x, tex.dimensions.y);
 
           stbi_image_free(tex.data);

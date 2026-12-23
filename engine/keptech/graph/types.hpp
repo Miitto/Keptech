@@ -7,6 +7,7 @@
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/bufferTypes.hpp"
 #include "keptech/rhi/bufferUsage.hpp"
+#include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/constants.hpp"
 #include "keptech/rhi/descriptorLayout.hpp"
 #include "keptech/rhi/descriptorSet.hpp"
@@ -238,25 +239,15 @@ namespace kt {
 
   struct ImageBarrier {
     PhysResourceId resourceId;
-    Bitflag<rhi::PipelineStageFlags> srcStages{};
-    Bitflag<rhi::PipelineStageFlags> dstStages{};
-    Bitflag<rhi::AccessFlags> srcAccess{};
-    Bitflag<rhi::AccessFlags> dstAccess{};
-    rhi::ImageLayout oldLayout = rhi::ImageLayout::Undefined;
-    rhi::ImageLayout newLayout = rhi::ImageLayout::Undefined;
+    rhi::CommandBuffer::ImageBarrier barrier{};
     QueueHandoff handoff = QueueHandoff::No;
     bool history = false;
-    bool aliasing = false;
   };
 
   struct BufferBarrier {
     PhysResourceId resourceId;
-    Bitflag<rhi::PipelineStageFlags> srcStages{};
-    Bitflag<rhi::PipelineStageFlags> dstStages{};
-    Bitflag<rhi::AccessFlags> srcAccess{};
-    Bitflag<rhi::AccessFlags> dstAccess{};
+    rhi::CommandBuffer::BufferBarrier barrier{};
     QueueHandoff handoff = QueueHandoff::No;
-    bool aliasing = false;
   };
 
   struct Barriers {

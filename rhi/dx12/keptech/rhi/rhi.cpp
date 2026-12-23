@@ -287,10 +287,25 @@ namespace kt::rhi {
       ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmd);
     }
 
-    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(
-        self.m.swapchain.backbuffers[self.m.imageIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+    D3D12_TEXTURE_BARRIER barrier{
+        .SyncBefore = D3D12_BARRIER_SYNC_RENDER_TARGET,
+        .SyncAfter = D3D12_BARRIER_SYNC_NONE,
+        .AccessBefore = D3D12_BARRIER_ACCESS_RENDER_TARGET,
+        .AccessAfter = D3D12_BARRIER_ACCESS_NO_ACCESS,
+        .LayoutBefore = D3D12_BARRIER_LAYOUT_RENDER_TARGET,
+        .LayoutAfter = D3D12_BARRIER_LAYOUT_PRESENT,
+        .pResource = self.m.swapchain.backbuffers[self.m.imageIndex].Get(),
+        .Subresources =
+            D3D12_BARRIER_SUBRESOURCE_RANGE{
+                .IndexOrFirstMipLevel = 0xffffffff,
+                .NumMipLevels = 0,
+            },
+        .Flags = D3D12_TEXTURE_BARRIER_FLAG_NONE,
+    };
 
-    cmd->ResourceBarrier(1, &barrier);
+    D3D12_BARRIER_GROUP barrierGroup{.Type = D3D12_BARRIER_TYPE_TEXTURE, .NumBarriers = 1, .pTextureBarriers = &barrier};
+
+    cmd->Barrier(1, &barrierGroup);
 
     cmd->Close();
 
@@ -516,7 +531,7 @@ namespace kt::rhi {
 
     uint32_t index = m.rtvHeap.allocate(needed);
 
-    image.dxSetRtvDsvIndex(index);
+    image.dxSetRtvDsvIndex(static_cast<uint16_t>(index));
 
     dxUpdateRenderTargetImage(image);
   }
@@ -543,7 +558,7 @@ namespace kt::rhi {
 
     uint32_t index = m.dsvHeap.allocate(needed);
 
-    image.dxSetRtvDsvIndex(index);
+    image.dxSetRtvDsvIndex(static_cast<uint16_t>(index));
 
     dxUpdateDepthStencilImage(image);
   }

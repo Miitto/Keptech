@@ -12,28 +12,39 @@ namespace kt {
   void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
     self.addStorageImageOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
-    self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::Blit);
+    self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::ComputeShader);
 
     b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable |
                              RenderGraphSettingsFlags::StorageImagesBlitable;
   }
 
+  void DebugPass::debugUi(RenderGraph& graph) {
+    auto textures = graph.getTextureResources();
+
+    ImGui::Text("Select Render Target");
+    if (ImGui::BeginCombo("Render Target", backbufferSource.c_str())) {
+      for (const auto& t : textures) {
+
+        if (t.getName() == "kt::debug") {
+          continue;
+        }
+
+        bool isSelected = (t.getName() == backbufferSource);
+        if (ImGui::Selectable(t.getName().c_str(), isSelected)) {
+          backbufferSource = t.getName();
+          graph.queueBuild();
+        }
+        if (isSelected) {
+          ImGui::SetItemDefaultFocus();
+        }
+      }
+      ImGui::EndCombo();
+    }
+  }
+
   void DebugPass::setup(RenderGraph& graph, const rhi::DescriptorLayout&) {
     debugImageIndex = graph.getImageIndex("kt::debug");
-    auto& images = graph.getImages();
-    auto& histories = graph.getImageHasHistory();
-
-    renderTargets.clear();
-
-    for (size_t i = 0; i < images.size(); ++i) {
-      // Get render targets, but only take the index of first image if it has history (the render graph will give the correct image from the
-      // first index).
-      if (images[i].getUsage().intersects(rhi::ImageUsage::RenderTarget | rhi::ImageUsage::Storage) && (i == 0 || !histories[i - 1])) {
-        renderTargets.push_back(i);
-      }
-    }
-
-    debugView = graph.getImageIndex(backbufferSource);
+    debugViewIndex = graph.getImageIndex(backbufferSource);
 
     if (!debugPipeline) {
       rhi::PipelineBuilder builder{};
@@ -47,44 +58,7 @@ namespace kt {
   void DebugPass::execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet& set, glm::uvec2 framebufferSize) {
     KT_PROFILE_FUNCTION
 
-    auto& debugImage = graph.getImage(debugImageIndex);
-
-    {
-      auto& srcImage = graph.getImage(debugView);
-      if (ImGui::Begin("Debug View")) {
-
-        ImGui::Text("Select Render Target");
-        if (ImGui::BeginCombo("Render Target", srcImage.getName().c_str())) {
-          for (size_t i = 0; i < renderTargets.size(); ++i) {
-            auto& image = graph.getImage(renderTargets[i]);
-
-            if (image == debugImage) {
-              continue;
-            }
-
-            bool isSelected = (debugView == renderTargets[i]);
-            if (ImGui::Selectable(image.getName().c_str(), isSelected)) {
-              debugView = renderTargets[i];
-            }
-            if (isSelected) {
-              ImGui::SetItemDefaultFocus();
-            }
-          }
-          ImGui::EndCombo();
-        }
-      }
-      ImGui::End();
-    }
-
-    auto& srcImage = graph.getImage(debugView);
-
-    // We've combined the debug source image with the debug image output, can skip the blit.
-    if (srcImage == debugImage) {
-      return;
-    }
-
-    auto srcLayout = graph.getFinalLayout(debugView);
-    cmdBuf.transitionImageMaybeSame(srcImage, srcLayout, rhi::ImageLayout::BlitSrc);
+    auto& srcImage = graph.getImage(debugViewIndex);
 
     enum class Mode {
       Default,
@@ -111,9 +85,8 @@ namespace kt {
     }
 
     struct PushConstants {
-      rhi::TextureHandle src;
       uint32_t mode;
-    } pushConstants{.src = srcImage.getTextureHandle(), .mode = static_cast<uint32_t>(mode)};
+    } pushConstants{.mode = static_cast<uint32_t>(mode)};
 
     cmdBuf.bindComputePipeline(debugPipeline);
     cmdBuf.bindComputeDescriptorSet(set);
@@ -121,8 +94,6 @@ namespace kt {
     cmdBuf.writeComputePushConstants(pushConstants);
 
     cmdBuf.dispatch((framebufferSize.x + 7) / 8, (framebufferSize.y + 7) / 8, 1);
-
-    cmdBuf.transitionImageMaybeSame(srcImage, rhi::ImageLayout::BlitSrc, srcLayout);
   }
 
   void DebugPass::addToGraph(RenderGraph& graph) {

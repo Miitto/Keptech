@@ -120,8 +120,29 @@ namespace kt {
     KT_DEBUG("Generating environment map from equirectangular image: {}", path);
 
     cmd.beginEvent("Equirectangular to Cubemap");
-    cmd.transitionImage(envMapEqImage, kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::ShaderReadOnly);
-    cmd.transitionImage(envMapImgRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::Storage);
+    std::array<rhi::CommandBuffer::ImageBarrier, 2> eqToCubeBarriers{
+        rhi::CommandBuffer::ImageBarrier{
+            .image = envMapEqImage,
+            .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+            .srcAccess = rhi::AccessFlags::None,
+            .dstStage = rhi::PipelineStageFlags::ComputeShader,
+            .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+            .oldLayout = rhi::ImageLayout::Undefined,
+            .newLayout = rhi::ImageLayout::ShaderReadOnly,
+            .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+        },
+        rhi::CommandBuffer::ImageBarrier{
+            .image = envMapImgRes.value(),
+            .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+            .srcAccess = rhi::AccessFlags::None,
+            .dstStage = rhi::PipelineStageFlags::ComputeShader,
+            .dstAccess = rhi::AccessFlags::ShaderStorageWrite,
+            .oldLayout = rhi::ImageLayout::Undefined,
+            .newLayout = rhi::ImageLayout::Storage,
+            .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+        },
+    };
+    cmd.barrier(eqToCubeBarriers);
 
     // Convert equirectangular to cubemap
     cmd.bindComputePipeline(rhi.getCubeFromEquirectangularPipeline());
@@ -147,14 +168,28 @@ namespace kt {
     cmd.writeComputePushConstants(pushConstants);
     cmd.bindComputeDescriptorSet(set);
     cmd.dispatch(((ENV_MAP_CUBE_SIZE + 7) / 8) + 1, ((ENV_MAP_CUBE_SIZE + 7) / 8) + 1, 1);
-    cmd.generateMips(envMapImgRes.value(), kt::rhi::ImageLayout::Storage, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.generateMips(envMapImgRes.value(), {.srcStage = rhi::PipelineStageFlags::ComputeShader,
+                                            .srcAccess = rhi::AccessFlags::ShaderStorageWrite,
+                                            .dstStage = rhi::PipelineStageFlags::FragmentShader,
+                                            .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+                                            .oldLayout = rhi::ImageLayout::Storage,
+                                            .newLayout = rhi::ImageLayout::ShaderReadOnly});
     cmd.endEvent();
 
     cmd.beginEvent("Generating Irradiance Map");
     KT_DEBUG("Generating irradiance map");
 
     // Generate irradiance map
-    cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
+    cmd.barrier({
+        .image = envMapIrrRes.value(),
+        .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+        .srcAccess = rhi::AccessFlags::None,
+        .dstStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+        .dstAccess = rhi::AccessFlags::ColorAttachmentWrite,
+        .oldLayout = rhi::ImageLayout::Undefined,
+        .newLayout = rhi::ImageLayout::RenderTarget,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
     cmd.bindGraphicsPipeline(rhi.getConvoluteIrradiancePipeline());
     cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());
     auto extIrr = envMapIrrRes.value().extent();
@@ -166,14 +201,32 @@ namespace kt {
     cmd.beginRendering({&colorAttachmentDescIrr, 1});
     cmd.draw(3);
     cmd.endRendering();
-    cmd.transitionImage(envMapIrrRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.barrier({
+        .image = envMapIrrRes.value(),
+        .srcStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+        .srcAccess = rhi::AccessFlags::ColorAttachmentWrite,
+        .dstStage = rhi::PipelineStageFlags::FragmentShader,
+        .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+        .oldLayout = rhi::ImageLayout::RenderTarget,
+        .newLayout = rhi::ImageLayout::ShaderReadOnly,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
     cmd.endEvent();
 
     cmd.beginEvent("Generating Pre-Filtered Environment Map");
     KT_DEBUG("Generating prefiltered environment map");
 
     // Generate prefiltered environment map
-    cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
+    cmd.barrier({
+        .image = envMapPreFilterRes.value(),
+        .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+        .srcAccess = rhi::AccessFlags::None,
+        .dstStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+        .dstAccess = rhi::AccessFlags::ColorAttachmentWrite,
+        .oldLayout = rhi::ImageLayout::Undefined,
+        .newLayout = rhi::ImageLayout::RenderTarget,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
     cmd.bindGraphicsPipeline(rhi.getPreFilterPipeline());
     cmd.writeGraphicsPushConstants(envMapImgRes.value().getTextureHandle());
     for (uint32_t mip = 0; mip < envMapPreFilterRes.value().mips(); ++mip) {
@@ -192,11 +245,29 @@ namespace kt {
       cmd.draw(3);
       cmd.endRendering();
     }
-    cmd.transitionImage(envMapPreFilterRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.barrier({
+        .image = envMapPreFilterRes.value(),
+        .srcStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+        .srcAccess = rhi::AccessFlags::ColorAttachmentWrite,
+        .dstStage = rhi::PipelineStageFlags::FragmentShader,
+        .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+        .oldLayout = rhi::ImageLayout::RenderTarget,
+        .newLayout = rhi::ImageLayout::ShaderReadOnly,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
     cmd.endEvent();
 
     cmd.beginEvent("Compressing Environment Map");
-    cmd.transitionImage(envMapImgCompressedRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::Storage);
+    cmd.barrier({
+        .image = envMapImgCompressedRes.value(),
+        .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+        .srcAccess = rhi::AccessFlags::None,
+        .dstStage = rhi::PipelineStageFlags::ComputeShader,
+        .dstAccess = rhi::AccessFlags::ShaderStorageWrite,
+        .oldLayout = rhi::ImageLayout::Undefined,
+        .newLayout = rhi::ImageLayout::Storage,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
 
     KT_DEBUG("Compressing environment map to BC6H_UFLOAT");
 
@@ -221,31 +292,39 @@ namespace kt {
       glm::uvec2 mipSize = {topMipSize.x >> mip, topMipSize.y >> mip};
       KT_DEBUG("Compressing environment map mip {} ({}x{})", mip, mipSize.x, mipSize.y);
 
-      auto set = rhi.allocateDescriptorSet(compressLayout);
-      set.write(compressLayout, 0, 0, rhi::DescriptorWriteImageType::Sampled, envMapImgRes.value(), mip, 1, 0, 6, true);
+      auto mipSet = rhi.allocateDescriptorSet(compressLayout);
+      mipSet.write(compressLayout, 0, 0, rhi::DescriptorWriteImageType::Sampled, envMapImgRes.value(), mip, 1, 0, 6, true);
 
       for (uint32_t face = 0; face < 6; ++face) {
-        set.write(compressLayout, compressStorageBinding, face, rhi::DescriptorWriteImageType::Storage, envMapImgCompressedRes.value(), mip,
-                  1, face, 1);
+        mipSet.write(compressLayout, compressStorageBinding, face, rhi::DescriptorWriteImageType::Storage, envMapImgCompressedRes.value(),
+                     mip, 1, face, 1);
       }
 
       glm::vec2 mipSizeF = glm::vec2(mipSize);
       glm::vec2 texelSize = {1.0f / mipSizeF.x, 1.0f / mipSizeF.y};
       glm::uvec2 dstSize = {mipSize.x / ENV_MAP_COMPRESSED_BLOCK_SIZE, mipSize.y / ENV_MAP_COMPRESSED_BLOCK_SIZE};
 
-      cmd.bindComputeDescriptorSet(set);
+      cmd.bindComputeDescriptorSet(mipSet);
 
       struct PushConstants {
         glm::uvec2 dstSize;
         glm::vec2 texelSize;
-      } pushConstants{dstSize, texelSize};
-      cmd.writeComputePushConstants(pushConstants);
+      } mipPc{dstSize, texelSize};
+      cmd.writeComputePushConstants(mipPc);
       cmd.dispatch(((dstSize.x + 7) / 8) + 1, ((dstSize.y + 7) / 8) + 1, 6);
 
-      sets.push_back(std::move(set));
+      sets.push_back(std::move(mipSet));
     }
-
-    cmd.transitionImage(envMapImgCompressedRes.value(), kt::rhi::ImageLayout::Storage, kt::rhi::ImageLayout::ShaderReadOnly);
+    cmd.barrier({
+        .image = envMapImgCompressedRes.value(),
+        .srcStage = rhi::PipelineStageFlags::ComputeShader,
+        .srcAccess = rhi::AccessFlags::ShaderStorageWrite,
+        .dstStage = rhi::PipelineStageFlags::FragmentShader,
+        .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+        .oldLayout = rhi::ImageLayout::Storage,
+        .newLayout = rhi::ImageLayout::ShaderReadOnly,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
     cmd.endEvent();
     cmd.endEvent();
 

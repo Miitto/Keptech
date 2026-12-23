@@ -79,6 +79,7 @@ function(init_pix_target_nuget target_name pkg_id pkg_version pkg_hash)
         ${content}
         URL "https://www.nuget.org/api/v2/package/${pkg_id}/${pkg_version}"
         URL_HASH SHA256=${pkg_hash}
+        SYSTEM
     )
     FetchContent_MakeAvailable(${content})
 
@@ -118,7 +119,7 @@ function(init_pix_target_stub target_name)
 #define PIXScopedEvent(...)]]
     )
 
-    target_include_directories(${target_name} INTERFACE ${stub_root})
+    target_include_directories(${target_name} SYSTEM INTERFACE ${stub_root})
     target_compile_definitions(${target_name} INTERFACE PIX_NONE)
     set_property(TARGET ${target_name} PROPERTY DX_COMPONENT_CONFIG "None")
 endfunction()

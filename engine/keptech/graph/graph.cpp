@@ -25,6 +25,10 @@ namespace kt {
   void RenderGraph::execute(kt::Timestep dt) {
     KT_PROFILE_FUNCTION
 
+    if (shouldRebuild) {
+      build();
+    }
+
     updateDescriptors();
 
     auto& rhi = RHI::get();
@@ -34,6 +38,8 @@ namespace kt {
     buffersToDrop[frameIndex].clear();
 
     components::Transform::recalcAllTransforms(Scene::active().getEcs());
+
+    debugUi(dt);
 
     rhi.startFrame();
 
@@ -92,8 +98,7 @@ namespace kt {
           auto& pass = passes[passIdx++];
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
           runPassBarriers(cmd, pass->getBarriers().pre);
-          glm::uvec2 framebufferSize =
-              pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
+          uint2 framebufferSize = pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : uint2{0, 0};
           pass->execute(cmd, descriptorSet, framebufferSize);
           runPassBarriers(cmd, pass->getBarriers().post);
         }
@@ -117,8 +122,7 @@ namespace kt {
           auto& pass = passes[passIdx++];
           auto evt = cmd.scopedEvent(fmt::format("RenderGraph Pass {}", pass->getName()), glm::u8vec3(255, 255, 255));
           runPassBarriers(cmd, pass->getBarriers().pre);
-          glm::uvec2 framebufferSize =
-              pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : glm::uvec2{0, 0};
+          uint2 framebufferSize = pass->getExtentSourceId() ? resources.images[pass->getExtentSourceId()].getExtent() : uint2{0, 0};
           pass->execute(cmd, descriptorSet, framebufferSize);
           runPassBarriers(cmd, pass->getBarriers().post);
         }
@@ -136,17 +140,33 @@ namespace kt {
       }
     }
 
-    debugUi(dt);
-
     auto& cmd = graphicsCmds.back();
     auto& backSource = getBackbufferImage();
     auto swp = rhi.getSwapchainImage();
 
-    cmd.transitionImage(swp, rhi::ImageLayout::Present, rhi::ImageLayout::BlitDst);
+    cmd.barrier(rhi::CommandBuffer::ImageBarrier{
+        .image = swp,
+        .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+        .srcAccess = rhi::AccessFlags::None,
+        .dstStage = rhi::PipelineStageFlags::BlitWrite,
+        .dstAccess = rhi::AccessFlags::BlitDstWrite,
+        .oldLayout = rhi::ImageLayout::Undefined,
+        .newLayout = rhi::ImageLayout::BlitDst,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
 
     cmd.blitImage(backSource, swp);
 
-    cmd.transitionImageMaybeSame(backSource, rhi::ImageLayout::BlitDst, rhi::ImageLayout::RenderTarget);
+    cmd.barrier(rhi::CommandBuffer::ImageBarrier{
+        .image = swp,
+        .srcStage = rhi::PipelineStageFlags::BlitWrite,
+        .srcAccess = rhi::AccessFlags::BlitDstWrite,
+        .dstStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+        .dstAccess = rhi::AccessFlags::ColorAttachmentWrite,
+        .oldLayout = rhi::ImageLayout::BlitDst,
+        .newLayout = rhi::ImageLayout::RenderTarget,
+        .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+    });
 
     rhi.endFrame(cmd);
 
@@ -477,6 +497,8 @@ namespace kt {
 #ifndef NDEBUG
     log();
 #endif
+
+    shouldRebuild = false;
   }
 
   void RenderGraph::log() const {
@@ -501,11 +523,10 @@ namespace kt {
   }
 
   void RenderGraph::runPassBarriers(rhi::CommandBuffer& cmd, const Barriers& barriers) {
-    Vec<rhi::ImageRef> aliasImages;
-    Vec<rhi::BufferRef> aliasBuffers;
-
-    Vec<CommandBuffer::ImageLayoutTransition> transitions;
-    transitions.reserve(barriers.image.size());
+    Vec<CommandBuffer::ImageBarrier> imageBarriers;
+    Vec<CommandBuffer::BufferBarrier> bufferBarriers;
+    imageBarriers.reserve(barriers.image.size());
+    bufferBarriers.reserve(barriers.buffer.size());
 
     for (const auto& barrier : barriers.image) {
       bool hasHistory = resources.imageHasHistory[barrier.resourceId];
@@ -513,26 +534,14 @@ namespace kt {
       hisIdxOffset ^= barrier.history;
       hisIdxOffset *= static_cast<size_t>(hasHistory);
       auto& img = resources.images[barrier.resourceId + hisIdxOffset];
-      transitions.push_back(
-          CommandBuffer::ImageLayoutTransition{.imageRef = img, .oldLayout = barrier.oldLayout, .newLayout = barrier.newLayout});
-
-      if (barrier.aliasing) {
-        aliasImages.push_back(img);
-      }
+      auto b = barrier.barrier;
+      b.image = img;
+      imageBarriers.push_back(b);
     }
 
-    for (const auto& barrier : barriers.buffer) {
-      auto& buf = resources.buffers[barrier.resourceId];
-      if (barrier.aliasing) {
-        aliasBuffers.push_back(buf);
-      }
-    }
+    // TODO: Buffer barriers
 
-    if (!aliasImages.empty() || !aliasBuffers.empty())
-      cmd.aliasingBarrier(aliasImages, aliasBuffers);
-
-    if (!transitions.empty())
-      cmd.transitionImages(transitions);
+    cmd.barrier(imageBarriers, bufferBarriers);
   }
 
   void RenderGraph::updateDescriptors() {
@@ -546,17 +555,15 @@ namespace kt {
       auto& buf = resources.buffers[bufIdx];
       auto& usedInPass = resources.bufferUsedInPass[bufIdx];
       for (auto& used : usedInPass) {
-        writes[used.passIndex].push_back(rhi::DescriptorWriteInfo{
-            .binding = used.binding,
-            .arrayIndex = 0,
-            .type = used.descriptorType,
-            .buffer = buf,
-            .bufferInfo = {
-              .offset = 0,
-              .range = buf.size(),
-              .stride = resources.bufferStrideMap[bufIdx],
-            }
-        });
+        writes[used.passIndex].push_back(rhi::DescriptorWriteInfo{.binding = used.binding,
+                                                                  .arrayIndex = 0,
+                                                                  .type = used.descriptorType,
+                                                                  .buffer = buf,
+                                                                  .bufferInfo = {
+                                                                      .offset = 0,
+                                                                      .range = buf.size(),
+                                                                      .stride = resources.bufferStrideMap[bufIdx],
+                                                                  }});
       }
     }
 
@@ -674,12 +681,8 @@ namespace kt {
   }
 
   const Vec<rhi::Image>& RenderGraph::getImages() const { return resources.images; }
-  rhi::ImageLayout RenderGraph::getFinalLayout(size_t imageIndex) const {
-    KT_ASSERT(imageIndex < finalLayouts.size(), "Image index {} is out of bounds (size: {})", imageIndex, finalLayouts.size());
-    return finalLayouts[imageIndex];
-  }
 
-  void RenderGraph::onResolutionChanged(const glm::uvec2& newResolution) {
+  void RenderGraph::onResolutionChanged(const uint2& newResolution) {
     KT_PROFILE_FUNCTION
 
     KT_DEBUG("RenderGraph::onResolutionChanged() - New Resolution: {}x{}", newResolution.x, newResolution.y);
@@ -699,7 +702,7 @@ namespace kt {
     build();
   }
 
-  void RenderGraph::onSwapchainSizeChanged(const glm::uvec2& newSize) {
+  void RenderGraph::onSwapchainSizeChanged(const uint2& newSize) {
     KT_PROFILE_FUNCTION
 
     KT_DEBUG("RenderGraph::onSwapchainSizeChanged() - New Size: {}x{}", newSize.x, newSize.y);

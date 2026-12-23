@@ -142,7 +142,16 @@ namespace kt {
 
       auto cmd = rhi.allocateGraphicsCommandBuffers(1)[0];
 
-      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::Undefined, kt::rhi::ImageLayout::RenderTarget);
+      cmd.barrier({
+          .image = integratedBrdfRes.value(),
+          .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+          .srcAccess = rhi::AccessFlags::None,
+          .dstStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+          .dstAccess = rhi::AccessFlags::ColorAttachmentWrite,
+          .oldLayout = kt::rhi::ImageLayout::Undefined,
+          .newLayout = kt::rhi::ImageLayout::RenderTarget,
+          .subresourceRange = kt::rhi::CommandBufferBase::SubresourceRange::all(),
+      });
       cmd.bindGraphicsPipeline(integrateBRDFPipeline);
       auto extBrdf = integratedBrdfRes.value().extent();
       auto extBrdfF = glm::vec2(extBrdf);
@@ -153,7 +162,16 @@ namespace kt {
       cmd.beginRendering({&colorAttachmentDescBrdf, 1});
       cmd.draw(3);
       cmd.endRendering();
-      cmd.transitionImage(integratedBrdfRes.value(), kt::rhi::ImageLayout::RenderTarget, kt::rhi::ImageLayout::ShaderReadOnly);
+      cmd.barrier({
+          .image = integratedBrdfRes.value(),
+          .srcStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+          .srcAccess = rhi::AccessFlags::ColorAttachmentWrite,
+          .dstStage = rhi::PipelineStageFlags::FragmentShader,
+          .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+          .oldLayout = kt::rhi::ImageLayout::RenderTarget,
+          .newLayout = kt::rhi::ImageLayout::ShaderReadOnly,
+          .subresourceRange = kt::rhi::CommandBufferBase::SubresourceRange::all(),
+      });
 
       cmd.end();
 

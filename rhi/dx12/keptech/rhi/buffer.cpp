@@ -26,7 +26,18 @@ namespace kt::rhi {
 
   kt::Result<Buffer, RawRhiResult, RawRhiResultOk> BufferBase::create(const BufferCreateInfo& info) {
     DX_ASSERT(info.getSize() > 0, "Buffer {}: size must be greater than 0", info.getName());
-    CD3DX12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Buffer(info.getSize());
+    D3D12_RESOURCE_DESC1 desc{
+        .Dimension = D3D12_RESOURCE_DIMENSION_BUFFER,
+        .Alignment = 0,
+        .Width = info.getSize(),
+        .Height = 1,
+        .DepthOrArraySize = 1,
+        .MipLevels = 1,
+        .Format = DXGI_FORMAT_UNKNOWN,
+        .SampleDesc = {.Count = 1, .Quality = 0},
+        .Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+        .Flags = D3D12_RESOURCE_FLAG_NONE,
+    };
 
     D3D12MA::ALLOCATION_DESC allocDesc{
         .HeapType = D3D12_HEAP_TYPE_DEFAULT,
@@ -50,8 +61,8 @@ namespace kt::rhi {
     }
 
     D3D12MA::Allocation* allocation = nullptr;
-    DX_REQUIRE(SUCCEEDED(RHI::get().dxGetAllocator()->CreateResource(&allocDesc, &desc, D3D12_RESOURCE_STATE_COMMON, nullptr, &allocation,
-                                                                     IID_NULL, NULL)),
+    DX_REQUIRE(SUCCEEDED(RHI::get().dxGetAllocator()->CreateResource3(&allocDesc, &desc, D3D12_BARRIER_LAYOUT_UNDEFINED, nullptr, 0,
+                                                                      nullptr, &allocation, IID_NULL, NULL)),
                "Failed to create buffer resource");
 
     DX_REQUIRE(allocation != nullptr, "Failed to create buffer resource: allocation is null");

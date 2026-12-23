@@ -4,12 +4,14 @@ target_sources(Keptech_RHI
     TYPE HEADERS
     BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
   PRIVATE
+    accessFlags.cpp
     bufferUsage.cpp
     imageFormat.cpp
     imageLayout.cpp
     imageUsage.cpp
     imgui.cpp
     pipelineBuilder.cpp
+    pipelineStageFlags.cpp
     interface/buffer_base.cpp
     interface/cmdBuf_base.cpp
     interface/image_base.cpp

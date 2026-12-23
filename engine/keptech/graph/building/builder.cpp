@@ -71,7 +71,6 @@ namespace kt {
     graph->passDescriptors.clear();
     graph->resources = {};
     graph->passGroups.clear();
-    graph->finalLayouts.clear();
     graph->activePassCount = 0;
 
     for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
@@ -170,7 +169,7 @@ namespace kt {
     bakePasses();
     graph->passGroups = buildPassGroups(graph->activePasses());
 
-    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", graph->passes.size(),
+    KT_DEBUG("Render graph built successfully with {} passes, {} images, and {} buffers", graph->activePassCount,
              graph->resources.images.size(), graph->resources.buffers.size());
 
     graph->backbufferSourceIndex = graph->resources.nameToImage[graph->backbufferSource];
@@ -178,25 +177,6 @@ namespace kt {
     for (const auto& [idx, pass] : graph->activePasses() | std::views::enumerate) {
       pass->setup(graph->passDescriptors[static_cast<size_t>(idx)].layout);
     }
-
-    auto cmds = rhi.allocateGraphicsCommandBuffers(1);
-    auto& cmd = cmds.front();
-
-    Vec<rhi::CommandBuffer::ImageLayoutTransition> its;
-    graph->finalLayouts.clear();
-    graph->finalLayouts.reserve(finalLayouts.size());
-    for (auto& transition : finalLayouts) {
-      transition.resourceId = graph->resources.nameToImage[physicalResourceInfos[transition.resourceId].name];
-      auto& img = graph->resources.images[transition.resourceId];
-      if (transition.newLayout != rhi::ImageLayout::Undefined)
-        its.push_back(
-            CommandBuffer::ImageLayoutTransition{.imageRef = img, .oldLayout = ImageLayout::Undefined, .newLayout = transition.newLayout});
-      graph->finalLayouts.push_back(transition.newLayout);
-    }
-    cmd.transitionImages(its);
-
-    cmd.end();
-    rhi.submitGraphicsCmd(cmd, graph->graphicsWaitValue, graph->computeWaitValue, graph->copyWaitValue);
 
     graph->graphicsQueuePassCount = 0;
     graph->computeQueuePassCount = 0;
@@ -279,7 +259,7 @@ namespace kt {
                     },
             });
 
-            if (buffer.buffer->getBufferInfo().isHostAccessible()) {
+            if (buffer.buffer->getBufferInfo().needsDuplicateBuffer()) {
               perFrameWrites.push_back(
                   PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getBufferIndex(buffer.buffer->getName())});
             }
@@ -375,7 +355,7 @@ namespace kt {
                   },
           });
 
-          if (buffer->getBufferInfo().isHostAccessible()) {
+          if (buffer->getBufferInfo().needsDuplicateBuffer()) {
             perFrameWrites.push_back(PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getBufferIndex(buffer->getName())});
           }
           builtResources.bufferUsedInPass[getBufferIndex(buffer->getName())].push_back(

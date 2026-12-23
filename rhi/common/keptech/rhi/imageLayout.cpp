@@ -12,7 +12,10 @@ namespace kt::rhi {
 #endif
   } // namespace
 
-  RawImageLayout raw(ImageLayout layout) { return static_cast<RawImageLayout>(static_cast<uint32_t>(layout) & RAW_MASK); }
+  RawImageLayout raw(ImageLayout layout) {
+    return layout == ImageLayout::Undefined ? D3D12_BARRIER_LAYOUT_UNDEFINED
+                                            : static_cast<RawImageLayout>(static_cast<uint32_t>(layout) & RAW_MASK);
+  }
 } // namespace kt::rhi
 
 fmt::format_context::iterator fmt::formatter<kt::rhi::ImageLayout>::format(const kt::rhi::ImageLayout& layout,

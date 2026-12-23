@@ -6,9 +6,10 @@
 #include "keptech/rhi/constants.hpp"
 #include "keptech/rhi/image.hpp"
 #include "keptech/rhi/sync.hpp"
+#include "keptech/std/uint2.hpp"
 #include "keptech/std/vec.hpp"
 #include <array>
-#include <glm/ext/vector_uint2.hpp>
+#include <ranges>
 #include <string>
 
 namespace kt {
@@ -74,6 +75,10 @@ namespace kt {
     bool hasTextureResource(const std::string& name) const;
     RenderTextureResource& getTextureResource(const std::string& name);
     RenderBufferResource& getBufferResource(const std::string& name);
+    auto getTextureResources() {
+      return virtualResources | std::views::filter([](const auto& res) { return res->getType() == RenderResource::Type::Texture; }) |
+             std::views::transform([](const auto& res) { return static_cast<RenderTextureResource&>(*res); });
+    }
 
     RenderGraph& setBackbufferSource(const std::string& name) {
       backbufferSource = name;
@@ -151,11 +156,13 @@ namespace kt {
 
     [[nodiscard]] const rhi::Image& getBackbufferImage() const;
 
+    void queueBuild() { shouldRebuild = true; }
+    [[nodiscard]] bool needsRebuild() const { return shouldRebuild; }
     void build();
     void log() const;
 
-    void onResolutionChanged(const glm::uvec2& newResolution);
-    void onSwapchainSizeChanged(const glm::uvec2& newSize);
+    void onResolutionChanged(const uint2& newResolution);
+    void onSwapchainSizeChanged(const uint2& newSize);
 
     static RenderGraph& getActiveGraph();
 
@@ -167,13 +174,12 @@ namespace kt {
     static void setActiveGraph(RenderGraph* graph) { activeGraph = graph; }
 
     const Vec<rhi::Image>& getImages() const;
-    rhi::ImageLayout getFinalLayout(size_t imageIndex) const;
 
-    [[nodiscard]] const glm::uvec2& getSwapchainSize() const { return swapchainSize; }
-    [[nodiscard]] const glm::uvec2& getRenderResolution() const { return renderResolution; }
+    [[nodiscard]] const uint2& getSwapchainSize() const { return swapchainSize; }
+    [[nodiscard]] const uint2& getRenderResolution() const { return renderResolution; }
     [[nodiscard]] rhi::ImageFormat getSwapchainFormat() const { return swapchainFormat; }
 
-    RenderGraph& setSwapchainSize(const glm::uvec2& size) {
+    RenderGraph& setSwapchainSize(const uint2& size) {
       swapchainSize = size;
       return *this;
     }
@@ -183,7 +189,7 @@ namespace kt {
       return *this;
     }
 
-    RenderGraph& setRenderResolution(const glm::uvec2& resolution) {
+    RenderGraph& setRenderResolution(const uint2& resolution) {
       renderResolution = resolution;
       return *this;
     }
@@ -195,8 +201,8 @@ namespace kt {
 
   private:
     RenderGraphSettings settings;
-    glm::uvec2 renderResolution{0, 0};
-    glm::uvec2 swapchainSize{0, 0};
+    uint2 renderResolution{0, 0};
+    uint2 swapchainSize{0, 0};
     rhi::ImageFormat swapchainFormat = rhi::ImageFormat::Undefined;
 
     // Vec of pointers since references need to survive the vector resizing.
@@ -209,7 +215,6 @@ namespace kt {
     std::unordered_map<std::string, PassId> passNameToId;
     std::unordered_map<std::string, ResourceId> resourceNameToId;
 
-    Vec<rhi::ImageLayout> finalLayouts;
     std::string backbufferSource = "";
 
     std::unordered_map<std::string, void*> userData;
@@ -256,6 +261,8 @@ namespace kt {
 
     AliasMap aliasMap;
 #endif
+
+    bool shouldRebuild = false;
   };
 } // namespace kt
 

@@ -69,6 +69,18 @@ namespace kt {
     }
 
     cameraFrustum = graph.getUserData<Frustum>(DataPass::CAMERA_FRUSTUM_KEY);
+
+    // Need to copy the handles back over after a rebuild.
+    if (!shadowAtlases.empty()) {
+      auto& shadowAtlasesBuffer = graph.getBuffer(atlasesIndex);
+
+      std::vector<rhi::TextureHandle> atlasHandles;
+      atlasHandles.reserve(shadowAtlases.size());
+      for (const auto& atlas : shadowAtlases) {
+        atlasHandles.push_back(atlas.getTextureHandle());
+      }
+      memcpy(shadowAtlasesBuffer.mapping(), atlasHandles.data(), atlasHandles.size() * sizeof(rhi::TextureHandle));
+    }
   }
 
   void ShadowsPass::prepare(RenderGraph& graph) {
@@ -228,10 +240,28 @@ namespace kt {
         if (lastAtlasIndex != SIZE_MAX) {
           cmd.endRendering();
 
-          cmd.transitionImage(shadowAtlases[lastAtlasIndex], rhi::ImageLayout::DepthStencilTarget, rhi::ImageLayout::ShaderReadOnly);
+          cmd.barrier({
+              .image = shadowAtlases[lastAtlasIndex],
+              .srcStage = rhi::PipelineStageFlags::LateFragmentTests | rhi::PipelineStageFlags::EarlyFragmentTests,
+              .srcAccess = rhi::AccessFlags::DepthStencilAttachmentWrite,
+              .dstStage = rhi::PipelineStageFlags::FragmentShader,
+              .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+              .oldLayout = rhi::ImageLayout::DepthStencilTarget,
+              .newLayout = rhi::ImageLayout::ShaderReadOnly,
+              .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+          });
         }
 
-        cmd.transitionImage(shadowAtlas, rhi::ImageLayout::ShaderReadOnly, rhi::ImageLayout::DepthStencilTarget);
+        cmd.barrier({
+            .image = shadowAtlas,
+            .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+            .srcAccess = rhi::AccessFlags::None,
+            .dstStage = rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests,
+            .dstAccess = rhi::AccessFlags::DepthStencilAttachmentWrite,
+            .oldLayout = rhi::ImageLayout::Undefined,
+            .newLayout = rhi::ImageLayout::DepthStencilTarget,
+            .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+        });
 
         cmd.beginRendering({}, rhi::CommandBuffer::DepthStencilAttachmentDesc{
                                    .imageRef = shadowAtlas,
@@ -257,7 +287,16 @@ namespace kt {
     if (lastAtlasIndex != SIZE_MAX) {
       cmd.endRendering();
 
-      cmd.transitionImage(shadowAtlases[lastAtlasIndex], rhi::ImageLayout::DepthStencilTarget, rhi::ImageLayout::ShaderReadOnly);
+      cmd.barrier({
+          .image = shadowAtlases[lastAtlasIndex],
+          .srcStage = rhi::PipelineStageFlags::LateFragmentTests | rhi::PipelineStageFlags::EarlyFragmentTests,
+          .srcAccess = rhi::AccessFlags::DepthStencilAttachmentWrite,
+          .dstStage = rhi::PipelineStageFlags::FragmentShader,
+          .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+          .oldLayout = rhi::ImageLayout::DepthStencilTarget,
+          .newLayout = rhi::ImageLayout::ShaderReadOnly,
+          .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+      });
     }
   }
 

@@ -18,6 +18,14 @@
 #endif
 
 namespace kt::rhi {
+#pragma region Command Buffer Interaction
+  void CommandBufferBase::end(this CommandBuffer& self) {
+    auto res = self.cmdList->Close();
+    DX_ASSERT(SUCCEEDED(res), "Failed to close command list: {}", res);
+  }
+#pragma endregion
+
+#pragma region Pipeline Binding
   CommandBuffer& CommandBufferBase::bindGraphicsPipeline(this CommandBuffer& self, const Pipeline& pipeline) {
     self.cmdList->SetPipelineState(pipeline.pipelineState.Get());
     std::array<ID3D12DescriptorHeap*, 2> heaps = {
@@ -52,7 +60,9 @@ namespace kt::rhi {
 
     STATS_INC(pipelineSwitches);
   }
+#pragma endregion
 
+#pragma region Clear Operations
   CommandBuffer& CommandBufferBase::clearColorImage(this CommandBuffer& self, const rhi::ImageRef& image,
                                                     const std::array<float, 4>& clearColor) {
     self.cmdList->ClearRenderTargetView(image.dxGetRtvDsvHandle(), clearColor.data(), 0, nullptr);
@@ -76,7 +86,9 @@ namespace kt::rhi {
 
     return self;
   }
+#pragma endregion
 
+#pragma region Rendering
   CommandBuffer& CommandBufferBase::beginRendering(this CommandBuffer& self, const std::span<ColorAttachmentDesc> colorAttachments,
                                                    std::optional<DepthStencilAttachmentDesc> depthStencilAttachment) {
     Vec<D3D12_RENDER_PASS_RENDER_TARGET_DESC> renderTargetDescs(colorAttachments.size());
@@ -176,6 +188,31 @@ namespace kt::rhi {
     return self;
   }
 
+  CommandBuffer& CommandBufferBase::setViewport(this CommandBuffer& self, const Viewport& viewport) {
+    D3D12_VIEWPORT dxViewport{
+        .TopLeftX = viewport.x,
+        .TopLeftY = viewport.y,
+        .Width = viewport.width,
+        .Height = viewport.height,
+        .MinDepth = viewport.minDepth,
+        .MaxDepth = viewport.maxDepth,
+    };
+    self.cmdList->RSSetViewports(1, &dxViewport);
+    return self;
+  }
+
+  CommandBuffer& CommandBufferBase::setScissor(this CommandBuffer& self, const Rect2D<uint32_t, uint32_t>& rect) {
+    D3D12_RECT dxRect{
+        .left = static_cast<LONG>(rect.x),
+        .top = static_cast<LONG>(rect.y),
+        .right = static_cast<LONG>(rect.x + rect.width),
+        .bottom = static_cast<LONG>(rect.y + rect.height),
+    };
+    self.cmdList->RSSetScissorRects(1, &dxRect);
+    return self;
+  }
+
+#pragma region Rendering Binding
   CommandBuffer& CommandBufferBase::bindVertexBuffer(this CommandBuffer& self, const BufferRef& buffer, size_t stride, size_t slot,
                                                      size_t offset) {
     D3D12_VERTEX_BUFFER_VIEW view{
@@ -186,8 +223,8 @@ namespace kt::rhi {
     self.cmdList->IASetVertexBuffers(static_cast<UINT>(slot), 1, &view);
     return self;
   }
-  CommandBuffer& CommandBufferBase::bindVertexBuffers(this CommandBuffer& self,
-                                                      const std::span<const VertexBufferBinding> bindings, size_t firstSlot) {
+  CommandBuffer& CommandBufferBase::bindVertexBuffers(this CommandBuffer& self, const std::span<const VertexBufferBinding> bindings,
+                                                      size_t firstSlot) {
     Vec<D3D12_VERTEX_BUFFER_VIEW> views;
     views.reserve(bindings.size());
     for (const auto& binding : bindings) {
@@ -261,7 +298,9 @@ namespace kt::rhi {
     self.cmdList->SetComputeRootDescriptorTable(setIndex, set.dxGetGpuHandle());
     return self;
   }
+#pragma endregion
 
+#pragma region Draw Calls
   CommandBuffer& CommandBufferBase::draw(this CommandBuffer& self, uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex,
                                          uint32_t firstInstance) {
     self.cmdList->DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
@@ -337,98 +376,155 @@ namespace kt::rhi {
     return self;
   }
 
+#pragma endregion
+
   CommandBuffer& CommandBufferBase::endRendering(this CommandBuffer& self) {
     self.cmdList->EndRenderPass();
     return self;
   }
+#pragma endregion
 
+#pragma region Compute
   CommandBuffer& CommandBufferBase::dispatch(this CommandBuffer& self, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ) {
     DX_ASSERT(groupCountX > 0 && groupCountY > 0 && groupCountZ > 0, "Dispatch group counts must be greater than 0: ({}, {}, {})",
               groupCountX, groupCountY, groupCountZ);
     self.cmdList->Dispatch(groupCountX, groupCountY, groupCountZ);
     return self;
   }
+#pragma endregion
 
-  CommandBuffer& CommandBufferBase::setViewport(this CommandBuffer& self, const Viewport& viewport) {
-    D3D12_VIEWPORT dxViewport{
-        .TopLeftX = viewport.x,
-        .TopLeftY = viewport.y,
-        .Width = viewport.width,
-        .Height = viewport.height,
-        .MinDepth = viewport.minDepth,
-        .MaxDepth = viewport.maxDepth,
+#pragma region Barriers
+  namespace {
+    D3D12_BARRIER_SUBRESOURCE_RANGE getSubresourceRange(const CommandBufferBase::SubresourceRange& range) {
+      D3D12_BARRIER_SUBRESOURCE_RANGE subresourceRange{
+          .IndexOrFirstMipLevel = range.baseMipLevel,
+          .NumMipLevels = range.levelCount,
+          .FirstArraySlice = range.baseArrayLayer,
+          .NumArraySlices = range.layerCount,
+          .FirstPlane = 0,
+          .NumPlanes = 1,
+      };
+      return subresourceRange;
+    }
+
+    D3D12_TEXTURE_BARRIER getBarrier(const CommandBufferBase::ImageBarrier& barrier) {
+      D3D12_TEXTURE_BARRIER textureBarrier{
+          .SyncBefore = raw(barrier.srcStage.as_enum()),
+          .SyncAfter = raw(barrier.dstStage.as_enum()),
+          .AccessBefore = raw(barrier.srcAccess.as_enum()),
+          .AccessAfter = raw(barrier.dstAccess.as_enum()),
+          .LayoutBefore = raw(barrier.oldLayout),
+          .LayoutAfter = raw(barrier.newLayout),
+          .pResource = barrier.image.dxGetResource(),
+          .Subresources = getSubresourceRange(barrier.subresourceRange),
+          .Flags = barrier.discard ? D3D12_TEXTURE_BARRIER_FLAG_DISCARD : D3D12_TEXTURE_BARRIER_FLAG_NONE,
+      };
+      return textureBarrier;
+    }
+
+    D3D12_BUFFER_BARRIER getBarrier(const CommandBufferBase::BufferBarrier& barrier) {
+      D3D12_BUFFER_BARRIER bufferBarrier{
+          .SyncBefore = raw(barrier.srcStage.as_enum()),
+          .SyncAfter = raw(barrier.dstStage.as_enum()),
+          .AccessBefore = raw(barrier.srcAccess.as_enum()),
+          .AccessAfter = raw(barrier.dstAccess.as_enum()),
+          .pResource = barrier.buffer.dxGetResource(),
+          .Offset = 0,
+          .Size = UINT64_MAX,
+      };
+      return bufferBarrier;
+    }
+  } // namespace
+  CommandBuffer& CommandBufferBase::barrier(this CommandBuffer& self, const ImageBarrier& barrier) {
+
+    auto barrierDesc = getBarrier(barrier);
+
+    D3D12_BARRIER_GROUP barrierGroup{
+        .Type = D3D12_BARRIER_TYPE_TEXTURE,
+        .NumBarriers = 1,
+        .pTextureBarriers = &barrierDesc,
     };
-    self.cmdList->RSSetViewports(1, &dxViewport);
+
+    self.cmdList->Barrier(1, &barrierGroup);
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::setScissor(this CommandBuffer& self, const Rect2D<uint32_t, uint32_t>& rect) {
-    D3D12_RECT dxRect{
-        .left = static_cast<LONG>(rect.x),
-        .top = static_cast<LONG>(rect.y),
-        .right = static_cast<LONG>(rect.x + rect.width),
-        .bottom = static_cast<LONG>(rect.y + rect.height),
+  CommandBuffer& CommandBufferBase::barrier(this CommandBuffer& self, const BufferBarrier& barrier) {
+    auto bufferBarrier = getBarrier(barrier);
+
+    D3D12_BARRIER_GROUP barrierGroup{
+        .Type = D3D12_BARRIER_TYPE_BUFFER,
+        .NumBarriers = 1,
+        .pBufferBarriers = &bufferBarrier,
     };
-    self.cmdList->RSSetScissorRects(1, &dxRect);
+
+    self.cmdList->Barrier(1, &barrierGroup);
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::transitionImage(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout oldLayout,
-                                                    ImageLayout newLayout) {
-    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(image, raw(oldLayout), raw(newLayout));
-    self.cmdList->ResourceBarrier(1, &barrier);
+  CommandBuffer& CommandBufferBase::barrier(this CommandBuffer& self, const std::span<const ImageBarrier> barriers) {
+    Vec<D3D12_TEXTURE_BARRIER> barrierDescs;
+    barrierDescs.reserve(barriers.size());
+    std::transform(barriers.begin(), barriers.end(), std::back_inserter(barrierDescs),
+                   [](const ImageBarrier& barrier) { return getBarrier(barrier); });
+
+    D3D12_BARRIER_GROUP barrierGroup{
+        .Type = D3D12_BARRIER_TYPE_TEXTURE,
+        .NumBarriers = static_cast<UINT>(barrierDescs.size()),
+        .pTextureBarriers = barrierDescs.data(),
+    };
+
+    self.cmdList->Barrier(1, &barrierGroup);
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::transitionImage(this CommandBuffer& self, const ImageLayoutTransition& transition) {
-    return self.transitionImage(transition.imageRef, transition.oldLayout, transition.newLayout);
-  }
+  CommandBuffer& CommandBufferBase::barrier(this CommandBuffer& self, const std::span<const BufferBarrier> barriers) {
+    Vec<D3D12_BUFFER_BARRIER> barrierDescs;
+    barrierDescs.reserve(barriers.size());
+    std::transform(barriers.begin(), barriers.end(), std::back_inserter(barrierDescs),
+                   [](const BufferBarrier& barrier) { return getBarrier(barrier); });
 
-  CommandBuffer& CommandBufferBase::transitionImages(this CommandBuffer& self, std::span<const ImageLayoutTransition> transitions) {
-    Vec<D3D12_RESOURCE_BARRIER> barriers;
-    barriers.reserve(transitions.size());
+    D3D12_BARRIER_GROUP barrierGroup{
+        .Type = D3D12_BARRIER_TYPE_BUFFER,
+        .NumBarriers = static_cast<UINT>(barrierDescs.size()),
+        .pBufferBarriers = barrierDescs.data(),
+    };
 
-    for (const auto& transition : transitions) {
-      auto oldLayout = raw(transition.oldLayout);
-      auto newLayout = raw(transition.newLayout);
-
-      if (oldLayout == newLayout)
-        continue;
-      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Transition(transition.imageRef, oldLayout, newLayout));
-    }
-    self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
+    self.cmdList->Barrier(1, &barrierGroup);
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, const rhi::ImageRef& image) {
-    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, image);
-    self.cmdList->ResourceBarrier(1, &barrier);
+  CommandBuffer& CommandBufferBase::barrier(this CommandBuffer& self, const std::span<const ImageBarrier> imageBarriers,
+                                            const std::span<const BufferBarrier> bufferBarriers) {
+    Vec<D3D12_TEXTURE_BARRIER> textureBarrierDescs;
+    textureBarrierDescs.reserve(imageBarriers.size());
+    std::transform(imageBarriers.begin(), imageBarriers.end(), std::back_inserter(textureBarrierDescs),
+                   [](const ImageBarrier& barrier) { return getBarrier(barrier); });
+
+    Vec<D3D12_BUFFER_BARRIER> bufferBarrierDescs;
+    bufferBarrierDescs.reserve(bufferBarriers.size());
+    std::transform(bufferBarriers.begin(), bufferBarriers.end(), std::back_inserter(bufferBarrierDescs),
+                   [](const BufferBarrier& barrier) { return getBarrier(barrier); });
+
+    std::array<D3D12_BARRIER_GROUP, 2> barrierGroups = {
+        D3D12_BARRIER_GROUP{
+            .Type = D3D12_BARRIER_TYPE_TEXTURE,
+            .NumBarriers = static_cast<UINT>(textureBarrierDescs.size()),
+            .pTextureBarriers = textureBarrierDescs.data(),
+        },
+        D3D12_BARRIER_GROUP{
+            .Type = D3D12_BARRIER_TYPE_BUFFER,
+            .NumBarriers = static_cast<UINT>(bufferBarrierDescs.size()),
+            .pBufferBarriers = bufferBarrierDescs.data(),
+        },
+    };
+
+    self.cmdList->Barrier(static_cast<UINT>(barrierGroups.size()), barrierGroups.data());
     return self;
   }
+#pragma endregion
 
-  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, const rhi::BufferRef& buffer) {
-    CD3DX12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, buffer);
-    self.cmdList->ResourceBarrier(1, &barrier);
-    return self;
-  }
-
-  CommandBuffer& CommandBufferBase::aliasingBarrier(this CommandBuffer& self, std::span<const rhi::ImageRef> images,
-                                                    std::span<const rhi::BufferRef> buffers) {
-    Vec<D3D12_RESOURCE_BARRIER> barriers;
-    barriers.reserve(images.size() + buffers.size());
-
-    for (const auto& image : images) {
-      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, image));
-    }
-
-    for (const auto& buffer : buffers) {
-      barriers.push_back(CD3DX12_RESOURCE_BARRIER::Aliasing(nullptr, buffer));
-    }
-
-    self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
-    return self;
-  }
-
+#pragma region Copy Commands
   CommandBuffer& CommandBufferBase::copyBufferRegion(this CommandBuffer& self, const rhi::BufferRef& dst, const rhi::BufferRef& src,
                                                      size_t dstOffset, size_t srcOffset, size_t size) {
     DX_ASSERT(
@@ -601,8 +697,10 @@ namespace kt::rhi {
     return self;
   }
 
-  CommandBuffer& CommandBufferBase::generateMips(this CommandBuffer& self, const rhi::ImageRef& image, ImageLayout startLayout,
-                                                 ImageLayout endLayout) {
+#pragma endregion
+
+#pragma region Mip Gen
+  CommandBuffer& CommandBufferBase::generateMips(this CommandBuffer& self, const rhi::ImageRef& image, ImageBarrier barrier) {
     DX_ASSERT(image.dxGetResource() != nullptr, "Image resource is null");
     auto evt = self.scopedEvent("Generate Mipmaps", {0, 255, 255});
 
@@ -637,56 +735,46 @@ namespace kt::rhi {
 
     glm::vec2 baseExtent(static_cast<float>(image.extent().x), static_cast<float>(image.extent().y));
 
-    if (startLayout != ImageLayout::Storage) {
-      D3D12_RESOURCE_BARRIER barrierStart = CD3DX12_RESOURCE_BARRIER::Transition(res, raw(startLayout), raw(ImageLayout::Storage));
-      self.cmdList->ResourceBarrier(1, &barrierStart);
-    } else {
-      // If it's already in storage layout, we probably have already done work on it, so UAV barrier
-      D3D12_RESOURCE_BARRIER barrierUAV = CD3DX12_RESOURCE_BARRIER::UAV(res);
-      self.cmdList->ResourceBarrier(1, &barrierUAV);
-    }
+    barrier.image = image;
 
-    Vec<D3D12_RESOURCE_BARRIER> barriers(image.layers());
+    std::array<ImageBarrier, 2> preWriteBarriers{
+        ImageBarrier{
+            .image = image,
+            .srcStage = barrier.srcStage,
+            .srcAccess = barrier.srcAccess,
+            .dstStage = PipelineStageFlags::ComputeShader,
+            .dstAccess = AccessFlags::ShaderSampledRead,
+            .oldLayout = barrier.oldLayout,
+            .newLayout = ImageLayout::ShaderReadOnly,
+            .subresourceRange =
+                {
+                    .baseMipLevel = 0,
+                    .levelCount = 1,
+                    .baseArrayLayer = 0,
+                    .layerCount = image.layers(),
+                },
+        },
+        ImageBarrier{
+            .image = image,
+            .srcStage = barrier.srcStage,
+            .srcAccess = barrier.srcAccess,
+            .dstStage = PipelineStageFlags::ComputeShader,
+            .dstAccess = AccessFlags::ShaderStorageWrite,
+            .oldLayout = barrier.oldLayout,
+            .newLayout = ImageLayout::Storage,
+            .subresourceRange =
+                {
+                    .baseMipLevel = 1,
+                    .levelCount = image.mips() - 1,
+                    .baseArrayLayer = 0,
+                    .layerCount = image.layers(),
+                },
+        },
+    };
 
-    if (canLayer) {
-      self.genMipsLayered(rhi, image, res, heap, barriers, scaleFactor);
-    } else {
-      self.genMipsSingle(rhi, image, res, heap, barriers, scaleFactor);
-    }
+    self.barrier(preWriteBarriers);
 
-    for (uint32_t layer = 0; layer < image.layers(); ++layer) {
-      barriers[layer] = CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                             D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                                             (image.mips() - 1) + (layer * image.mips()));
-    }
-
-    self.cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
-
-    if (endLayout != ImageLayout::Storage) {
-      D3D12_RESOURCE_BARRIER barrierEnd =
-          CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, raw(endLayout));
-      self.cmdList->ResourceBarrier(1, &barrierEnd);
-    } else {
-      // Probably want to do more work on it, so UAV barrier
-      D3D12_RESOURCE_BARRIER barrierUAV = CD3DX12_RESOURCE_BARRIER::UAV(res);
-      self.cmdList->ResourceBarrier(1, &barrierUAV);
-    }
-
-    rhi.dxSubmitDescriptorHeap(std::move(heap));
-
-    return self;
-  }
-
-  void CommandBuffer::genMipsLayered(RHI& rhi, ImageRef image, ID3D12Resource* res, DescriptorHeap& heap,
-                                     Vec<D3D12_RESOURCE_BARRIER>& barriers, uint32_t scaleFactor) {
     for (uint32_t topMip = 0; topMip < image.mips() - 1; ++topMip) {
-      for (uint32_t layer = 0; layer < image.layers(); ++layer) {
-        barriers[layer] = CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                               D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                                               topMip + (layer * image.mips()));
-      }
-      cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
-
       uint32_t dstMip = topMip + 1;
       glm::uvec2 mipExtentU = glm::uvec2{image.extent().x >> dstMip, image.extent().y >> dstMip} / scaleFactor;
       glm::vec2 mipExtent = mipExtentU;
@@ -709,58 +797,50 @@ namespace kt::rhi {
         glm::vec2 texelSize;
       } mipInfo{mipExtentU, texelSize};
 
-      writeComputePushConstants(mipInfo);
+      self.writeComputePushConstants(mipInfo);
 
-      cmdList->SetComputeRootDescriptorTable(0, heap.getGpuHandle(srvIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE));
+      self->SetComputeRootDescriptorTable(0, heap.getGpuHandle(srvIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE));
 
       glm::uvec2 dispatchSize = ((mipExtentU / scaleFactor) + 7u) / 8u + 1u; // Round up to the next whole group of 8x8 threads
 
-      dispatch(dispatchSize.x, dispatchSize.y, image.layers());
+      self.dispatch(dispatchSize.x, dispatchSize.y, image.layers());
+
+      self.barrier(ImageBarrier{
+          .image = image,
+          .srcStage = PipelineStageFlags::ComputeShader,
+          .srcAccess = AccessFlags::ShaderStorageWrite,
+          .dstStage = PipelineStageFlags::ComputeShader,
+          .dstAccess = AccessFlags::ShaderSampledRead,
+          .oldLayout = ImageLayout::Storage,
+          .newLayout = ImageLayout::ShaderReadOnly,
+          .subresourceRange =
+              {
+                  .baseMipLevel = dstMip,
+                  .levelCount = 1,
+                  .baseArrayLayer = 0,
+                  .layerCount = image.layers(),
+              },
+      });
     }
+
+    self.barrier(ImageBarrier{
+        .image = image,
+        .srcStage = PipelineStageFlags::ComputeShader,
+        .srcAccess = AccessFlags::ShaderSampledRead,
+        .dstStage = barrier.dstStage,
+        .dstAccess = barrier.dstAccess,
+        .oldLayout = ImageLayout::ShaderReadOnly,
+        .newLayout = barrier.newLayout,
+        .subresourceRange = SubresourceRange::all(),
+    });
+
+    rhi.dxSubmitDescriptorHeap(std::move(heap));
+
+    return self;
   }
+#pragma endregion
 
-  void CommandBuffer::genMipsSingle(RHI& rhi, ImageRef image, ID3D12Resource* res, DescriptorHeap& heap,
-                                    Vec<D3D12_RESOURCE_BARRIER>& barriers, uint32_t scaleFactor) {
-    uint32_t startIndex = 0;
-    uint32_t currentIndex = startIndex;
-    for (uint32_t topMip = 0; topMip < image.mips() - 1; ++topMip) {
-      uint32_t dstMip = topMip + 1;
-      glm::uvec2 mipExtentU = glm::uvec2{image.extent().x >> dstMip, image.extent().y >> dstMip};
-      glm::vec2 mipExtent = mipExtentU;
-      auto texelSize = 1.f / mipExtent;
-
-      D3D12_CPU_DESCRIPTOR_HANDLE srvHandleForMip = heap.getCpuHandle(currentIndex++, CBV_SRV_UAV_DESCRIPTOR_SIZE);
-      D3D12_SHADER_RESOURCE_VIEW_DESC srvDescForMip = image.dxGetSrvDesc(topMip, 1, 0, image.layers(), true);
-      rhi.dxGetDevice()->CreateShaderResourceView(res, &srvDescForMip, srvHandleForMip);
-
-      for (uint32_t layer = 0; layer < image.layers(); ++layer) {
-        D3D12_CPU_DESCRIPTOR_HANDLE uavHandleForMip = heap.getCpuHandle(currentIndex++, CBV_SRV_UAV_DESCRIPTOR_SIZE);
-        D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = image.dxGetUavDesc(dstMip, layer, 1);
-        rhi.dxGetDevice()->CreateUnorderedAccessView(res, nullptr, &uavDesc, uavHandleForMip);
-
-        barriers[layer] = CD3DX12_RESOURCE_BARRIER::Transition(res, D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                               D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
-                                                               topMip + (layer * image.mips()));
-      }
-      cmdList->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
-
-      struct PushConstants {
-        glm::uvec2 dstSize;
-        glm::vec2 texelSize;
-      } mipInfo{mipExtentU / scaleFactor, texelSize};
-
-      writeComputePushConstants(mipInfo);
-
-      cmdList->SetComputeRootDescriptorTable(0, heap.getGpuHandle(startIndex, CBV_SRV_UAV_DESCRIPTOR_SIZE));
-
-      glm::uvec2 dispatchSize = (mipExtentU / scaleFactor + 7u) / 8u + 1u; // Round up to the next whole group of 8x8 threads
-
-      dispatch(dispatchSize.x, dispatchSize.y, image.layers());
-
-      startIndex = currentIndex;
-    }
-  }
-
+#pragma region Debug Markers
   void CommandBufferBase::marker(this CommandBuffer& self, const std::string& name, glm::u8vec3 color) {
     PIXSetMarker(self.cmdList.Get(), PIX_COLOR(color.r, color.g, color.b), name.c_str());
   }
@@ -771,18 +851,16 @@ namespace kt::rhi {
 
   void CommandBufferBase::endEvent(this CommandBuffer& self) { PIXEndEvent(self.cmdList.Get()); }
 
-  void CommandBufferBase::end(this CommandBuffer& self) {
-    auto res = self.cmdList->Close();
-    DX_ASSERT(SUCCEEDED(res), "Failed to close command list: {}", res);
-  }
   void CommandBufferBase::label(this CommandBuffer& self, std::string_view name) {
     self.cmdList->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(name.size()), name.data());
   }
+#pragma endregion
+
   CommandBuffer::CommandBuffer(Microsoft::WRL::ComPtr<ID3D12CommandAllocator> allocator,
                                Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList10> cmdList)
       : allocator(std::move(allocator)), cmdList(std::move(cmdList)) {}
-  ID3D12GraphicsCommandList* CommandBuffer::operator->() const { return cmdList.Get(); }
-  CommandBuffer::operator ID3D12GraphicsCommandList*() const { return cmdList.Get(); }
+  ID3D12GraphicsCommandList10* CommandBuffer::operator->() const { return cmdList.Get(); }
+  CommandBuffer::operator ID3D12GraphicsCommandList10*() const { return cmdList.Get(); }
   CommandBuffer::operator ID3D12CommandList* const*() { return reinterpret_cast<ID3D12CommandList* const*>(cmdList.GetAddressOf()); }
   Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList10>& CommandBuffer::ComPtr() { return cmdList; }
 

@@ -86,7 +86,7 @@ namespace kt {
             "this pass multiple times.",
             pass.getName(), input->getName(), req.layout);
 
-        req.layout = rhi::ImageLayout::General;
+        req.layout = rhi::ImageLayout::Storage;
       }
 
       for (auto* input : pass.getStorageInputs()) {
@@ -105,7 +105,7 @@ namespace kt {
                    "Pass '{}': Storage input '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
                    "pass multiple times.",
                    pass.getName(), input->getName(), req.layout);
-        req.layout = rhi::ImageLayout::General;
+        req.layout = rhi::ImageLayout::Storage;
       }
 
       for (auto* input : pass.getColorInputs()) {
@@ -142,8 +142,8 @@ namespace kt {
                    input->getName()); // TODO: Support compute blit operations in DX12.
 
         auto& req = getInvalidAccess(input->getPhysicalId(), false);
-        req.access |= rhi::AccessFlags::BlitSrcRead | rhi::AccessFlags::BlitDstWrite;
-        req.stages |= rhi::PipelineStageFlags::Blit;
+        req.access |= rhi::AccessFlags::BlitSrcRead;
+        req.stages |= rhi::PipelineStageFlags::BlitRead;
 
         KT_REQUIRE(req.layout == rhi::ImageLayout::Undefined,
                    "Pass '{}': Blit input '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
@@ -180,8 +180,8 @@ namespace kt {
                    output->getName()); // TODO: Support compute blit operations in DX12.
 
         auto& req = getFlushAccess(output->getPhysicalId());
-        req.access |= rhi::AccessFlags::BlitSrcRead | rhi::AccessFlags::BlitDstWrite;
-        req.stages |= rhi::PipelineStageFlags::Blit;
+        req.access |= rhi::AccessFlags::BlitSrcRead;
+        req.stages |= rhi::PipelineStageFlags::BlitRead;
 
         KT_REQUIRE(req.layout == rhi::ImageLayout::Undefined,
                    "Pass '{}': Blit output '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
@@ -205,7 +205,7 @@ namespace kt {
                    "resource to this "
                    "pass multiple times.",
                    pass.getName(), output->getName(), req.layout);
-        req.layout = rhi::ImageLayout::General;
+        req.layout = rhi::ImageLayout::Storage;
       }
 
       for (auto* output : pass.getStorageOutputs()) {
@@ -223,7 +223,7 @@ namespace kt {
             "Pass '{}': Storage output '{}' expected to have undefined layout. Has {}. You have probably added this resource to this "
             "pass multiple times.",
             pass.getName(), output->getName(), req.layout);
-        req.layout = rhi::ImageLayout::General;
+        req.layout = rhi::ImageLayout::Storage;
       }
 
       for (auto* output : pass.getTransferOutputs()) {
@@ -265,10 +265,10 @@ namespace kt {
           pass.setDepthStencilLayout(rhi::ImageLayout::DepthStencilTarget);
         }
 
-        dstReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead | rhi::AccessFlags::DepthStencilAttachmentWrite;
+        dstReq.access |= rhi::AccessFlags::DepthStencilAttachmentWrite;
         dstReq.stages |= rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests;
 
-        srcReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead;
+        srcReq.access |= rhi::AccessFlags::DepthStencilAttachmentWrite;
         srcReq.stages |= rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests;
         srcReq.layout = rhi::ImageLayout::DepthStencilTarget;
       } else if (dsInput) {
@@ -285,11 +285,11 @@ namespace kt {
                      "Pass '{}': Depth-stencil input '{}' expected to have undefined layout. Has {}. You have probably added this "
                      "resource to this pass multiple times.",
                      pass.getName(), dsInput->getName(), dstReq.layout);
-          dstReq.layout = rhi::ImageLayout::DepthStencilTarget;
-          pass.setDepthStencilLayout(rhi::ImageLayout::DepthStencilTarget);
+          dstReq.layout = rhi::ImageLayout::DepthStencilReadOnly;
+          pass.setDepthStencilLayout(rhi::ImageLayout::DepthStencilReadOnly);
         }
 
-        dstReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead | rhi::AccessFlags::DepthStencilAttachmentWrite;
+        dstReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead;
         dstReq.stages |= rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests;
       } else if (dsOutput) {
         auto& srcReq = getFlushAccess(dsOutput->getPhysicalId());
@@ -310,7 +310,7 @@ namespace kt {
           pass.setDepthStencilLayout(rhi::ImageLayout::DepthStencilTarget);
         }
 
-        srcReq.access |= rhi::AccessFlags::DepthStencilAttachmentRead | rhi::AccessFlags::DepthStencilAttachmentWrite;
+        srcReq.access |= rhi::AccessFlags::DepthStencilAttachmentWrite;
         srcReq.stages |= rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests;
       }
     }
@@ -319,7 +319,7 @@ namespace kt {
   namespace {
     struct ResInfo {
       rhi::ImageLayout layout{rhi::ImageLayout::Undefined};
-      Bitflag<rhi::AccessFlags> access{};
+      Bitflag<rhi::AccessFlags> access = rhi::AccessFlags::None;
       Bitflag<rhi::PipelineStageFlags> stages{};
       QueueType queue{0};
       size_t lastUsedInPass = ~0u;
@@ -353,48 +353,11 @@ namespace kt {
     Vec<ResInfo> resInfos;
     resInfos.resize(physicalResourceInfos.size());
 
-    // Find the last layout/access/stage for each resource.
     for (const auto& [idx, pass] : graph->activePasses() | std::views::enumerate) {
-      auto& reqs = pass->requirements;
-
       pass->barriers.pre.image.clear();
       pass->barriers.pre.buffer.clear();
       pass->barriers.post.image.clear();
       pass->barriers.post.buffer.clear();
-
-      for (auto& req : reqs.invalidate) {
-        auto& res = physicalResourceInfos[req.resourceId];
-        auto& resInfo = resInfos[req.resourceId];
-
-        if (res.isLayoutSensitive()) {
-          resInfo.layout = req.layout;
-        }
-        resInfo.access = req.access;
-        resInfo.stages = req.stages;
-      }
-
-      for (auto& req : reqs.flush) {
-        auto& res = physicalResourceInfos[req.resourceId];
-        auto& resInfo = resInfos[req.resourceId];
-
-        if (res.isLayoutSensitive()) {
-          resInfo.layout = req.layout;
-        }
-        resInfo.access = req.access;
-        resInfo.stages = req.stages;
-      }
-    }
-
-    auto backbufferPhysId = graph->virtualResources[graph->resourceNameToId.at(graph->backbufferSource)]->getPhysicalId();
-    auto& backbufferResInfo = resInfos[backbufferPhysId];
-
-    backbufferResInfo.layout = rhi::ImageLayout::BlitSrc;
-
-    for (const auto& [idx, resInfo] : resInfos | std::views::enumerate) {
-      auto& res = physicalResourceInfos[static_cast<size_t>(idx)];
-      if (res.isLayoutSensitive()) {
-        finalLayouts.push_back({.resourceId = static_cast<size_t>(idx), .newLayout = resInfo.layout});
-      }
     }
 
     size_t mergedBarriers = 0;
@@ -408,8 +371,7 @@ namespace kt {
         auto& res = physicalResourceInfos[req.resourceId];
         auto& resInfo = resInfos[req.resourceId];
 
-        // If this is the first time this aliased resource is used, then it is an aliasing barrier.
-        bool aliasing = res.allocInfo.alloc != ~0ull && res.lifetime.firstUsedPass() == idx;
+        bool firstTimeUsed = resInfo.lastUsedInPass == ~0u || res.lifetime.firstUsedPass() == idx;
 
         bool hOff = needsHandoff(pass.getQueue(), resInfo.queue);
         bool madeBarrier = false;
@@ -418,22 +380,32 @@ namespace kt {
 
           ImageBarrier barrier{
               .resourceId = req.resourceId,
-              .srcStages = resInfo.stages,
-              .dstStages = req.stages,
+              .barrier = firstTimeUsed ?  rhi::CommandBuffer::ImageBarrier{
+              .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+              .srcAccess = rhi::AccessFlags::None,
+              .dstStage = req.stages,
+              .dstAccess = req.access,
+              .oldLayout = rhi::ImageLayout::Undefined,
+              .newLayout = req.layout,
+              .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+              } : rhi::CommandBuffer::ImageBarrier{
+              .srcStage = resInfo.stages,
               .srcAccess = resInfo.access,
+              .dstStage = req.stages,
               .dstAccess = req.access,
               .oldLayout = resInfo.layout,
               .newLayout = req.layout,
+              .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+              },
               .history = req.history,
-              .aliasing = aliasing,
           };
 
           // Where possible we can merge read-only barriers together.
           if (!hOff && !req.history && resInfo.lastUsedInPass != ~0u) {
-            constexpr Bitflag<rhi::ImageLayout> readOnlyLayouts = rhi::ImageLayout::ShaderReadOnly |
-                                                                  rhi::ImageLayout::DepthStencilReadOnly | rhi::ImageLayout::TransferSrc |
-                                                                  rhi::ImageLayout::GenericRead;
-            if (readOnlyLayouts.has(resInfo.layout) && readOnlyLayouts.has(req.layout)) {
+            std::unordered_set<rhi::ImageLayout> readOnlyLayouts = {rhi::ImageLayout::ShaderReadOnly,
+                                                                    rhi::ImageLayout::DepthStencilReadOnly, rhi::ImageLayout::TransferSrc,
+                                                                    rhi::ImageLayout::GenericRead};
+            if (readOnlyLayouts.contains(resInfo.layout) && readOnlyLayouts.contains(req.layout)) {
               if (!resInfo.stages.intersects(req.stages) || !resInfo.access.intersects(req.access) ||
                   !(resInfo.layout == req.layout || resInfo.layout == rhi::ImageLayout::GenericRead)) {
                 auto b = std::ranges::find_if(graph->passes[resInfo.lastUsedInPass]->barriers.pre.image,
@@ -449,13 +421,12 @@ namespace kt {
                   KT_ABORT("Failed to find barrier to merge");
                 }
 #endif
-                b->newLayout = req.layout == resInfo.layout ? req.layout : rhi::ImageLayout::GenericRead;
-                b->dstStages |= req.stages;
-                b->dstAccess |= req.access;
-#if KT_LOG_LEVEL <= SPDLOG_LEVEL_TRACE
-                auto& resource = physicalResourceInfos[req.resourceId];
-                KT_TRACE("Merged barrier for resource {} in pass {}.", resource.name, resInfo.lastUsedInPass);
-#endif
+                b->barrier.newLayout = req.layout == resInfo.layout ? req.layout : rhi::ImageLayout::GenericRead;
+                b->barrier.dstStage |= req.stages;
+                b->barrier.dstAccess |= req.access;
+
+                KT_DEBUG("Merged barrier for resource {} in pass {}.", physicalResourceInfos[req.resourceId].name,
+                         graph->passes[resInfo.lastUsedInPass]->getName());
                 ++mergedBarriers;
               }
             } else {
@@ -476,17 +447,32 @@ namespace kt {
             pass.barriers.needsWaitFor = resInfo.lastUsedInPass;
           }
 
+          // If this is the last use of the resource, we can deactivate it.
+          bool isLastUse = res.lifetime.lastUsedPass() == idx;
+          if (isLastUse) {
+            barrier.barrier.srcStage = req.stages;
+            barrier.barrier.srcAccess = req.access;
+            barrier.barrier.oldLayout = req.layout;
+            barrier.barrier.dstStage = rhi::PipelineStageFlags::BottomOfPipe;
+            barrier.barrier.dstAccess = rhi::AccessFlags::None;
+            barrier.barrier.newLayout = rhi::ImageLayout::Undefined;
+
+            pass.barriers.post.image.push_back(barrier);
+          }
+
           resInfo.layout = req.layout;
           resInfo.stages = req.stages;
           resInfo.access = req.access;
         } else {
           BufferBarrier barrier{
               .resourceId = req.resourceId,
-              .srcStages = resInfo.stages,
-              .dstStages = req.stages,
-              .srcAccess = resInfo.access,
-              .dstAccess = req.access,
-              .aliasing = aliasing,
+              .barrier =
+                  {
+                      .srcStage = resInfo.stages,
+                      .srcAccess = resInfo.access,
+                      .dstStage = req.stages,
+                      .dstAccess = req.access,
+                  },
           };
           resInfo.access = req.access;
           resInfo.stages = req.stages;
@@ -514,16 +500,23 @@ namespace kt {
 
     KT_DEBUG("Merged {} barriers across {} passes", mergedBarriers, graph->activePassCount);
 
-    // Need it in transfer src for the blit to swapchain.
+    auto backbufferPhysId = graph->virtualResources[graph->resourceNameToId.at(graph->backbufferSource)]->getPhysicalId();
+    auto& backbufferResInfo = resInfos[backbufferPhysId];
+
+    // Need it in blit src for the blit to swapchain.
     ImageBarrier barrier{
         .resourceId = backbufferPhysId,
-        .srcStages = backbufferResInfo.stages,
-        .dstStages = rhi::PipelineStageFlags::Blit,
-        .srcAccess = backbufferResInfo.access,
-        .dstAccess = rhi::AccessFlags::TransferRead,
-        .oldLayout = backbufferResInfo.layout,
-        .newLayout = rhi::ImageLayout::BlitSrc,
+        .barrier =
+            {
+                .srcStage = backbufferResInfo.stages,
+                .srcAccess = backbufferResInfo.access,
+                .dstStage = rhi::PipelineStageFlags::BlitRead,
+                .dstAccess = rhi::AccessFlags::BlitSrcRead,
+                .oldLayout = backbufferResInfo.layout,
+                .newLayout = rhi::ImageLayout::BlitSrc,
+            },
     };
+
     KT_ASSERT(backbufferResInfo.lastUsedInPass < graph->activePassCount,
               "Backbuffer resource was never used in any pass. This should have been caught earlier.");
     graph->passes[backbufferResInfo.lastUsedInPass]->barriers.post.image.push_back(barrier);

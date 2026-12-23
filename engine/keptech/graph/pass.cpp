@@ -351,7 +351,7 @@ namespace kt {
     AccessedTextureResource acc{.texture = &res};
     acc.layout = rhi::ImageLayout::ShaderReadOnly;
 
-    acc.access = rhi::AccessFlags::ShaderRead;
+    acc.access = rhi::AccessFlags::ShaderSampledRead;
 
     if (stages.any()) {
       acc.stages = stages;

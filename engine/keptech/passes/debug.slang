@@ -12,10 +12,9 @@ enum DebugMode {
   Depth = 3,
 }
 
-uniform Texture2D<float4>.Handle src;
 uniform DebugMode mode;
 
-Texture2D<float> dummy;
+Texture2D<float4> src;
 RWTexture2D<float4> dst;
 
 [shader("compute")]

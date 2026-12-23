@@ -298,7 +298,7 @@ namespace kt {
 
       for (auto* mapped : pass.getMappedBuffers()) {
         bool needsDup = mapped->getBufferInfo().needsDuplicateBuffer();
-        if (!needsDup) {
+        if (!mapped->getBufferInfo().isHostAccessible()) {
           KT_WARN("Pass '{}': Mapped buffer '{}' is not host accessible. Mapped buffers should be host accessible.", pass.getName(),
                   mapped->getName());
         }
@@ -632,13 +632,47 @@ namespace kt {
           imageHistory.push_back(true);
 
           if (res.imageUsage.has(rhi::ImageUsage::RenderTarget)) {
-            cmd.transitionImage(images.back(), rhi::ImageLayout::Undefined, rhi::ImageLayout::RenderTarget);
+            cmd.barrier({
+                .image = images.back(),
+                .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+                .srcAccess = rhi::AccessFlags::None,
+                .dstStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+                .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+                .oldLayout = rhi::ImageLayout::Undefined,
+                .newLayout = rhi::ImageLayout::RenderTarget,
+                .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+            });
             cmd.clearColorImage(images.back(), {0, 0, 0, 1});
-            cmd.transitionImage(images.back(), rhi::ImageLayout::RenderTarget, rhi::ImageLayout::Undefined);
+            cmd.barrier({
+                .image = images.back(),
+                .srcStage = rhi::PipelineStageFlags::ColorAttachmentOutput,
+                .srcAccess = rhi::AccessFlags::ColorAttachmentWrite,
+                .dstStage = rhi::PipelineStageFlags::FragmentShader | rhi::PipelineStageFlags::ComputeShader,
+                .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+                .oldLayout = rhi::ImageLayout::RenderTarget,
+                .newLayout = rhi::ImageLayout::ShaderReadOnly,
+            });
           } else if (res.imageUsage.has(rhi::ImageUsage::DepthStencil)) {
-            cmd.transitionImage(images.back(), rhi::ImageLayout::Undefined, rhi::ImageLayout::DepthStencilTarget);
+            cmd.barrier({
+                .image = images.back(),
+                .srcStage = rhi::PipelineStageFlags::TopOfPipe,
+                .srcAccess = rhi::AccessFlags::None,
+                .dstStage = rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests,
+                .dstAccess = rhi::AccessFlags::DepthStencilAttachmentWrite,
+                .oldLayout = rhi::ImageLayout::Undefined,
+                .newLayout = rhi::ImageLayout::DepthStencilTarget,
+                .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
+            });
             cmd.clearDepthStencilImage(images.back(), 1.0f, 0);
-            cmd.transitionImage(images.back(), rhi::ImageLayout::DepthStencilTarget, rhi::ImageLayout::Undefined);
+            cmd.barrier({
+                .image = images.back(),
+                .srcStage = rhi::PipelineStageFlags::EarlyFragmentTests | rhi::PipelineStageFlags::LateFragmentTests,
+                .srcAccess = rhi::AccessFlags::DepthStencilAttachmentWrite,
+                .dstStage = rhi::PipelineStageFlags::FragmentShader | rhi::PipelineStageFlags::ComputeShader,
+                .dstAccess = rhi::AccessFlags::ShaderSampledRead,
+                .oldLayout = rhi::ImageLayout::DepthStencilTarget,
+                .newLayout = rhi::ImageLayout::ShaderReadOnly,
+            });
           }
         } else {
           imageHistory.push_back(false);

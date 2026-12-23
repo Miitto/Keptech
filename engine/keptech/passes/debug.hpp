@@ -2,7 +2,6 @@
 
 #include "keptech/graph/passInterface.hpp"
 #include "keptech/rhi/pipeline.hpp"
-#include "keptech/std/vec.hpp"
 #include <string>
 
 namespace kt {
@@ -13,12 +12,14 @@ namespace kt {
 
     void execute(RenderGraph& graph, rhi::CommandBuffer& cmdBuf, const rhi::DescriptorSet&, glm::uvec2 framebufferSize) final;
 
+    bool hasDebugUi() const final { return true; }
+    void debugUi(RenderGraph&) final;
+
     void addToGraph(RenderGraph& graph);
 
   private:
-    Vec<size_t> renderTargets;
     size_t debugImageIndex = 0;
-    size_t debugView = 0;
+    size_t debugViewIndex = 0;
     std::string backbufferSource;
 
     rhi::Pipeline debugPipeline{};

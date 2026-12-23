@@ -259,13 +259,21 @@ namespace kt::rhi {
     SAMPLER_DESCRIPTOR_SIZE = m.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
     CBV_SRV_UAV_DESCRIPTOR_SIZE = m.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
-    D3D12_FEATURE_DATA_ROOT_SIGNATURE featureData{
+    D3D12_FEATURE_DATA_ROOT_SIGNATURE rootSigData{
         .HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_1,
     };
-    if (FAILED(m.device->CheckFeatureSupport(D3D12_FEATURE_ROOT_SIGNATURE, &featureData, sizeof(featureData)))) {
-      featureData.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_0;
+    if (FAILED(m.device->CheckFeatureSupport(D3D12_FEATURE_ROOT_SIGNATURE, &rootSigData, sizeof(rootSigData)))) {
+      rootSigData.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_0;
     }
-    ROOT_SIGNATURE_VERSION = featureData.HighestVersion;
+    ROOT_SIGNATURE_VERSION = rootSigData.HighestVersion;
+
+    D3D12_FEATURE_DATA_D3D12_OPTIONS12 options12{};
+    bool enhancedBarriers = false;
+    if (SUCCEEDED(m.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &options12, sizeof(options12)))) {
+      enhancedBarriers = options12.EnhancedBarriersSupported;
+    }
+
+    DX_REQUIRE(enhancedBarriers, "Enhanced barriers are not supported on this device. This is required for the RHI to function correctly.");
 
     return {};
   }
