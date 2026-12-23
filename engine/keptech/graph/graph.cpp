@@ -39,7 +39,7 @@ namespace kt {
 
     {
       KT_PROFILE_SCOPE("RenderGraph::prepare");
-      for (auto& pass : passes) {
+      for (auto& pass : activePasses()) {
         pass->prepare();
       }
     }
