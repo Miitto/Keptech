@@ -5,8 +5,7 @@
 namespace kt {
   class StbImageFile : public ImageFile {
   public:
-    static Result<StbImageFile, ImageFileLoadError, ImageFileLoadError::None> fromFile(std::string name, const std::string& path,
-                                                                                       int desiredChannels = 0);
+    static Result<StbImageFile, ImageFileLoadError> fromFile(std::string name, const std::string& path, int desiredChannels = 0);
 
     uint32_t getLayerCount() const override;
     void* getLayerData(uint32_t layer) const override;

@@ -7,9 +7,8 @@
 #include "keptech/rhi/loadStoreOps.hpp"
 #include "keptech/rhi/pipelineStageFlags.hpp"
 #include <array>
+#include <optional>
 #include <span>
-#include <variant>
-#include <vector>
 
 namespace kt {
   struct Viewport;

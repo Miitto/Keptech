@@ -1,3 +1,4 @@
+#include "dx/dx-logger.hpp"
 #include "rhi.hpp"
 
 #include "keptech/rhi/pipelineBuilder.hpp"
@@ -9,7 +10,7 @@
 #include "shaders/keptech/rhi/preFilterEnvMap.hpp"
 
 namespace kt::rhi {
-  std::expected<void, std::string> RHI::initPipelines() {
+  Result<void, RhiInitError> RHI::initPipelines() {
     {
       PipelineBuilder builder{};
 
@@ -17,7 +18,8 @@ namespace kt::rhi {
 
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create cube from equirectangular pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create cube from equirectangular pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.cubeFromEquirectangularPipeline = std::move(pipelineRes.value());
@@ -32,7 +34,8 @@ namespace kt::rhi {
 
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create convolute irradiance pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create convolute irradiance pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.convoluteIrradiancePipeline = std::move(pipelineRes.value());
@@ -46,7 +49,8 @@ namespace kt::rhi {
           .setName("KT Pre-Filter Environment Map");
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create pre-filter environment map pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create pre-filter environment map pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.preFilterPipeline = std::move(pipelineRes.value());
@@ -58,7 +62,8 @@ namespace kt::rhi {
       builder.setShader(::shaders::kt::generateMips).setName("KT Generate Mips");
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create generate mips pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create generate mips pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.genMipsPipelines = std::move(pipelineRes.value());
@@ -70,7 +75,8 @@ namespace kt::rhi {
       builder.setShader(::shaders::kt::compressToBC6HUF).setName("KT Compress to BC6H UFloat");
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create compress to BC6H UFloat pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create compress to BC6H UFloat pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.compressBC6HUFloatPipeline = std::move(pipelineRes.value());
@@ -82,7 +88,8 @@ namespace kt::rhi {
       builder.setShader(::shaders::kt::compressToBC6HUFCube).setName("KT Compress to BC6H UFloat Cube");
       auto pipelineRes = builder.build();
       if (!pipelineRes) {
-        return std::unexpected(fmt::format("Failed to create compress to BC6H UFloat Cube pipeline: {}", pipelineRes.error()));
+        DX_VERROR("Failed to create compress to BC6H UFloat Cube pipeline: {}", pipelineRes.error());
+        return kt::Err(RhiInitError::PipelineCreationFailed);
       }
 
       m.compressBC6HUFloatCubePipeline = std::move(pipelineRes.value());

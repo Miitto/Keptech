@@ -1,9 +1,9 @@
 
-#include "keptech/core/result.hpp"
+#include "keptech/rhi/imageCreateError.hpp"
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "keptech/rhi/imageFormat.hpp"
-#include "keptech/rhi/result.hpp"
 #include "keptech/rhi/textureHandle.hpp"
+#include "keptech/std/result.hpp"
 
 #ifndef KT_DISABLE_STATS
 #include "keptech/std/slotmap.hpp"
@@ -39,8 +39,8 @@ namespace kt::rhi {
 
     operator ImageRef(this const Image& self);
 
-    static Result<Image, RawRhiResult, RawRhiResultOk> create(const ImageCreateInfo& info);
-    kt::Result<Image, RawRhiResult, RawRhiResultOk> resize(this const Image& self, const glm::uvec3& newExtent);
+    static Result<Image, ImageCreateError> create(const ImageCreateInfo& info);
+    kt::Result<Image, ImageCreateError> resize(this const Image& self, const glm::uvec3& newExtent);
 
     ImageBase() = default;
     ImageBase(const ImageBase&) = delete;

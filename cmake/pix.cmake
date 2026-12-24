@@ -83,7 +83,7 @@ function(init_pix_target_nuget target_name pkg_id pkg_version pkg_hash)
     )
     FetchContent_MakeAvailable(${content})
 
-    target_include_directories(${target_name} INTERFACE "${${content}_SOURCE_DIR}/include")
+    target_include_directories(${target_name} SYSTEM INTERFACE "${${content}_SOURCE_DIR}/include")
 
     set(bin_path "${${content}_SOURCE_DIR}/bin/${TARGET_ARCH}")
     set(PIX_BIN_PATH ${bin_path} CACHE PATH "Path to PIX binaries")

@@ -1,12 +1,14 @@
 #include "keptech/stbCubeImageFile.hpp"
+#include "keptech/core/kt-logger.hpp"
 
 #include <filesystem>
 #include <stb/image.h>
 
 namespace kt {
-  Result<StbCubeImageFile, ImageFileLoadError, ImageFileLoadError::None>
-  StbCubeImageFile::fromFile(std::string name, const std::string& posX, const std::string& negX, const std::string& posY,
-                             const std::string& negY, const std::string& posZ, const std::string& negZ, int desiredChannels) {
+  Result<StbCubeImageFile, ImageFileLoadError> StbCubeImageFile::fromFile(std::string name, const std::string& posX,
+                                                                          const std::string& negX, const std::string& posY,
+                                                                          const std::string& negY, const std::string& posZ,
+                                                                          const std::string& negZ, int desiredChannels) {
     if (!std::filesystem::exists(posX)) {
       KT_ERROR("+X file does not exist: {}", posX);
       return ImageFileLoadError::FileNotFound;

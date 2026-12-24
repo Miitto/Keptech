@@ -32,6 +32,8 @@ namespace kt::rhi {
     Buffer(const BufferCreateInfo& info, Allocation allocation, ID3D12Resource* resource)
         : BufferBase(info), allocation(std::move(allocation)), resource(resource) {}
 
+    static BufferCreateError dxGetError(HRESULT hr);
+
   private:
     Buffer(std::string name, size_t size, Bitflag<BufferUsage> usage, BufferType type, Allocation allocation);
 

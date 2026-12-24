@@ -24,7 +24,7 @@ namespace kt::rhi {
 
   bool BufferBase::isValid(this const Buffer& self) { return self.allocation && self.allocation->GetResource() != nullptr; }
 
-  kt::Result<Buffer, RawRhiResult, RawRhiResultOk> BufferBase::create(const BufferCreateInfo& info) {
+  kt::Result<Buffer, BufferCreateError> BufferBase::create(const BufferCreateInfo& info) {
     DX_ASSERT(info.getSize() > 0, "Buffer {}: size must be greater than 0", info.getName());
     D3D12_RESOURCE_DESC1 desc{
         .Dimension = D3D12_RESOURCE_DIMENSION_BUFFER,
@@ -61,11 +61,18 @@ namespace kt::rhi {
     }
 
     D3D12MA::Allocation* allocation = nullptr;
-    DX_REQUIRE(SUCCEEDED(RHI::get().dxGetAllocator()->CreateResource3(&allocDesc, &desc, D3D12_BARRIER_LAYOUT_UNDEFINED, nullptr, 0,
-                                                                      nullptr, &allocation, IID_NULL, NULL)),
-               "Failed to create buffer resource");
+    auto hr = RHI::get().dxGetAllocator()->CreateResource3(&allocDesc, &desc, D3D12_BARRIER_LAYOUT_UNDEFINED, nullptr, 0, nullptr,
+                                                           &allocation, IID_NULL, NULL);
+    if (FAILED(hr)) {
+      auto e = Buffer::dxGetError(hr);
+      DX_VCRITICAL("Failed to create buffer resource: {}", e);
+      return kt::Err(e);
+    }
 
-    DX_REQUIRE(allocation != nullptr, "Failed to create buffer resource: allocation is null");
+    if (!allocation) {
+      DX_VCRITICAL("Failed to create buffer resource: allocation is null");
+      return kt::Err(BufferCreateError::AllocationFailed);
+    }
 
 #ifndef NDEBUG
     if (info.getName() != nullptr) {
@@ -92,7 +99,7 @@ namespace kt::rhi {
                   Allocation::unique(allocation));
   }
 
-  kt::Result<Buffer, RawRhiResult, RawRhiResultOk> BufferBase::reallocate(this const Buffer& self, size_t newSize) {
+  kt::Result<Buffer, BufferCreateError> BufferBase::reallocate(this const Buffer& self, size_t newSize) {
     return Buffer::create({newSize, self.getUsage(), self.getType(), self.getName().c_str()});
   }
 
@@ -158,4 +165,13 @@ namespace kt::rhi {
   ID3D12Resource* Buffer::operator->() const { return resource; }
 
   BufferBase::operator BufferRef(this const Buffer& self) { return BufferRef(self.name.c_str(), self.resource, self._size, self.mapPtr); }
+
+  BufferCreateError Buffer::dxGetError(HRESULT hr) {
+    switch (hr) {
+    case E_OUTOFMEMORY:
+      return BufferCreateError::OutOfMemory;
+    default:
+      return BufferCreateError::Unknown;
+    }
+  }
 } // namespace kt::rhi

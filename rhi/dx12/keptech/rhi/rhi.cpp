@@ -14,7 +14,6 @@
 #include "keptech/rhi/imgui.hpp"
 #include "pipelineBuilder.hpp"
 #include "shaders/keptech/rhi/blit.hpp"
-#include "shaders/keptech/rhi/generateMips.hpp"
 #include <d3d12.h>
 #include <iostream>
 #ifndef NDEBUG
@@ -59,12 +58,12 @@ namespace kt::rhi {
     self.waitCopyIdle();
   }
 
-  kt::Result<ImageRef, HRESULT, S_OK> RhiBase::createTexture(this RHI& self, const ImageCreateInfo& createInfo) {
+  kt::Result<ImageRef, ImageCreateError> RhiBase::createTexture(this RHI& self, const ImageCreateInfo& createInfo) {
     auto info = createInfo;
     info.addFlag(ImageCreateFlags::Texture);
     auto imageRes = Image::create(info);
-    if (imageRes.isError()) {
-      return imageRes.error();
+    if (!imageRes) {
+      return imageRes;
     }
 
     self.m.loadedTextures.push_back(std::move(imageRes.value()));
@@ -144,7 +143,13 @@ namespace kt::rhi {
 
     uint64_t fenceValue = self.m.fence.currentValue();
 
-    self.m.ongoingCopies.retain([fenceValue](const Members::OngoingCopy& copy) { return copy.cmd.fenceValue > fenceValue; });
+    for (auto& copy : self.m.ongoingCopies) {
+      if (copy.cmd.fenceValue <= fenceValue) {
+        copy.resources = {};
+      } else {
+        break;
+      }
+    }
   }
 
   void RhiBase::debugUi(this const RHI& self) {
@@ -397,7 +402,7 @@ namespace kt::rhi {
 
       DX_DEBUG("Shutting down RHI");
 
-      m.ongoingCopies.clear();
+      m.ongoingCopies = {};
 
       for (auto& frame : m.frames) {
         frame.buffersToDrop.clear();
@@ -435,8 +440,6 @@ namespace kt::rhi {
       m.copyFence.destroy();
       m.computeFence.destroy();
       m.fence.destroy();
-
-      m.copyCmdList.Reset();
 
       m.queues.graphics.Reset();
       m.queues.compute.Reset();
@@ -667,7 +670,7 @@ namespace kt::rhi {
           dsvDesc.Texture2D.MipSlice = mip;
           break;
         case ImageDim::e3D:
-          KT_ABORT("Depth stencil images cannot be 3D textures in DirectX 12");
+          DX_ABORT("Depth stencil images cannot be 3D textures in DirectX 12");
         case ImageDim::eCube:
           // Adds a descriptor for each mip for each face of the cubemap.
           dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2DARRAY;
@@ -845,6 +848,38 @@ namespace kt::rhi {
     return cmdBuffers;
   }
 
+  Vec<CommandBuffer> RhiBase::allocateCopyCommandBuffers(this RHI& self, uint32_t count) {
+    KT_PROFILE_FUNCTION
+    Vec<CommandBuffer> cmdBuffers;
+    cmdBuffers.reserve(count);
+
+    auto copyVal = self.m.copyFence.currentValue();
+    for (uint32_t i = 0; i < count; ++i) {
+      if (self.m.ongoingCopies.size() > 0 && self.m.ongoingCopies.front().cmd.fenceValue <= copyVal) {
+        auto& cpy = self.m.ongoingCopies.front();
+        auto& [alloc, cmd, _fenceVal] = cpy.cmd;
+        alloc->Reset();
+        cmd->Reset(alloc.Get(), nullptr);
+        cmdBuffers.emplace_back(std::move(alloc), std::move(cmd));
+        self.m.ongoingCopies.erase(self.m.ongoingCopies.begin());
+        continue;
+      }
+
+      ComPtr<ID3D12CommandAllocator> cmdAlloc;
+      DX_REQUIRE(SUCCEEDED(self.m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY, IID_PPV_ARGS(&cmdAlloc))),
+                 "Failed to create compute command allocator");
+
+      ComPtr<ID3D12GraphicsCommandList> cmdList;
+      DX_REQUIRE(
+          SUCCEEDED(self.m.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&cmdList))),
+          "Failed to create compute command list");
+      ComPtr<ID3D12GraphicsCommandList10> cmdList10;
+      DX_REQUIRE(SUCCEEDED(cmdList.As(&cmdList10)), "Failed to query ID3D12GraphicsCommandList10 interface");
+      cmdBuffers.emplace_back(std::move(cmdAlloc), std::move(cmdList10));
+    }
+    return cmdBuffers;
+  }
+
   void RhiBase::submitBufferToDrop(this RHI& self, Buffer&& buffer) {
     self.m.frames[self.m.frameIndex].buffersToDrop.emplace_back(std::move(buffer));
   }
@@ -885,9 +920,9 @@ namespace kt::rhi {
     return {info.SizeInBytes, info.Alignment};
   }
 
-  Result<std::vector<std::variant<Buffer, Image>>, RawRhiResult, RawRhiResultOk>
+  Result<std::vector<std::variant<Buffer, Image>>, std::variant<BufferCreateError, ImageCreateError>>
   RhiBase::createAliasedResources(this RHI& self, std::span<std::variant<BufferCreateInfo, ImageCreateInfo>> resourceInfos) {
-    KT_REQUIRE(self.m.allocator->GetD3D12Options().ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2,
+    DX_REQUIRE(self.m.allocator->GetD3D12Options().ResourceHeapTier >= D3D12_RESOURCE_HEAP_TIER_2,
                "Aliased resources require Resource Heap Tier 2 support");
 
     std::vector<D3D12_RESOURCE_DESC> bufDescs;
@@ -927,13 +962,13 @@ namespace kt::rhi {
 
     if (FAILED(hr)) {
       _com_error err(hr);
-      DX_ERROR("Failed to allocate memory for aliased resources: {}", err.ErrorMessage());
-      return hr;
+      DX_VERROR("Failed to allocate memory for aliased resources: {}", err.ErrorMessage());
+      return kt::Err(BufferCreateError::AllocationFailed);
     }
 
     if (allocation == nullptr || allocation->GetHeap() == nullptr) {
-      DX_ERROR("Failed to allocate memory for aliased resources: Allocation or heap is null");
-      return E_FAIL;
+      DX_VERROR("Failed to allocate memory for aliased resources: Allocation or heap is null");
+      return kt::Err(BufferCreateError::AllocationFailed);
     }
 
     Allocation alloc = Allocation::shared(allocation);
@@ -945,16 +980,16 @@ namespace kt::rhi {
     size_t imgIndex = 0;
     for (auto& info : resourceInfos) {
 
-      HRESULT h = std::visit(
+      Result<void, std::variant<BufferCreateError, ImageCreateError>> h = std::visit(
           overloaded{
-              [&](const BufferCreateInfo& bufferInfo) {
+              [&](const BufferCreateInfo& bufferInfo) -> Result<void, std::variant<BufferCreateError, ImageCreateError>> {
                 auto& resDesc = bufDescs[bufIndex++];
                 ID3D12Resource* resource = nullptr;
                 auto hr = self.m.allocator->CreateAliasingResource(allocation, bufferInfo.getOffset(), &resDesc,
                                                                    D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&resource));
                 if (FAILED(hr)) {
                   DX_ERROR("Failed to create aliased buffer resource (\"{}\"): {}", bufferInfo.getName(), _com_error(hr).ErrorMessage());
-                  return hr;
+                  return kt::Err(Buffer::dxGetError(hr));
                 }
 
 #ifndef NDEBUG
@@ -965,9 +1000,9 @@ namespace kt::rhi {
 
                 resources.emplace_back(Buffer{bufferInfo, alloc, resource});
 
-                return S_OK;
+                return {};
               },
-              [&](const ImageCreateInfo& imageInfo) {
+              [&](const ImageCreateInfo& imageInfo) -> Result<void, std::variant<BufferCreateError, ImageCreateError>> {
                 auto& resDesc = imgDescs[imgIndex++];
                 auto& formats = castableFormats[imgIndex - 1];
                 ID3D12Resource* resource = nullptr;
@@ -976,7 +1011,7 @@ namespace kt::rhi {
                                                                     formats.data(), IID_PPV_ARGS(&resource));
                 if (FAILED(hr)) {
                   DX_ERROR("Failed to create aliased image resource (\"{}\"): {}", imageInfo.getName(), _com_error(hr).ErrorMessage());
-                  return hr;
+                  return kt::Err(Image::dxGetError(hr));
                 }
 
 #ifndef NDEBUG
@@ -987,13 +1022,13 @@ namespace kt::rhi {
 
                 resources.emplace_back(Image{imageInfo, alloc, resource});
 
-                return S_OK;
+                return {};
               },
           },
           info);
 
-      if (FAILED(h)) {
-        return h;
+      if (!h) {
+        return h.error();
       }
     }
 

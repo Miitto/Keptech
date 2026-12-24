@@ -6,8 +6,8 @@
 
 namespace kt::rhi {
 
-  kt::Result<rhi::DescriptorHeap, RawRhiResult, RawRhiResultOk> rhi::DescriptorHeap::create(uint32_t capacity, DescriptorHeapType type,
-                                                                                            bool shaderVisible) {
+  kt::Result<rhi::DescriptorHeap, DescriptorHeapCreateError> rhi::DescriptorHeap::create(uint32_t capacity, DescriptorHeapType type,
+                                                                                         bool shaderVisible) {
     DX_ASSERT(capacity > 0, "Descriptor heap capacity must be greater than 0");
     switch (type) {
     case DescriptorHeapType::Dsv:
@@ -29,7 +29,12 @@ namespace kt::rhi {
     if (FAILED(hr)) {
       _com_error err(hr);
       DX_ERROR("Failed to create descriptor heap: {}", err.ErrorMessage());
-      return hr;
+      switch (hr) {
+      case E_OUTOFMEMORY:
+        return kt::Err(DescriptorHeapCreateError::OutOfMemory);
+      default:
+        return kt::Err(DescriptorHeapCreateError::Unknown);
+      }
     }
 
     return DescriptorHeap(heap, 0, capacity);

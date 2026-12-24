@@ -1,11 +1,11 @@
 #include "keptech/stbImageFile.hpp"
+#include "keptech/core/kt-logger.hpp"
 
 #include <filesystem>
 #include <stb/image.h>
 
 namespace kt {
-  Result<StbImageFile, ImageFileLoadError, ImageFileLoadError::None> StbImageFile::fromFile(std::string name, const std::string& path,
-                                                                                            int desiredChannels) {
+  Result<StbImageFile, ImageFileLoadError> StbImageFile::fromFile(std::string name, const std::string& path, int desiredChannels) {
     if (!std::filesystem::exists(path)) {
       return ImageFileLoadError::FileNotFound;
     }

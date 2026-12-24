@@ -1,10 +1,10 @@
 #pragma once
 
-#include "keptech/core/result.hpp"
+#include "keptech/rhi/bufferCreateError.hpp"
 #include "keptech/rhi/bufferCreateInfo.hpp"
 #include "keptech/rhi/bufferTypes.hpp"
 #include "keptech/rhi/bufferUsage.hpp"
-#include "keptech/rhi/result.hpp"
+#include "keptech/std/result.hpp"
 
 namespace kt::rhi {
   class BufferRef;
@@ -22,7 +22,7 @@ namespace kt::rhi {
     BufferBase& operator=(BufferBase&&) = default;
     ~BufferBase() = default;
 
-    static kt::Result<Buffer, RawRhiResult, RawRhiResultOk> create(const BufferCreateInfo& info);
+    static kt::Result<Buffer, BufferCreateError> create(const BufferCreateInfo& info);
 
     const std::string& getName() const;
     BufferType getType() const;
@@ -47,7 +47,7 @@ namespace kt::rhi {
     /// @note Data is not copied from the old buffer to the new buffer. The caller is responsible for copying any necessary data after the
     /// reallocation.
     /// @note The old buffer may need to be submitted to the RHI for destruction next frame, as it may still be in use by the GPU.
-    kt::Result<Buffer, RawRhiResult, RawRhiResultOk> reallocate(this const Buffer& self, size_t newSize);
+    kt::Result<Buffer, BufferCreateError> reallocate(this const Buffer& self, size_t newSize);
 
     operator BufferRef(this const Buffer& self);
 

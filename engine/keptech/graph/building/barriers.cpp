@@ -1,4 +1,5 @@
 #include "builder.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include <ranges>
 

@@ -1,16 +1,16 @@
 #pragma once
 
-#include "keptech/core/result.hpp"
 #include "keptech/rhi/imageCreateInfo.hpp"
 #include "keptech/rhi/imageFormat.hpp"
+#include "keptech/std/result.hpp"
 #include <spdlog/fmt/bundled/format.h>
 #include <string>
 #include <string_view>
 
+
 namespace kt {
 
   enum class ImageFileLoadError : uint8_t {
-    None,
     FileNotFound,
     InvalidFormat,
     LoadError,
@@ -18,11 +18,11 @@ namespace kt {
 
   class ImageFile {
   public:
-    static Result<std::unique_ptr<ImageFile>, ImageFileLoadError, ImageFileLoadError::None> fromFile(std::string name,
-                                                                                                     const std::string& path);
-    static Result<std::unique_ptr<ImageFile>, ImageFileLoadError, ImageFileLoadError::None>
-    cubeFromFile(std::string name, const std::string_view& posX, const std::string_view& negX, const std::string_view& posY,
-                 const std::string_view& negY, const std::string_view& posZ, const std::string_view& negZ);
+    static Result<std::unique_ptr<ImageFile>, ImageFileLoadError> fromFile(std::string name, const std::string& path);
+    static Result<std::unique_ptr<ImageFile>, ImageFileLoadError> cubeFromFile(std::string name, const std::string_view& posX,
+                                                                               const std::string_view& negX, const std::string_view& posY,
+                                                                               const std::string_view& negY, const std::string_view& posZ,
+                                                                               const std::string_view& negZ);
 
     [[nodiscard]] const std::string& getName() const { return name; }
     ImageFile& setName(std::string newName) {

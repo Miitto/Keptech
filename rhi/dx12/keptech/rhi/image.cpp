@@ -39,7 +39,7 @@ namespace kt::rhi {
     return self.allocation->GetSize();
   }
 
-  kt::Result<Image, HRESULT, 0> ImageBase::create(const ImageCreateInfo& info) {
+  kt::Result<Image, ImageCreateError> ImageBase::create(const ImageCreateInfo& info) {
     DX_ASSERT(info.getExtent().x > 0 && info.getExtent().y > 0 && info.getExtent().z > 0, "Image extent must be greater than 0");
     DX_ASSERT(info.getUsage().intersect(kt::rhi::ImageUsage::RenderTarget | kt::rhi::ImageUsage::DepthStencil) !=
                   (kt::rhi::ImageUsage::RenderTarget | kt::rhi::ImageUsage::DepthStencil),
@@ -56,12 +56,22 @@ namespace kt::rhi {
     auto castableFormats = Image::dxGetCastableFormats(desc.Format, info.getUsage());
 
     D3D12MA::Allocation* allocation = nullptr;
-    DX_REQUIRE(SUCCEEDED(RHI::get().dxGetAllocator()->CreateResource3(&allocDesc, &desc, D3D12_BARRIER_LAYOUT_COMMON, nullptr,
-                                                                      static_cast<UINT>(castableFormats.size()), castableFormats.data(),
-                                                                      &allocation, IID_NULL, NULL)),
-               "Failed to create image resource");
+    auto hr = RHI::get().dxGetAllocator()->CreateResource3(&allocDesc, &desc, D3D12_BARRIER_LAYOUT_COMMON, nullptr,
+                                                           static_cast<UINT>(castableFormats.size()), castableFormats.data(), &allocation,
+                                                           IID_NULL, NULL);
 
-               auto name = info.getName() == nullptr ? "Unnamed Image" : info.getName();
+    if (FAILED(hr)) {
+      auto e = Image::dxGetError(hr);
+      DX_VERROR("Failed to create image resource: {}", e);
+      return kt::Err(e);
+    }
+
+    if (!allocation) {
+      DX_VCRITICAL("Failed to create image resource: allocation is null");
+      return kt::Err(ImageCreateError::AllocationFailed);
+    }
+
+    auto name = info.getName() == nullptr ? "Unnamed Image" : info.getName();
 
     Image i(std::move(name), info.getImageDim(), info.getFormat(), info.getExtent(), info.getUsage(), mips, info.getArrayLayers(),
             info.getFlags(), Allocation::unique(allocation));
@@ -94,9 +104,9 @@ namespace kt::rhi {
     return std::move(i);
   }
 
-  kt::Result<Image, HRESULT, S_OK> ImageBase::resize(this const Image& self, const glm::uvec3& newExtent) {
+  kt::Result<Image, ImageCreateError> ImageBase::resize(this const Image& self, const glm::uvec3& newExtent) {
     if (!self.allocation) {
-      return {E_FAIL};
+      return {ImageCreateError::AllocationFailed};
     }
 
     auto i = ImageBase::create({self._dim, self._format, newExtent, self.usage, self._mips, self._layers, self.name.c_str()});
@@ -485,6 +495,15 @@ namespace kt::rhi {
       return false;
     default:
       return true;
+    }
+  }
+
+  ImageCreateError Image::dxGetError(HRESULT hr) {
+    switch (hr) {
+    case E_OUTOFMEMORY:
+      return ImageCreateError::OutOfMemory;
+    default:
+      return ImageCreateError::Unknown;
     }
   }
 } // namespace kt::rhi

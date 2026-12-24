@@ -1,6 +1,7 @@
 #include "graph.hpp"
 #include "building/builder.hpp"
 #include "keptech/components/transform.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/core/version.h"
 #include "keptech/rhi/bufferCreateInfo.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -11,6 +12,7 @@
 #include "keptech/scene.hpp"
 #include "passInterface.hpp"
 #include <imgui/imgui.h>
+#include <string>
 #include <vector>
 
 #ifndef NDEBUG
@@ -181,6 +183,16 @@ namespace kt {
     auto camera = Scene::active().getActiveCamera();
     static bool showAliasGraph = false;
 
+    auto formatSize = [](size_t size) -> std::string {
+      if (size > 1024ull * 1024ull * 1024ull) {
+        return fmt::format("{:.2f} GB", static_cast<double>(size) / (1024.0 * 1024.0 * 1024.0));
+      } else if ((size) > 1024ull * 1024ull) {
+        return fmt::format("{:.2f} MB", static_cast<double>(size) / (1024.0 * 1024.0));
+      } else {
+        return fmt::format("{:.2f} KB", static_cast<double>(size) / (1024.0));
+      }
+    };
+
     if (ImGui::Begin("Debug View")) {
 #ifndef NDEBUG
       if (settings.flags.has(kt::RenderGraphSettingsFlags::DontAliasResources))
@@ -236,23 +248,10 @@ namespace kt {
         ImGui::Text("Render Passes: %llu", stats.renderPasses);
         ImGui::NewLine();
 
-#define KB(x) (static_cast<double>(x) / 1024.0)
-#define MB(x) (static_cast<double>(x) / (1024.0 * 1024.0))
-#define GB(x) (static_cast<double>(x) / (1024.0 * 1024.0 * 1024.0))
-
-#define FORMAT_MEM(_TEXT, _NUM, _MEM)                                                                                                      \
-  if ((_MEM) > 1024ull * 1024ull * 1024ull) {                                                                                              \
-    ImGui::Text(_TEXT ": %llu (%.2f GB)", _NUM, static_cast<double>(_MEM) / (1024.0 * 1024.0 * 1024.0));                                   \
-  } else if ((_MEM) > 1024ull * 1024ull) {                                                                                                 \
-    ImGui::Text(_TEXT ": %llu (%.2f MB)", _NUM, static_cast<double>(_MEM) / (1024.0 * 1024.0));                                            \
-  } else {                                                                                                                                 \
-    ImGui::Text(_TEXT ": %llu (%.2f KB)", _NUM, static_cast<double>(_MEM) / (1024.0));                                                     \
-  }
-
-        FORMAT_MEM("User Buffers", stats.userBufferCount, stats.userBufferMemUsage);
-        FORMAT_MEM("User Images", stats.userImageCount, stats.userImageMemUsage);
-        FORMAT_MEM("Engine Buffers", stats.engineBufferCount, stats.engineBufferMemUsage);
-        FORMAT_MEM("Engine Images", stats.engineImageCount, stats.engineImageMemUsage);
+        ImGui::Text("User Buffers: %llu (%s)", stats.userBufferCount, formatSize(stats.userBufferMemUsage).c_str());
+        ImGui::Text("User Images: %llu (%s)", stats.userImageCount, formatSize(stats.userImageMemUsage).c_str());
+        ImGui::Text("Engine Buffers: %llu (%s)", stats.engineBufferCount, formatSize(stats.engineBufferMemUsage).c_str());
+        ImGui::Text("Engine Images: %llu (%s)", stats.engineImageCount, formatSize(stats.engineImageMemUsage).c_str());
 
         static bool showTextures = false;
         ImGui::Checkbox("Show Textures", &showTextures);
@@ -263,23 +262,11 @@ namespace kt {
           for (const auto& img : rhi.getTextures()) {
             size_t size = img.getSizeInBytes();
             total += size;
-            if (size > 1024ull * 1024ull * 1024ull) {
-              ImGui::Text("%s: %.2f GB", img.getName().c_str(), static_cast<double>(size) / (1024.0 * 1024.0 * 1024.0));
-            } else if ((size) > 1024ull * 1024ull) {
-              ImGui::Text("%s: %.2f MB", img.getName().c_str(), static_cast<double>(size) / (1024.0 * 1024.0));
-            } else {
-              ImGui::Text("%s: %.2f KB", img.getName().c_str(), static_cast<double>(size) / (1024.0));
-            }
+            ImGui::Text("%s: %s", img.getName().c_str(), formatSize(size).c_str());
           }
 
           ImGui::SeparatorText("Total Texture Memory");
-          if (total > 1024ull * 1024ull * 1024ull) {
-            ImGui::Text("Total Texture Memory: %.2f GB", static_cast<double>(total) / (1024.0 * 1024.0 * 1024.0));
-          } else if ((total) > 1024ull * 1024ull) {
-            ImGui::Text("Total Texture Memory: %.2f MB", static_cast<double>(total) / (1024.0 * 1024.0));
-          } else {
-            ImGui::Text("Total Texture Memory: %.2f KB", static_cast<double>(total) / (1024.0));
-          }
+          ImGui::Text("Total Texture Memory: %s", formatSize(total).c_str());
         }
 #endif
         ImGui::EndTabItem();
@@ -427,6 +414,15 @@ namespace kt {
           ImVec2 rectMax(passCoords[item.lifetimeEnd].end, yPosEnd);
 
           drawList.AddRectFilled(rectMin, rectMax, getResourceColor(item.name));
+
+          if (ImGui::IsMouseHoveringRect(rectMin, rectMax)) {
+            ImGui::BeginTooltip();
+            ImGui::TextUnformatted(item.combinedName.c_str());
+            ImGui::Text("Offset: %s", formatSize(item.offset).c_str());
+            ImGui::Text("Size: %s", formatSize(item.size).c_str());
+            ImGui::Text("Lifetime: Pass %zu to Pass %zu", item.lifetimeStart, item.lifetimeEnd);
+            ImGui::EndTooltip();
+          }
         }
 
         for (size_t passIndex = 0; passIndex < activePassCount; ++passIndex) {

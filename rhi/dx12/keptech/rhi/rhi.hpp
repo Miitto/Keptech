@@ -16,7 +16,6 @@
 #include "keptech/std/vec.hpp"
 #include <D3D12MemAlloc.h>
 #include <array>
-#include <expected>
 
 #ifdef min
 #undef min
@@ -85,8 +84,6 @@ namespace kt::rhi {
     Fence fence{};
     Fence computeFence{};
     Fence copyFence{};
-
-    ComPtr<ID3D12GraphicsCommandList10> copyCmdList{};
 
     DxImGui imGui{};
 
@@ -173,17 +170,16 @@ namespace kt::rhi {
     ~RHI() = default;
 
   private:
-    std::expected<void, std::string> initInternal(const RendererCreateInfo& createInfo, const Window& window);
-    std::expected<void, std::string> getAdapter(const RendererCreateInfo& createInfo, const ComPtr<IDXGIFactory4>& dxgiFactory);
-    std::expected<void, std::string> initDevice(const RendererCreateInfo& createInfo);
-    std::expected<void, std::string> initSwapchain(const RendererCreateInfo& createInfo, const Window& window,
-                                                   const ComPtr<IDXGIFactory4>& dxgiFactory);
-    std::expected<void, std::string> initCommandLists();
-    std::expected<void, std::string> updateBackbufferDescriptors();
-    std::expected<void, std::string> initImGui();
-    std::expected<void, std::string> initDescriptorHeaps();
-    std::expected<void, std::string> initSamplers();
-    std::expected<void, std::string> initPipelines();
+    Result<void, RhiInitError> initInternal(const RendererCreateInfo& createInfo, const Window& window);
+    Result<void, RhiInitError> getAdapter(const RendererCreateInfo& createInfo, const ComPtr<IDXGIFactory4>& dxgiFactory);
+    Result<void, RhiInitError> initDevice(const RendererCreateInfo& createInfo);
+    Result<void, RhiInitError> initSwapchain(const RendererCreateInfo& createInfo, const Window& window,
+                                             const ComPtr<IDXGIFactory4>& dxgiFactory);
+    Result<void, RhiInitError> updateBackbufferDescriptors();
+    Result<void, RhiInitError> initImGui();
+    Result<void, RhiInitError> initDescriptorHeaps();
+    void initSamplers();
+    Result<void, RhiInitError> initPipelines();
     void populateGpuInfo();
 
     Members m;

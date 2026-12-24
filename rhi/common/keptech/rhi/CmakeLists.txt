@@ -5,11 +5,17 @@ target_sources(Keptech_RHI
     BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
   PRIVATE
     accessFlags.cpp
+    bufferCreateError.cpp
     bufferUsage.cpp
+    descriptorHeapCreateError.cpp
+    descriptorTypes.cpp
+    gpuVendor.cpp
+    imageCreateError.cpp
     imageFormat.cpp
     imageLayout.cpp
     imageUsage.cpp
     imgui.cpp
+    rhiInitError.cpp
     pipelineBuilder.cpp
     pipelineStageFlags.cpp
     interface/buffer_base.cpp

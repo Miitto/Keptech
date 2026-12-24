@@ -12,6 +12,7 @@
 #include "keptech/shaders/resources.hpp"
 #include "pipeline.hpp"
 #include "rhi.hpp"
+#include <comdef.h>
 #include <ranges>
 #include <vector>
 #include <wrl.h>
@@ -52,6 +53,7 @@ namespace kt::rhi {
         DX_ABORT("Unsupported data type for DXGI format conversion: {}", static_cast<uint32_t>(type));
       }
     }
+
   } // namespace
 
   std::expected<Pipeline, std::string> PipelineBuilder::build() {
@@ -261,7 +263,7 @@ namespace kt::rhi {
 
     DX_MAKE(RHI::get().dxGetDevice()->CreateRootSignature(0, rootSignatureBlob->GetBufferPointer(), rootSignatureBlob->GetBufferSize(),
                                                           IID_PPV_ARGS(&pipeline.rootSignature)),
-            "Failed to create root signature");
+            { return std::unexpected("Failed to create root signature"); });
 
     D3D12_RT_FORMAT_ARRAY rtvFormats{};
     rtvFormats.NumRenderTargets = static_cast<UINT>(colorAttachmentFormats.size());
@@ -323,7 +325,7 @@ namespace kt::rhi {
       .pPipelineStateSubobjectStream = (_PTR),                                                                                             \
   };                                                                                                                                       \
   DX_MAKE(RHI::get().dxGetDevice()->CreatePipelineState(&psoDesc, IID_PPV_ARGS(&pipeline.pipelineState)),                                  \
-          "Failed to create pipeline state");
+          return std::unexpected("Failed to create pipeline state"););
 
     constexpr uint8_t vertFragmentMask = (Bitflag(ShaderStages::Vertex) | ShaderStages::Fragment).as_underlying();
     constexpr uint8_t vertGeomFragmentMask =

@@ -1,6 +1,7 @@
 #include "fxaa.hpp"
 
 #include "graph/graph.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"

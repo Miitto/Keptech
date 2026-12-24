@@ -152,12 +152,18 @@ namespace kt {
       auto passStack = cullPasses();
 
       deduplicateResources();
+      combineResources();
+
+      for (auto& [id, names] : combinedPhysicalResourceNames) {
+        auto it = std::unique(names.begin(), names.end());
+        names.erase(it, names.end());
+      }
+
       buildRequirements();
 
       reorderPasses(passStack);
     }
 
-    combineResources();
     aliasResources();
 
     buildBarriers();

@@ -248,6 +248,7 @@ namespace kt {
 #ifndef NDEBUG
     struct AliasItem {
       std::string name;
+      std::string combinedName;
       size_t lifetimeStart;
       size_t lifetimeEnd;
       size_t offset;

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "keptech/core/result.hpp"
-#include "keptech/rhi/result.hpp"
+#include "keptech/rhi/descriptorHeapCreateError.hpp"
+#include "keptech/std/result.hpp"
 #include "keptech/std/vec.hpp"
 #include <d3d12.h>
 #include <d3dx12.h>
@@ -24,8 +24,8 @@ namespace kt::rhi {
     DescriptorHeap() : heap(nullptr), count(0), capacity(0) {}
     DescriptorHeap(ID3D12DescriptorHeap* heap, uint32_t count, uint32_t capacity) : heap(heap), count(count), capacity(capacity) {}
 
-    static kt::Result<DescriptorHeap, RawRhiResult, RawRhiResultOk> create(uint32_t capacity, DescriptorHeapType type,
-                                                                           bool shaderVisible = true);
+    static kt::Result<DescriptorHeap, DescriptorHeapCreateError> create(uint32_t capacity, DescriptorHeapType type,
+                                                                        bool shaderVisible = true);
 
     ID3D12DescriptorHeap* const& getHeap() const { return heap; }
     uint32_t getCount() const { return count; }

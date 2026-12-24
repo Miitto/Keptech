@@ -1,4 +1,5 @@
 #include "builder.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/maths/maths.hpp"
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -6,6 +7,8 @@
 #include "keptech/rhi/rhi.hpp"
 #include <comdef.h>
 #include <ranges>
+#include <spdlog/fmt/bundled/base.h>
+#include <spdlog/fmt/bundled/format.h>
 
 namespace kt {
   void RenderGraphBuilder::deduplicateResources() {
@@ -21,7 +24,11 @@ namespace kt {
       return history;
     };
 
-    auto postBufferId = [&](bool needsDuplicate) {
+    auto postBufferId = [&](bool needsDuplicate, bool persistent) {
+      if (persistent) {
+        physicalResourceInfos.back().lifetime.blocked = true;
+      }
+
       if (needsDuplicate) {
         physicalResourceInfos.back().lifetime.blocked = true;
         for (size_t i = 0; i < (MAX_FRAMES_IN_FLIGHT - 1); ++i) {
@@ -48,7 +55,7 @@ namespace kt {
         physicalResourceInfos[id + i].queues |= queues;
         physicalResourceInfos[id + i].bufferInfo.usage |= usage;
 
-        physicalResourceInfos[id + i].lifetime.blocked |= needsDup;
+        physicalResourceInfos[id + i].lifetime.blocked |= needsDup || info.persistent;
       }
     };
 #pragma endregion
@@ -130,11 +137,13 @@ namespace kt {
         if (!input.buffer->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*input.buffer));
           input.buffer->setPhysicalId(physId++);
-          postBufferId(needsDup);
+          postBufferId(needsDup, input.buffer->getBufferInfo().persistent);
         } else {
           updateBuffer(input.buffer->getPhysicalId(), input.buffer->getUsedQueues(), input.buffer->getBufferUsage(),
                        input.buffer->getBufferInfo());
         }
+
+        physicalResourceInfos[input.buffer->getPhysicalId()].lifetime.readFrom(pass.getIndex());
 
         if (input.buffer->getBufferInfo().stride > 0)
           physicalResourceInfos[input.buffer->getPhysicalId()].bufferInfo.stride = input.buffer->getBufferInfo().stride;
@@ -226,7 +235,7 @@ namespace kt {
         if (!input.getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(input));
           input.setPhysicalId(physId++);
-          postBufferId(needsDup);
+          postBufferId(needsDup, input.getBufferInfo().persistent);
         } else {
           updateBuffer(input.getPhysicalId(), input.getUsedQueues(), input.getBufferUsage(), input.getBufferInfo());
         }
@@ -287,7 +296,7 @@ namespace kt {
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
           output->setPhysicalId(physId++);
-          postBufferId(needsDup);
+          postBufferId(needsDup, output->getBufferInfo().persistent);
         } else {
           updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
@@ -305,7 +314,7 @@ namespace kt {
         if (!mapped->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*mapped));
           mapped->setPhysicalId(physId++);
-          postBufferId(needsDup);
+          postBufferId(needsDup, mapped->getBufferInfo().persistent);
         } else {
           updateBuffer(mapped->getPhysicalId(), mapped->getUsedQueues(), mapped->getBufferUsage(), mapped->getBufferInfo());
         }
@@ -316,7 +325,7 @@ namespace kt {
         if (!output->getPhysicalId().used()) {
           physicalResourceInfos.push_back(getResourceInfo(*output));
           output->setPhysicalId(physId++);
-          postBufferId(needsDup);
+          postBufferId(needsDup, output->getBufferInfo().persistent);
         } else {
           updateBuffer(output->getPhysicalId(), output->getUsedQueues(), output->getBufferUsage(), output->getBufferInfo());
         }
@@ -420,6 +429,8 @@ namespace kt {
             }
           }
 
+          combinedPhysicalResourceNames[PhysResourceId(i)].push_back(resB.name);
+
           resA.queues |= resB.queues;
           resA.imageUsage |= resB.imageUsage;
           resA.mipLevels = std::max(resA.mipLevels, resB.mipLevels);
@@ -465,31 +476,33 @@ namespace kt {
     }
 
     /// Physical Resource Infos that can be aliased, sorted by lifetime length (longest first).
-    Vec<ResourceInfo*> aliasingInfos;
+    Vec<std::pair<PhysResourceId, ResourceInfo*>> aliasingInfos;
     /// Resources that have been placed in the allocation, sorted by offset (lowest first). This is used to find free spots in the
     /// allocation for new resources.
     Vec<ResourceInfo*> placedByOffset;
     aliasingInfos.reserve(physicalResourceInfos.size());
     placedByOffset.reserve(physicalResourceInfos.size());
 
-    for (auto& res : physicalResourceInfos) {
+    for (const auto& [id, res] : physicalResourceInfos | std::views::enumerate) {
       if (!res.lifetime.blocked) {
-        aliasingInfos.push_back(&res);
+        aliasingInfos.push_back({PhysResourceId(static_cast<size_t>(id)), &res});
       }
     }
 
     constexpr size_t MB64 = 64ull * 1024ull * 1024ull;
 
     // We want to place the longest lived resources first, so we can try to alias the shorter lived ones into them.
-    std::sort(aliasingInfos.begin(), aliasingInfos.end(), [](const ResourceInfo* a, const ResourceInfo* b) {
-      auto lifetime = a->lifetime.lastUsedPass() - a->lifetime.firstUsedPass();
-      auto lifetimeB = b->lifetime.lastUsedPass() - b->lifetime.firstUsedPass();
+    std::sort(aliasingInfos.begin(), aliasingInfos.end(),
+              [](const std::pair<PhysResourceId, ResourceInfo*>& a, const std::pair<PhysResourceId, ResourceInfo*>& b) {
+                auto lifetime = a.second->lifetime.lastUsedPass() - a.second->lifetime.firstUsedPass();
+                auto lifetimeB = b.second->lifetime.lastUsedPass() - b.second->lifetime.firstUsedPass();
 
-      return lifetime > lifetimeB;
-    });
+                return lifetime > lifetimeB;
+              });
 
     for (size_t i = 0; i < aliasingInfos.size(); ++i) {
-      auto& res = *aliasingInfos[i];
+      auto [id, resP] = aliasingInfos[i];
+      auto& res = *resP;
 
       auto gpuAlloc = res.isBufferLike()
                           ? rhi::RHI::get().getAllocInfo(
@@ -540,13 +553,20 @@ namespace kt {
     }
 
 #ifndef NDEBUG
-    for (const auto infoPtr : aliasingInfos) {
+    for (const auto& [id, infoPtr] : aliasingInfos) {
       auto& info = *infoPtr;
 
       size_t absoluteOffset = info.allocInfo.alloc * MB64 + info.allocInfo.offset;
 
-      graph->aliasMap.items.push_back(
-          {info.name, info.lifetime.firstUsedPass(), info.lifetime.lastUsedPass(), absoluteOffset, info.allocInfo.size});
+      std::string combinedName = info.name;
+      if (combinedPhysicalResourceNames.contains(id)) {
+        auto& combinedNames = combinedPhysicalResourceNames[id];
+        if (!combinedNames.empty())
+          fmt::format_to(std::back_inserter(combinedName), " + {}", fmt::join(combinedNames, " + "));
+      }
+
+      graph->aliasMap.items.push_back({info.name, std::move(combinedName), info.lifetime.firstUsedPass(), info.lifetime.lastUsedPass(),
+                                       absoluteOffset, info.allocInfo.size});
       graph->aliasMap.totalSize = std::max(graph->aliasMap.totalSize, absoluteOffset + info.allocInfo.size);
     }
 #endif
@@ -711,9 +731,9 @@ namespace kt {
         continue;
 
       auto result = rhi.createAliasedResources(aliasedResourceInfos[i]);
-      if (result.isError()) {
-        _com_error err(result.error());
-        KT_ABORT("Failed to create aliased resources: {}", err.ErrorMessage());
+      if (!result) {
+        KT_ABORT("Failed to create aliased resources: {}",
+                 std::visit([](const auto& err) { return fmt::format("{}", err); }, result.error()));
       }
       auto& createdResources = result.value();
 

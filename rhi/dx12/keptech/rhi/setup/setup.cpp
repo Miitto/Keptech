@@ -1,4 +1,5 @@
 #include "d3dx12.h"
+#include "dx/dx-logger.hpp"
 #include "dx/macros.hpp"
 #include "helpers/formatting.hpp"
 #include "keptech/core/window.hpp"
@@ -35,28 +36,31 @@ namespace kt::rhi {
     }
   } // namespace
 
-  std::expected<void, std::string> RhiBase::init(const RendererCreateInfo& createInfo, const Window& window) {
+  Result<void, RhiInitError> RhiBase::init(const RendererCreateInfo& createInfo, const Window& window) {
     if (isInitialized) {
-      return std::unexpected("Renderer is already initialized");
+      return kt::Err(RhiInitError::AlreadyInitialized);
     }
 
     auto result = singleton.initInternal(createInfo, window);
     if (!result) {
-      return std::unexpected(result.error());
+      return result;
     }
 
     isInitialized = true;
     return {};
   }
 
-  std::expected<void, std::string> RHI::initInternal(const RendererCreateInfo& createInfo, const Window& window) {
+  Result<void, RhiInitError> RHI::initInternal(const RendererCreateInfo& createInfo, const Window& window) {
     m.window = &window;
 
 #ifndef NDEBUG
     ComPtr<ID3D12Debug> debugInterface;
-    DX_MAKE(D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface)), "Failed to get D3D12 debug interface");
+    DX_MAKE(D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface)), {
+      DX_VCRITICAL("Failed to get D3D12 debug interface");
+      return RhiInitError::DebugLayerNotAvailable;
+    });
     debugInterface->EnableDebugLayer();
-    DX_DEBUG("D3D12 debug layer enabled");
+    DX_VDEBUG("D3D12 debug layer enabled");
 #endif
 
     ComPtr<IDXGIFactory4> dxgiFactory;
@@ -65,21 +69,22 @@ namespace kt::rhi {
     createFactoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-    DX_MAKE(CreateDXGIFactory2(createFactoryFlags, IID_PPV_ARGS(&dxgiFactory)), "Failed to create DXGI factory");
+    DX_MAKE(CreateDXGIFactory2(createFactoryFlags, IID_PPV_ARGS(&dxgiFactory)), {
+      DX_VCRITICAL("Failed to create DXGIFactory");
+      return RhiInitError::InstanceCreationFailed;
+    });
 
-    {
-      auto res = getAdapter(createInfo, dxgiFactory);
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+#define TRY(_FN)                                                                                                                           \
+  do { /* NOLINT */                                                                                                                        \
+    auto res = _FN;                                                                                                                        \
+    if (!res) {                                                                                                                            \
+      return res;                                                                                                                          \
+    }                                                                                                                                      \
+  } while (false)
 
-    {
-      auto res = initDevice(createInfo);
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    TRY(getAdapter(createInfo, dxgiFactory));
+
+    TRY(initDevice(createInfo));
 
     D3D12_COMMAND_QUEUE_DESC queueDesc = {
         .Type = D3D12_COMMAND_LIST_TYPE_DIRECT,
@@ -88,52 +93,43 @@ namespace kt::rhi {
         .NodeMask = 0,
     };
 
-    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.graphics)), "Failed to create graphics command queue");
+    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.graphics)), {
+      DX_VCRITICAL("Failed to create graphics command queue");
+      return RhiInitError::CommandQueueCreationFailed;
+    });
     queueDesc.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE;
-    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.compute)), "Failed to create compute command queue");
+    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.compute)), {
+      DX_VCRITICAL("Failed to create compute command queue");
+      return RhiInitError::CommandQueueCreationFailed;
+    });
     queueDesc.Type = D3D12_COMMAND_LIST_TYPE_COPY;
-    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.copy)), "Failed to create copy command queue");
+    DX_MAKE(m.device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m.queues.copy)), {
+      DX_VCRITICAL("Failed to create copy command queue");
+      return RhiInitError::CommandQueueCreationFailed;
+    });
 
-    {
-      auto res = initSwapchain(createInfo, window, dxgiFactory);
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    TRY(initSwapchain(createInfo, window, dxgiFactory));
 
-    {
-      auto res = initCommandLists();
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    TRY(initImGui());
 
-    {
-      auto res = initImGui();
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    TRY(initDescriptorHeaps());
 
-    {
-      auto res = initDescriptorHeaps();
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    initSamplers();
 
-    {
-      auto res = initSamplers();
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
-
-    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.fence)), "Failed to create fence");
+    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.fence)), {
+      DX_VCRITICAL("Failed to create graphics fence");
+      return RhiInitError::FenceCreationFailed;
+    });
     m.fence.makeEvent();
-    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.computeFence)), "Failed to create fence");
+    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.computeFence)), {
+      DX_VCRITICAL("Failed to create compute fence");
+      return RhiInitError::FenceCreationFailed;
+    });
     m.computeFence.makeEvent();
-    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.copyFence)), "Failed to create copy fence");
+    DX_MAKE(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&*m.copyFence)), {
+      DX_VCRITICAL("Failed to create copy fence");
+      return RhiInitError::FenceCreationFailed;
+    });
     m.copyFence.makeEvent();
 
     D3D12_INDIRECT_ARGUMENT_DESC indirectArgumentDesc = {
@@ -144,8 +140,10 @@ namespace kt::rhi {
         .NumArgumentDescs = 1,
         .pArgumentDescs = &indirectArgumentDesc,
     };
-    DX_MAKE(m.device->CreateCommandSignature(&drawIndirectSignatureDesc, nullptr, IID_PPV_ARGS(&m.drawIndirectSignature)),
-            "Failed to create draw indirect command signature");
+    DX_MAKE(m.device->CreateCommandSignature(&drawIndirectSignatureDesc, nullptr, IID_PPV_ARGS(&m.drawIndirectSignature)), {
+      DX_VCRITICAL("Failed to create draw indirect command signature");
+      return RhiInitError::CommandSignatureCreationFailed;
+    });
     D3D12_INDIRECT_ARGUMENT_DESC indexedIndirectArgumentDesc = {
         .Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED,
     };
@@ -154,22 +152,18 @@ namespace kt::rhi {
         .NumArgumentDescs = 1,
         .pArgumentDescs = &indexedIndirectArgumentDesc,
     };
-    DX_MAKE(m.device->CreateCommandSignature(&drawIndexedIndirectSignatureDesc, nullptr, IID_PPV_ARGS(&m.drawIndexedIndirectSignature)),
-            "Failed to create draw indexed indirect command signature");
+    DX_MAKE(m.device->CreateCommandSignature(&drawIndexedIndirectSignatureDesc, nullptr, IID_PPV_ARGS(&m.drawIndexedIndirectSignature)), {
+      DX_VCRITICAL("Failed to create draw indexed indirect command signature");
+      return RhiInitError::CommandSignatureCreationFailed;
+    });
 
-    {
-      auto res = initPipelines();
-      if (!res) {
-        return std::unexpected(res.error());
-      }
-    }
+    TRY(initPipelines());
 
 #ifndef NDEBUG
     m.queues.graphics->SetName(L"Graphics Queue");
     m.queues.compute->SetName(L"Compute Queue");
     m.queues.copy->SetName(L"Copy Queue");
 
-    m.copyCmdList->SetName(L"Copy Command List");
     m.fence->SetName(L"Graphics Fence");
     m.computeFence->SetName(L"Compute Fence");
     m.copyFence->SetName(L"Copy Fence");
@@ -189,7 +183,7 @@ namespace kt::rhi {
     return {};
   }
 
-  std::expected<void, std::string> RHI::getAdapter(const RendererCreateInfo&, const ComPtr<IDXGIFactory4>& dxgiFactory) {
+  Result<void, RhiInitError> RHI::getAdapter(const RendererCreateInfo&, const ComPtr<IDXGIFactory4>& dxgiFactory) {
     ComPtr<IDXGIAdapter1> dxgiAdapter1;
     ComPtr<IDXGIAdapter4> dxgiAdapter4;
 
@@ -208,16 +202,27 @@ namespace kt::rhi {
 
       if (adapterDesc.DedicatedVideoMemory > maxVideoMemory) {
         maxVideoMemory = adapterDesc.DedicatedVideoMemory;
-        DX_MAKE(dxgiAdapter1.As(&dxgiAdapter4), "Failed to query IDXGIAdapter4 interface");
+        auto castRes = dxgiAdapter1.As(&dxgiAdapter4);
+        if (FAILED(castRes)) {
+          DX_DCRITICAL("Failed to cast IDXGIAdapter1 to IDXGIAdapter4");
+        }
       }
+    }
+
+    if (!dxgiAdapter4) {
+      DX_VCRITICAL("No suitable GPU adapter found");
+      return kt::Err(RhiInitError::AdapterNotFound);
     }
 
     m.adapter = std::move(dxgiAdapter4);
     return {};
   }
 
-  std::expected<void, std::string> RHI::initDevice(const RendererCreateInfo&) {
-    DX_MAKE(D3D12CreateDevice(m.adapter.Get(), D3D_FEATURE_LEVEL_12_2, IID_PPV_ARGS(&m.device)), "Failed to create D3D12 device");
+  Result<void, RhiInitError> RHI::initDevice(const RendererCreateInfo&) {
+    DX_MAKE(D3D12CreateDevice(m.adapter.Get(), D3D_FEATURE_LEVEL_12_2, IID_PPV_ARGS(&m.device)), {
+      DX_VCRITICAL("Failed to create D3D12 device");
+      return RhiInitError::DeviceCreationFailed;
+    });
 
 #ifndef NDEBUG
     ComPtr<ID3D12InfoQueue1> infoQueue;
@@ -239,11 +244,16 @@ namespace kt::rhi {
       newFilter.DenyList.NumIDs = denyIds.size();
       newFilter.DenyList.pIDList = denyIds.data();
 
-      DX_MAKE(infoQueue->PushStorageFilter(&newFilter), "Failed to push storage filter to info queue");
+      DX_MAKE(infoQueue->PushStorageFilter(&newFilter), {
+        DX_VCRITICAL("Failed to push storage filter");
+        return RhiInitError::DebugLayerNotAvailable;
+      });
 
       DWORD cookie = 0;
-      DX_MAKE(infoQueue->RegisterMessageCallback(&dx12DebugCallback, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie),
-              "Failed to register message callback");
+      DX_MAKE(infoQueue->RegisterMessageCallback(&dx12DebugCallback, D3D12_MESSAGE_CALLBACK_FLAG_NONE, nullptr, &cookie), {
+        DX_VCRITICAL("Failed to register message callback");
+        return RhiInitError::DebugLayerNotAvailable;
+      });
     }
 #endif
 
@@ -252,7 +262,10 @@ namespace kt::rhi {
         .pAdapter = m.adapter.Get(),
         .Flags = D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS,
     };
-    DX_MAKE(D3D12MA::CreateAllocator(&allocatorDesc, &m.allocator), "Failed to create D3D12 memory allocator");
+    DX_MAKE(D3D12MA::CreateAllocator(&allocatorDesc, &m.allocator), {
+      DX_VCRITICAL("Failed to create D3D12MA allocator");
+      return RhiInitError::AllocatorCreationFailed;
+    });
 
     RTV_DESCRIPTOR_SIZE = m.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     DSV_DESCRIPTOR_SIZE = m.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
@@ -273,14 +286,15 @@ namespace kt::rhi {
       enhancedBarriers = options12.EnhancedBarriersSupported;
     }
 
-    DX_REQUIRE(enhancedBarriers, "Enhanced barriers are not supported on this device. This is required for the RHI to function correctly.");
+    if (!enhancedBarriers) {
+      DX_VCRITICAL("Enhanced barriers are not supported on this device.");
+      return kt::Err(RhiInitError::FeatureSupportQueryFailed);
+    }
 
     return {};
   }
 
-  std::expected<void, std::string> RHI::initSwapchain(const RendererCreateInfo&, const Window& window,
-                                                      const ComPtr<IDXGIFactory4>& dxgiFactory) {
-
+  Result<void, RhiInitError> RHI::initSwapchain(const RendererCreateInfo&, const Window& window, const ComPtr<IDXGIFactory4>& dxgiFactory) {
     ComPtr<IDXGIFactory5> dxgiFactory5;
     BOOL tearingSupportB = FALSE;
     if (SUCCEEDED(dxgiFactory.As(&dxgiFactory5))) {
@@ -289,6 +303,9 @@ namespace kt::rhi {
       }
     }
     m.swapchain.tearingSupport = tearingSupportB == TRUE;
+    if (!m.swapchain.tearingSupport) {
+      DX_DWARN("Tearing support is not available on this device.");
+    }
 
     m.swapchain.size = window.getRenderSize();
 
@@ -308,18 +325,27 @@ namespace kt::rhi {
     HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL));
 
     if (!hwnd) {
-      return std::unexpected("Failed to get HWND from SDL window");
+      DX_VCRITICAL("Failed to get HWND from SDL window");
+      return kt::Err(RhiInitError::SwapChainCreationFailed);
     }
 
     ComPtr<IDXGISwapChain1> swapchain1;
-    DX_MAKE(dxgiFactory->CreateSwapChainForHwnd(m.queues.graphics.Get(), hwnd, &swapchainDesc, nullptr, nullptr, &swapchain1),
-            "Failed to create swapchain");
+    DX_MAKE(dxgiFactory->CreateSwapChainForHwnd(m.queues.graphics.Get(), hwnd, &swapchainDesc, nullptr, nullptr, &swapchain1), {
+      DX_VCRITICAL("Failed to create swapchain");
+      return kt::Err(RhiInitError::SwapChainCreationFailed);
+    });
 
-    DX_DEBUG("Swapchain created with size {}x{} and format {}", m.swapchain.size.x, m.swapchain.size.y, swapchainDesc.Format);
+    DX_VDEBUG("Swapchain created with size {}x{} and format {}", m.swapchain.size.x, m.swapchain.size.y, swapchainDesc.Format);
 
-    DX_MAKE(dxgiFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER), "Failed to make window association");
+    DX_MAKE(dxgiFactory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER), {
+      DX_VCRITICAL("Failed to make window association");
+      return kt::Err(RhiInitError::SwapChainCreationFailed);
+    });
 
-    DX_MAKE(swapchain1.As(&m.swapchain.swapchain), "Failed to query IDXGISwapChain4 interface");
+    DX_MAKE(swapchain1.As(&m.swapchain.swapchain), {
+      DX_VCRITICAL("Failed to get swapchain interface");
+      return kt::Err(RhiInitError::SwapChainCreationFailed);
+    });
 
     D3D12_DESCRIPTOR_HEAP_DESC rtvHeapDesc = {
         .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
@@ -328,7 +354,10 @@ namespace kt::rhi {
         .NodeMask = 0,
     };
 
-    DX_MAKE(m.device->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&m.swapchain.rtvHeap)), "Failed to create RTV descriptor heap");
+    DX_MAKE(m.device->CreateDescriptorHeap(&rtvHeapDesc, IID_PPV_ARGS(&m.swapchain.rtvHeap)), {
+      DX_VCRITICAL("Failed to create swapchain RTV descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
+    });
 
     auto res = updateBackbufferDescriptors();
     if (!res) {
@@ -338,11 +367,14 @@ namespace kt::rhi {
     return {};
   }
 
-  std::expected<void, std::string> RHI::updateBackbufferDescriptors() {
+  Result<void, RhiInitError> RHI::updateBackbufferDescriptors() {
     CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle(m.swapchain.rtvHeap->GetCPUDescriptorHandleForHeapStart());
 
     for (uint32_t i = 0; i < SWAPCHAIN_IMAGE_COUNT; ++i) {
-      DX_MAKE(m.swapchain.swapchain->GetBuffer(i, IID_PPV_ARGS(&m.swapchain.backbuffers[i])), "Failed to get swapchain buffer");
+      DX_MAKE(m.swapchain.swapchain->GetBuffer(i, IID_PPV_ARGS(&m.swapchain.backbuffers[i])), {
+        DX_VCRITICAL("Failed to get swapchain buffer {}", i);
+        return kt::Err(RhiInitError::SwapChainCreationFailed);
+      });
       m.device->CreateRenderTargetView(m.swapchain.backbuffers[i].Get(), nullptr, rtvHandle);
       rtvHandle.Offset(static_cast<INT>(RTV_DESCRIPTOR_SIZE));
     }
@@ -350,37 +382,29 @@ namespace kt::rhi {
     return {};
   }
 
-  std::expected<void, std::string> RHI::initCommandLists() {
-    ComPtr<ID3D12CommandAllocator> cmdAlloc;
-    DX_MAKE(m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY, IID_PPV_ARGS(&cmdAlloc)), "Failed to create command allocator");
-
-    DX_MAKE(m.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&m.copyCmdList)),
-            "Failed to create command list");
-
-    m.copyCmdList->Close();
-
-    return {};
-  }
-
-  std::expected<void, std::string> RHI::initDescriptorHeaps() {
+  Result<void, RhiInitError> RHI::initDescriptorHeaps() {
     auto rtvRes = DescriptorHeap::create(300, DescriptorHeapType::Rtv);
     if (!rtvRes) {
-      return std::unexpected("Failed to create RTV descriptor heap");
+      DX_VCRITICAL("Failed to create RTV descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
     }
 
     auto dsvRes = DescriptorHeap::create(100, DescriptorHeapType::Dsv);
     if (!dsvRes) {
-      return std::unexpected("Failed to create DSV descriptor heap");
+      DX_VCRITICAL("Failed to create DSV descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
     }
 
     auto cbvSrvUavRes = DescriptorHeap::create(1000, DescriptorHeapType::CbvSrvUav);
     if (!cbvSrvUavRes) {
-      return std::unexpected("Failed to create CBV/SRV/UAV descriptor heap");
+      DX_VCRITICAL("Failed to create CBV/SRV/UAV descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
     }
 
     auto samplerRes = DescriptorHeap::create(100, DescriptorHeapType::Sampler);
     if (!samplerRes) {
-      return std::unexpected("Failed to create sampler descriptor heap");
+      DX_VCRITICAL("Failed to create Sampler descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
     }
 
     m.rtvHeap = std::move(rtvRes.value());
@@ -391,7 +415,7 @@ namespace kt::rhi {
     return {};
   }
 
-  std::expected<void, std::string> RHI::initSamplers() {
+  void RHI::initSamplers() {
     D3D12_SAMPLER_DESC samplerDesc = {
         .Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
         .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
@@ -427,8 +451,6 @@ namespace kt::rhi {
     makeSet(D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT);
     makeSet(D3D12_FILTER_MIN_MAG_MIP_LINEAR);
     makeSet(D3D12_FILTER_MIN_MAG_MIP_POINT);
-
-    return {};
   }
 
   void RHI::populateGpuInfo() {

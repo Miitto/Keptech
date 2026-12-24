@@ -1,15 +1,15 @@
 #pragma once
 
-#include "keptech/core/result.hpp"
 #include "keptech/rhi/buffer.hpp"
+#include "keptech/rhi/bufferCreateError.hpp"
 #include "keptech/rhi/gpuVendor.hpp"
 #include "keptech/rhi/image.hpp"
+#include "keptech/rhi/imageCreateError.hpp"
 #include "keptech/rhi/imageFormat.hpp"
-#include "keptech/rhi/result.hpp"
+#include "keptech/rhi/rhiInitError.hpp"
 #include "keptech/rhi/sync.hpp"
-#include "keptech/std/slotmap.hpp"
+#include "keptech/std/result.hpp"
 #include "keptech/std/vec.hpp"
-#include <expected>
 #include <span>
 #include <variant>
 
@@ -39,22 +39,6 @@ namespace kt {
 
     template <typename T>
     concept IsResourceInitInfo = std::is_same_v<T, ImageCreateInfo> || std::is_same_v<T, BufferCreateInfo>;
-
-    // Converter to convert ImageCreateInfo or BufferCreateInfo to the types they create. This is used in the createResources function to
-    // create multiple resources at once.
-    template <typename T> struct ResourceInitInfoToResourceType;
-
-    template <> struct ResourceInitInfoToResourceType<ImageCreateInfo> {
-      using type = Image;
-    };
-
-    template <> struct ResourceInitInfoToResourceType<BufferCreateInfo> {
-      using type = Buffer;
-    };
-
-    template <typename T> struct ResourceRhiResultOf {
-      using type = Result<typename ResourceInitInfoToResourceType<T>::type, RawRhiResult, RawRhiResultOk>;
-    };
 
     struct SubmittedResources {
       Vec<Buffer> buffersToDrop{};
@@ -87,12 +71,13 @@ namespace kt {
 
       Vec<CommandBuffer> allocateGraphicsCommandBuffers(this RHI& self, uint32_t count);
       Vec<CommandBuffer> allocateComputeCommandBuffers(this RHI& self, uint32_t count);
+      Vec<CommandBuffer> allocateCopyCommandBuffers(this RHI& self, uint32_t count);
 
       // Resource management
       void submitBufferToDrop(this RHI& self, Buffer&& buffer);
       void submitImageToDrop(this RHI& self, Image&& image);
 
-      kt::Result<ImageRef, RawRhiResult, RawRhiResultOk> createTexture(this RHI& self, const ImageCreateInfo& createInfo);
+      kt::Result<ImageRef, ImageCreateError> createTexture(this RHI& self, const ImageCreateInfo& createInfo);
       const Vec<Image>& getTextures(this const RHI& self);
 
       DescriptorLayout createDescriptorLayout(this RHI& self, std::span<const DescriptorInfo> infos);
@@ -112,7 +97,7 @@ namespace kt {
         requires(std::is_invocable_v<F, CommandBuffer&> && std::is_same_v<std::invoke_result_t<F, CommandBuffer&>, SubmittedResources>)
       CopyWaitValue oneshotCopy(this RHI& self, const F& copyFunc);
 
-      Result<std::vector<std::variant<Buffer, Image>>, RawRhiResult, RawRhiResultOk>
+      Result<std::vector<std::variant<Buffer, Image>>, std::variant<BufferCreateError, ImageCreateError>>
       createAliasedResources(this RHI& self, std::span<std::variant<BufferCreateInfo, ImageCreateInfo>> resourceInfos);
 
       struct AllocInfo {
@@ -173,7 +158,7 @@ namespace kt {
       void endFrame(this RHI& self, CommandBuffer& cmdBuf);
 
       static bool isInit();
-      std::expected<void, std::string> static init(const RendererCreateInfo& createInfo, const Window& window);
+      Result<void, RhiInitError> static init(const RendererCreateInfo& createInfo, const Window& window);
 
       void shutdown(this RHI& self);
 

@@ -1,14 +1,16 @@
 #include "buffers.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/descriptorInfo.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/rhi/rhi_impl.hpp"
 
+
 namespace kt {
   Buffers Buffers::instance;
   rhi::DescriptorLayout Buffers::layout;
 
-  template <typename T> using R = ::kt::Result<Buffers::SB<T>, rhi::RawRhiResult, rhi::RawRhiResultOk>;
+  template <typename T> using R = ::kt::Result<Buffers::SB<T>, rhi::BufferCreateError>;
 
   namespace {
     template <typename T> R<T> reallocBuffer(SubdivBuffer<T>& buffer, size_t newSize, const char* name) {

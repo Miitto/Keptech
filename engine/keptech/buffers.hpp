@@ -28,14 +28,14 @@ namespace kt {
 
     rhi::DescriptorSet descriptor;
 
-    Result<SB<glm::vec3>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocatePositions(size_t newSize);
-    Result<SB<kt::VertexAttribs>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateVertexAttribs(size_t newSize);
-    Result<SB<uint32_t>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateIndices(size_t newSize);
-    Result<SB<kt::Meshlet>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateMeshlets(size_t newSize);
-    Result<SB<uint32_t>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateMeshletVertices(size_t newSize);
-    Result<SB<uint32_t>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateMeshletTriangles(size_t newSize);
-    Result<SB<kt::GpuSubmesh>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateSubmeshes(size_t newSize);
-    Result<SB<kt::GpuMaterial>, rhi::RawRhiResult, rhi::RawRhiResultOk> reallocateMaterials(size_t newSize);
+    Result<SB<glm::vec3>, rhi::BufferCreateError> reallocatePositions(size_t newSize);
+    Result<SB<kt::VertexAttribs>, rhi::BufferCreateError> reallocateVertexAttribs(size_t newSize);
+    Result<SB<uint32_t>, rhi::BufferCreateError> reallocateIndices(size_t newSize);
+    Result<SB<kt::Meshlet>, rhi::BufferCreateError> reallocateMeshlets(size_t newSize);
+    Result<SB<uint32_t>, rhi::BufferCreateError> reallocateMeshletVertices(size_t newSize);
+    Result<SB<uint32_t>, rhi::BufferCreateError> reallocateMeshletTriangles(size_t newSize);
+    Result<SB<kt::GpuSubmesh>, rhi::BufferCreateError> reallocateSubmeshes(size_t newSize);
+    Result<SB<kt::GpuMaterial>, rhi::BufferCreateError> reallocateMaterials(size_t newSize);
 
   private:
     static Buffers instance;

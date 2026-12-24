@@ -1,3 +1,4 @@
+#include "dx/dx-logger.hpp"
 #include "dx/macros.hpp"
 #include "rhi.hpp"
 
@@ -8,7 +9,7 @@
 #include <imgui/imgui.h>
 
 namespace kt::rhi {
-  std::expected<void, std::string> RHI::initImGui() {
+  Result<void, RhiInitError> RHI::initImGui() {
     rendering::initImGui();
 
     D3D12_DESCRIPTOR_HEAP_DESC srvHeapDesc = {
@@ -17,7 +18,11 @@ namespace kt::rhi {
         .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
         .NodeMask = 0,
     };
-    DX_MAKE(m.device->CreateDescriptorHeap(&srvHeapDesc, IID_PPV_ARGS(&m.imGui.srvHeap)), "Failed to create ImGui SRV descriptor heap");
+
+    DX_MAKE(m.device->CreateDescriptorHeap(&srvHeapDesc, IID_PPV_ARGS(&m.imGui.srvHeap)), {
+      DX_VCRITICAL("Failed to create ImGui SRV descriptor heap");
+      return kt::Err(RhiInitError::DescriptorHeapCreationFailed);
+    });
 
     m.imGui.descriptorAlloc.Create(m.device.Get(), m.imGui.srvHeap.Get());
 

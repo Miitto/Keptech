@@ -144,6 +144,7 @@ namespace kt {
     uint32_t samples = 1;
     uint32_t mipLevels = 1;
     uint32_t layers = 1;
+    bool persistent = false;
   };
 
   struct BufferInfo {
@@ -152,6 +153,7 @@ namespace kt {
     Bitflag<rhi::BufferUsage> usage = rhi::BufferUsage::None;
     rhi::BufferType type = rhi::BufferType::Default;
     bool perFrame = false;
+    bool persistent = true;
 
     bool isHostAccessible() const;
     bool needsDuplicateBuffer() const;

@@ -4,6 +4,7 @@
 #include "graph/graph.hpp"
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/intersection.hpp"

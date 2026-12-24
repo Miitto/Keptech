@@ -5,6 +5,7 @@
 #include "graph/graph.hpp"
 #include "keptech/buffers.hpp"
 #include "keptech/components/transform.hpp"
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/graph/pass.hpp"
 #include "keptech/maths/frustum.hpp"
 #include "keptech/maths/sizes.hpp"

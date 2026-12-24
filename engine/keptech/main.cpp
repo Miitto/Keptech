@@ -14,8 +14,6 @@
 #include <imgui/imgui.h>
 #include <keptech/core/kt-logger.hpp>
 #include <keptech/core/profile.hpp>
-#include <string>
-
 
 using namespace kt;
 
@@ -34,7 +32,7 @@ int main() {
     kt::phys::PhysicsSystem::initialize();
 
     KT_DEBUG("Creating renderer");
-    std::expected<void, std::string> rhiRes = rhi::RHI::init(info.renderer, window);
+    kt::Result<void, rhi::RhiInitError> rhiRes = rhi::RHI::init(info.renderer, window);
     if (!rhiRes) {
       KT_CRITICAL("Failed to create RHI: {}", rhiRes.error());
       return -1;

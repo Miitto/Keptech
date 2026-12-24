@@ -1,5 +1,6 @@
 #include "debug.hpp"
 
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/core/profile.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -9,13 +10,10 @@
 #include <imgui/imgui.h>
 
 namespace kt {
-  void DebugPass::setupDependencies(RenderPass& self, RenderGraph& b) {
+  void DebugPass::setupDependencies(RenderPass& self, RenderGraph&) {
     self.addStorageImageOutput("kt::debug", {.format = rhi::ImageFormat::R8G8B8A8_UNORM});
 
     self.addTextureInput(backbufferSource, rhi::PipelineStageFlags::ComputeShader);
-
-    b.getSettings().flags |= RenderGraphSettingsFlags::DontCombineResources | RenderGraphSettingsFlags::RenderTargetsBlitable |
-                             RenderGraphSettingsFlags::StorageImagesBlitable;
   }
 
   void DebugPass::debugUi(RenderGraph& graph) {

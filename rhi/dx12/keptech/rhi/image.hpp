@@ -45,6 +45,8 @@ namespace kt::rhi {
 
     Image(const ImageCreateInfo& info, Allocation allocation, ID3D12Resource* resource);
 
+    static ImageCreateError dxGetError(HRESULT hr);
+
   private:
     Image(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips, uint32_t layers,
           Bitflag<ImageCreateFlags> flags, Allocation allocation);

@@ -51,7 +51,7 @@ namespace kt::rhi {
 
     uint32_t descriptorIndex = 0;
     for (const auto& range : ranges) {
-      KT_ASSERT(descriptorIndex + arrayIndex < numDescriptors, "Descriptor index {} is out of range for descriptor set", descriptorIndex);
+      DX_ASSERT(descriptorIndex + arrayIndex < numDescriptors, "Descriptor index {} is out of range for descriptor set", descriptorIndex);
       if (range.BaseShaderRegister == binding) {
         auto handle = CD3DX12_CPU_DESCRIPTOR_HANDLE(cpuHandle, static_cast<INT>(descriptorIndex + arrayIndex),
                                                     static_cast<UINT>(CBV_SRV_UAV_DESCRIPTOR_SIZE));

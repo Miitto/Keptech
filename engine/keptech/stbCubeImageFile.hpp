@@ -5,9 +5,9 @@
 namespace kt {
   class StbCubeImageFile : public ImageFile {
   public:
-    static Result<StbCubeImageFile, ImageFileLoadError, ImageFileLoadError::None>
-    fromFile(std::string name, const std::string& posX, const std::string& negX, const std::string& posY, const std::string& negY,
-             const std::string& posZ, const std::string& negZ, int desiredChannels = 0);
+    static Result<StbCubeImageFile, ImageFileLoadError> fromFile(std::string name, const std::string& posX, const std::string& negX,
+                                                                 const std::string& posY, const std::string& negY, const std::string& posZ,
+                                                                 const std::string& negZ, int desiredChannels = 0);
 
     uint32_t getLayerCount() const override;
     void* getLayerData(uint32_t layer) const override;

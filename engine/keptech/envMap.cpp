@@ -1,5 +1,6 @@
 #include "envMap.hpp"
 
+#include "keptech/core/kt-logger.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/buffer.hpp"
 #include "keptech/rhi/bufferCreateInfo.hpp"

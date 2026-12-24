@@ -1,7 +1,6 @@
 #pragma once
 
 #include "keptech/rhi/cmdBuf.hpp"
-#include "keptech/rhi/dx/dx-logger.hpp"
 #include "keptech/rhi/rhi.hpp"
 #include "keptech/std/vec.hpp"
 
@@ -9,13 +8,7 @@ namespace kt::rhi {
   template <typename F>
     requires(std::is_invocable_v<F, CommandBuffer&> && std::is_same_v<std::invoke_result_t<F, CommandBuffer&>, SubmittedResources>)
   CopyWaitValue RhiBase::oneshotCopy(this RHI& self, const F& copyFunc) {
-    ComPtr<ID3D12CommandAllocator> cmdAlloc;
-    DX_REQUIRE(SUCCEEDED(self.m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY, IID_PPV_ARGS(&cmdAlloc))),
-               "Failed to create copy command allocator");
-
-    self.m.copyCmdList->Reset(cmdAlloc.Get(), nullptr);
-
-    CommandBuffer cmdBuf(std::move(cmdAlloc), self.m.copyCmdList);
+    CommandBuffer cmdBuf = self.allocateCopyCommandBuffers(1).front();
 
     SubmittedResources resources = [&]() {
       auto evt = cmdBuf.scopedEvent("Oneshot Copy", glm::u8vec3(255, 200, 200));

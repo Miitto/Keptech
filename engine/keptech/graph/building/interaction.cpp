@@ -107,6 +107,7 @@ namespace kt {
         .layers = info.layers,
         .mipLevels = info.mipLevels,
         .samples = info.samples,
+        .persistent = info.persistent,
         .queues = resource.getUsedQueues(),
         .imageUsage = resource.getImageUsage(),
         .lifetime = {},
@@ -148,6 +149,7 @@ namespace kt {
     ResourceInfo resInfo{
         .name = resource.getName(),
         .bufferInfo = info,
+        .persistent = true, // TODO: Support transient buffers.
     };
 
     resInfo.lifetime.blocked = info.isHostAccessible(); // Mapped buffers should not get combined.
