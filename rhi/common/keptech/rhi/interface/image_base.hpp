@@ -71,7 +71,7 @@ namespace kt::rhi {
     Bitflag<ImageCreateFlags> _flags = {};
 
 #ifndef KT_DISABLE_STATS
-    SlotMapHandle statsHandle{};
+    SlotmapHandle statsHandle{};
 #endif
   };
 } // namespace kt::rhi

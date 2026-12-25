@@ -9,19 +9,19 @@
 #include <utility>
 
 namespace kt {
-  template <typename T> class SlotMap;
+  template <typename T> class Slotmap;
 
-  class SlotMapHandle {
+  class SlotmapHandle {
   public:
-    friend struct std::hash<SlotMapHandle>;
-    template <typename T> friend class SlotMap;
-    SlotMapHandle() = default;
+    friend struct std::hash<SlotmapHandle>;
+    template <typename T> friend class Slotmap;
+    SlotmapHandle() = default;
 
     operator bool() const { return value != ~0u; }
 
   private:
-    SlotMapHandle(size_t v) : value(v) {}
-    SlotMapHandle operator++() {
+    SlotmapHandle(size_t v) : value(v) {}
+    SlotmapHandle operator++() {
       ++value;
       return *this;
     }
@@ -30,21 +30,21 @@ namespace kt {
   };
 } // namespace kt
 
-template <> struct std::hash<kt::SlotMapHandle> {
-  size_t operator()(const kt::SlotMapHandle& handle) const noexcept { return std::hash<size_t>{}(handle.value); }
+template <> struct std::hash<kt::SlotmapHandle> {
+  size_t operator()(const kt::SlotmapHandle& handle) const noexcept { return std::hash<size_t>{}(handle.value); }
 };
 
 namespace kt {
 
-  template <typename T> class SlotMap {
+  template <typename T> class Slotmap {
   public:
-    using Handle = SlotMapHandle;
+    using Handle = SlotmapHandle;
 
-    SlotMap() = default;
-    SlotMap(const SlotMap&) = default;
-    SlotMap& operator=(const SlotMap&) = default;
-    SlotMap(SlotMap&& o) noexcept : nextFree(o.nextFree), data(std::move(o.data)), indexMap(std::move(o.indexMap)) { o.nextFree = 0; }
-    SlotMap& operator=(SlotMap&& o) noexcept {
+    Slotmap() = default;
+    Slotmap(const Slotmap&) = default;
+    Slotmap& operator=(const Slotmap&) = default;
+    Slotmap(Slotmap&& o) noexcept : nextFree(o.nextFree), data(std::move(o.data)), indexMap(std::move(o.indexMap)) { o.nextFree = 0; }
+    Slotmap& operator=(Slotmap&& o) noexcept {
       if (*this != o) {
         nextFree = o.nextFree;
         data = std::move(o.data);
@@ -53,7 +53,7 @@ namespace kt {
       }
       return *this;
     }
-    ~SlotMap() = default;
+    ~Slotmap() = default;
 
     [[nodiscard]] bool has(Handle handle) const { return indexMap.find(handle) != indexMap.end() && data[indexMap.at(handle)].has_value(); }
 
@@ -180,8 +180,8 @@ namespace kt {
 
     /// @brief Returns a vector of all valid handles in the SlotMap.
     /// @return A vector of all valid handles.
-    [[nodiscard]] Vec<SlotMapHandle> handles() const {
-      Vec<SlotMapHandle> handles;
+    [[nodiscard]] Vec<SlotmapHandle> handles() const {
+      Vec<SlotmapHandle> handles;
       handles.reserve(indexMap.size());
       for (const auto& [handle, index] : indexMap) {
         handles.push_back(handle);

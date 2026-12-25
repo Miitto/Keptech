@@ -59,6 +59,8 @@ int main() {
       return -1;
     }
 
+    mainRegistry.runOnNewRegistryCallbacks();
+
     mainRegistry.sort<kt::components::Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
 
     rg.build();

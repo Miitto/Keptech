@@ -7,6 +7,9 @@
 
 namespace kt {
   Registry* Registry::activeRegistry = nullptr;
+  Slotmap<std::function<void(Registry&)>> Registry::onNewRegistryCallbacks{};
+
+  Registry::Registry() { runOnNewRegistryCallbacks(); }
 
   Entity Registry::create() {
     auto handle = entt::registry::create();
@@ -35,5 +38,16 @@ namespace kt {
   bool Registry::isActive() const { return activeRegistry == this; }
   ecs::Ctx& Registry::ctx() { return static_cast<ecs::Ctx&>(entt::registry::ctx()); }
   [[nodiscard]] const ecs::Ctx& Registry::ctx() const { return static_cast<const ecs::Ctx&>(entt::registry::ctx()); }
+
+  SlotmapHandle Registry::registerOnNewRegistryCallback(std::function<void(Registry&)> callback) {
+    return onNewRegistryCallbacks.emplace(std::move(callback));
+  }
+  void Registry::unregisterOnNewRegistryCallback(SlotmapHandle handle) { onNewRegistryCallbacks.erase(handle); }
+
+  void Registry::runOnNewRegistryCallbacks() {
+    for (auto [handle, callback] : onNewRegistryCallbacks) {
+      callback(*this);
+    }
+  }
 
 } // namespace kt

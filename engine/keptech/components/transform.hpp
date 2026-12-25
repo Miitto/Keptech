@@ -17,6 +17,9 @@ namespace kt {
 namespace kt::components {
 
   struct TransformDirtyTag {};
+
+  struct TransformStaticTag {};
+
   class Transform {
   public:
     void recalculateDepth(Entity self);

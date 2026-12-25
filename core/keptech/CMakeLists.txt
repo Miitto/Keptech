@@ -1,5 +1,3 @@
-add_subdirectory(std)
-
 target_sources(Keptech_Core
   PRIVATE
     FILE_SET private_headers

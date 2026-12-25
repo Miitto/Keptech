@@ -7,6 +7,7 @@ KT_SETUP_TARGET(Keptech_Ecs)
 
 target_link_libraries(Keptech_Ecs
   PUBLIC
+    keptech::std
     keptech::logging
     EnTT::EnTT
 )

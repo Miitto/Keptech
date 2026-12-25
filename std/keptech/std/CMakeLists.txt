@@ -1,4 +1,4 @@
-target_sources(Keptech_Core
+target_sources(Keptech_Std
 PRIVATE
     float2.cpp
     float3.cpp

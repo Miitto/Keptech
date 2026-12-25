@@ -11,6 +11,7 @@ namespace kt {
 namespace glm {
   float length(const kt::float3& v);
   float dot(const kt::float3& a, const kt::float3& b);
+  kt::float3 cross(const kt::float3& a, const kt::float3& b);
 } // namespace glm
 
 namespace kt {
@@ -24,6 +25,6 @@ namespace kt {
     float lengthSq() const { return this->dot(*this); }
     float length() const { return glm::length(*this); }
     float dot(const float3& other) const { return glm::dot(*this, other); }
-    float3 cross(const float3& other) const { return glm::cross(*this, other); }
+    float3 cross(const float3& other) const;
   };
 } // namespace kt

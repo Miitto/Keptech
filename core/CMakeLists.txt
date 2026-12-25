@@ -6,6 +6,7 @@ KT_SETUP_TARGET(Keptech_Core)
 
 target_link_libraries(Keptech_Core
   PUBLIC
+    keptech::std
     keptech::deps
     keptech::logging
     keptech::ecs

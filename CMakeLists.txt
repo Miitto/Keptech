@@ -51,6 +51,7 @@ include(kt_deps)
 include(shaders)
 add_subdirectory(shaders/lib)
 
+add_subdirectory(std)
 add_subdirectory(logging)
 add_subdirectory(shader_processor)
 add_subdirectory(shader_embedder)
