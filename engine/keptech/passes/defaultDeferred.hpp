@@ -14,7 +14,7 @@ namespace kt {
     ShadowsPass shadows{};
     LightPass lights{};
     SsaoPass ssao{};
-    LightCombinePass lightCombine{LightCombinePass::Mode::Basic};
+    LightCombinePass lightCombine{};
 
     void addToGraph(RenderGraph& graph) {
       data.addToGraph(graph);

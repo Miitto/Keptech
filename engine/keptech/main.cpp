@@ -8,7 +8,6 @@
 #include "keptech/input.hpp"
 #include "keptech/physics/system.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "keptech/scene.hpp"
 #include <expected>
 #include <imgui/backends/imgui_impl_sdl3.h>
 #include <imgui/imgui.h>
@@ -51,15 +50,16 @@ int main() {
 
     LayerStack layerStack{};
 
+    Registry mainRegistry{};
+    mainRegistry.setActive();
+
     auto setupRes = setupAppLayers(layerStack, window, rg, rhi);
     if (!setupRes) {
       KT_CRITICAL("Failed to set up application layers: {}", setupRes.error());
       return -1;
     }
 
-    auto& ecs = Scene::active().getEcs();
-
-    ecs.sort<kt::components::Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
+    mainRegistry.sort<kt::components::Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
 
     rg.build();
 

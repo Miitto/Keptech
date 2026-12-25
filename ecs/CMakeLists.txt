@@ -18,4 +18,5 @@ target_sources(Keptech_Ecs
     BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
    PRIVATE
     keptech/ecs/ecs-logger.cpp
+    keptech/ecs/registry.cpp
 )

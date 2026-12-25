@@ -10,7 +10,7 @@ namespace kt::cameras {
   class FreeCameraController : public CameraController {
   public:
     FreeCameraController() = default;
-    FreeCameraController(ecs::Entity entity, u8 controlButton = 3, bool sizeToWindow = false, bool syncWindowAspect = true)
+    FreeCameraController(Entity entity, u8 controlButton = 3, bool sizeToWindow = false, bool syncWindowAspect = true)
         : CameraController(entity), controlButton(controlButton), sizeToWindow(sizeToWindow), syncWindowAspect(syncWindowAspect) {}
 
     float& getSensitivity() { return sens; }
@@ -31,7 +31,7 @@ namespace kt::cameras {
           return false; // Even though we did work, window resizing is kinda important so keep it going.
       }
 
-      auto& camTransform = cameraEntity.getComponents<kt::components::Transform>();
+      auto& camTransform = cameraEntity.get<kt::components::Transform>();
 
       auto& input = Input::get();
       bool moving = input.isMouseButtonDown(controlButton);
@@ -80,7 +80,7 @@ namespace kt::cameras {
     void update(Timestep dt) override {
       auto& input = Input::get();
 
-      auto& camTransform = cameraEntity.getComponents<kt::components::Transform>();
+      auto& camTransform = cameraEntity.get<kt::components::Transform>();
 
       float speed = .01f;
       if (input.isKeyDown(Key::LShift)) {

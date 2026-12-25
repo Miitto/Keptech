@@ -3,6 +3,8 @@
 #include "graph/graph.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/profile.hpp"
+#include "keptech/ecs/context.hpp"
+#include "keptech/ecs/registry.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/maths/sizes.hpp"
 #include "keptech/rhi/cmdBuf.hpp"
@@ -186,14 +188,20 @@ namespace kt {
     KT_PROFILE_FUNCTION
     auto& lightTex = graph.getImage(lightTexIndex);
 
+    using kt::ecs::literals::operator""_hs;
+
+    auto& registry = Registry::getActive();
+    auto mode = registry.ctx().get_or_emplace<AmbientMode>(AmbientMode::None);
+    float ambientIntensity = registry.ctx().get_or_emplace_as<float>("ambientIntensity"_hs, 1.0f);
+
     switch (mode) {
-    case Mode::Basic:
+    case AmbientMode::None:
       cmd.bindGraphicsPipeline(basePipeline);
       break;
-    case Mode::Ambient:
+    case AmbientMode::Basic:
       cmd.bindGraphicsPipeline(ambientPipeline);
       break;
-    case Mode::IBL:
+    case AmbientMode::IBL:
       cmd.bindGraphicsPipeline(iblPipeline);
       break;
     }
@@ -203,9 +211,11 @@ namespace kt {
     struct PushConstants {
       glm::vec2 invViewportSize;
       rhi::TextureHandle integratedBrdf;
+      float ambientIntensity;
     } pushConstants{
         .invViewportSize = glm::vec2(1.0f) / glm::vec2(framebufferSize),
         .integratedBrdf = integratedBrdf.getTextureHandle(),
+        .ambientIntensity = ambientIntensity,
     };
     cmd.writeGraphicsPushConstants(pushConstants);
 
@@ -222,10 +232,17 @@ namespace kt {
   }
 
   void LightCombinePass::debugUi(RenderGraph&) {
-    std::array<const char*, 3> modeNames = {"Basic", "Ambient", "IBL"};
-    int currentMode = static_cast<int>(mode);
-    if (ImGui::Combo("Mode", &currentMode, modeNames.data(), modeNames.size())) {
-      mode = static_cast<Mode>(currentMode);
+    using kt::ecs::literals::operator""_hs;
+
+    std::array<const char*, 3> modeNames = {"None", "Basic", "IBL"};
+    auto& registry = Registry::getActive();
+    auto& currentMode = registry.ctx().get_or_emplace<AmbientMode>(AmbientMode::None);
+    float& ambientIntensity = registry.ctx().get_or_emplace_as<float>("ambientIntensity"_hs, 1.0f);
+    auto mode = static_cast<int>(currentMode);
+    if (ImGui::Combo("Ambient Mode", &mode, modeNames.data(), modeNames.size())) {
+      currentMode = static_cast<AmbientMode>(mode);
+    }
+    if (ImGui::SliderFloat("Ambient Intensity", &ambientIntensity, 0.0f, 10.0f)) {
     }
   }
 

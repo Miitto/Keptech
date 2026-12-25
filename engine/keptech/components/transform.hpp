@@ -25,9 +25,9 @@ namespace kt::components {
     void recalculateDepth();
     void recalculateGlobalTransform();
 
-    static void recalcAllTransforms(ecs::Ecs& ecs);
+    static void recalcAllTransforms(Registry& ecs);
 
-    void setParent(const ecs::Entity self, const ecs::Entity newParent);
+    void setParent(const Entity self, const Entity newParent);
 
     [[nodiscard]] uint32_t getDepth() const;
     [[nodiscard]] const maths::Transform& getLocal() const;
@@ -37,7 +37,7 @@ namespace kt::components {
 
     maths::Transform& getLocalMut();
 
-    [[nodiscard]] ecs::Entity getParent() const;
+    [[nodiscard]] Entity getParent() const;
 
     void inspectorUi(kt::gui::Frame& frame, bool readOnly = false);
 
@@ -45,13 +45,13 @@ namespace kt::components {
     void markDepthDirty();
 
   private:
-    void removeChild(const ecs::Entity child);
+    void removeChild(const Entity child);
 
     maths::Transform local{};
     glm::mat4 global{};
     glm::mat4 prevGlobal{};
-    ecs::Entity parent = ecs::Entity{};
-    Vec<ecs::Entity> children{};
+    Entity parent = Entity{};
+    Vec<Entity> children{};
     uint32_t depth = 0;
     Bitflag<Flags> flags = Flags::TransformDirty;
   };

@@ -5,7 +5,6 @@
 #include "keptech/maths/transform.hpp"
 #include "keptech/mesh.hpp"
 #include "keptech/rhi/sync.hpp"
-#include "keptech/scene.hpp"
 #include "keptech/std/vec.hpp"
 #include <fastgltf/types.hpp>
 #include <string>
@@ -30,6 +29,6 @@ namespace kt::gltf {
 
     Scene(const gltf::Data& data, const Vec<Mesh>& meshes, rhi::CopyWaitValue copyFenceValue);
 
-    void addToEcsScene(kt::Scene& scene, kt::ecs::EntityHandle parent) const;
+    void addToEcsScene(kt::Registry& scene, kt::EntityHandle parent) const;
   };
 } // namespace kt::gltf

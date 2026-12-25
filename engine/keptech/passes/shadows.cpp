@@ -14,7 +14,6 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/drawCommands.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "keptech/scene.hpp"
 #include "shaders/keptech/shadows.hpp"
 #include <glm/ext/matrix_clip_space.hpp>
 
@@ -88,7 +87,7 @@ namespace kt {
     drawData.clear();
     shadowMatrices.clear();
 
-    auto& scene = kt::Scene::active();
+    auto& scene = kt::Registry::getActive();
 
     auto pointLightView = scene.view<kt::components::Transform, kt::components::PointLight, kt::components::CastsShadows>();
 

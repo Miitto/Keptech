@@ -2,6 +2,7 @@
 
 #include "keptech/cameras/orbitCamera.hpp"
 #include "keptech/components/camera.hpp"
+#include "keptech/components/castsShadows.hpp"
 #include "keptech/components/pointLight.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/events/event.hpp"
@@ -9,24 +10,24 @@
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
 #include "keptech/core/window.hpp"
+#include "keptech/ecs/context.hpp"
 #include "keptech/envMap.hpp"
 #include "keptech/gltf/data.hpp"
 #include "keptech/gltf/scene.hpp"
 #include "keptech/graph/graph.hpp"
+#include "keptech/material.hpp"
 #include "keptech/passes/colorGrade.hpp"
 #include "keptech/passes/debug.hpp"
 #include "keptech/passes/defaultDeferred.hpp"
 #include "keptech/passes/fxaa.hpp"
 #include "keptech/passes/skybox.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "keptech/scene.hpp"
-#include "keptech/components/castsShadows.hpp"
 
 class ExampleLayer : public kt::Layer {
 public:
   ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
     // Get a quick reference to the active scene.
-    auto& scene = kt::Scene::active();
+    auto& scene = kt::Registry::getActive();
 
     // Load the sphere mesh onto the GPU.
     auto sphereDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/Sphere.glb");
@@ -57,11 +58,11 @@ public:
     auto sphereMesh = sphereUpload.scene.meshes[0];
 
     auto createSphere = [&](std::string name, glm::vec3 position, const kt::Material& material) {
-      auto entity = scene.createEntity(name);
-      entity.addComponent<kt::components::Transform>().getLocalMut().setPosition(position);
-      entity.addComponent<kt::Mesh>(sphereMesh);
+      auto entity = scene.create(name);
+      entity.emplace<kt::components::Transform>().getLocalMut().setPosition(position);
+      entity.emplace<kt::Mesh>(sphereMesh);
       kt::Vec<kt::Material> materialVec{material};
-      entity.addComponent<kt::components::Material>(materialVec);
+      entity.emplace<kt::components::Material>(materialVec);
     };
 
     auto createMaterial = [&](glm::vec4 albedo, float metallic, float roughness) {
@@ -87,18 +88,18 @@ public:
     createSphere("Yellow Sphere", glm::vec3{1.f, 1.f, 0.f}, materials[3]);
 
     // Create an entity for a point light.
-    lightEntity = scene.createEntity("Point Light");
+    lightEntity = scene.create("Point Light");
     // Add a transform to the light and move it up 4 units.
-    lightEntity.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.0f, 4.0f, 0.0f));
+    lightEntity.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.0f, 4.0f, 0.0f));
     // Add the point light component to the light entity. This is a simple point light with a blueish color, intensity of 1, and radius
     // of 10.
-    lightEntity.addComponent<kt::components::PointLight>(glm::vec3{.5f, .5f, .7f}, 1.f, 10.f);
-    lightEntity.addComponent<kt::components::CastsShadows>();
+    lightEntity.emplace<kt::components::PointLight>(glm::vec3{.5f, .5f, .7f}, 1.f, 10.f);
+    lightEntity.emplace<kt::components::CastsShadows>();
 
     // Create an entity for a camera.
-    auto camera = scene.createEntity("Camera");
+    auto camera = scene.create("Camera");
     // Add a transform to the camera.
-    camera.addComponent<kt::components::Transform>()
+    camera.emplace<kt::components::Transform>()
         .getLocalMut()
         .translate(glm::vec3(12.0f, 4.0f, 4.0f))
         .lookAt(glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -106,17 +107,19 @@ public:
     // Add the camera component to the camera entity. This is a perspective camera with a 90 degree field of view.
     // All camera types are contained within the same `Camera` component.
     auto& camComp =
-        camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
-                                                    kt::components::Camera::Params::Perspective{
-                                                        .fovY = glm::radians(60.f),
-                                                    });
+        camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
+                                               kt::components::Camera::Params::Perspective{
+                                                   .fovY = glm::radians(60.f),
+                                               });
     // Size the camera to the window size so that the aspect ratio is correct.
     // The camera uniforms also contain this viewport size for convinience.
     camComp.sizeToWindowSize(window.getRenderSize());
 
+    using kt::ecs::literals::operator""_hs;
+
     // Make this camera the active camera. The active camera is the one that the renderer will use for its inbuilt render passes, and will
     // always write out the active camera's uniforms.
-    scene.useCamera(camera);
+    scene.ctx().emplace_as<kt::Entity>("activeCamera"_hs, camera);
 
     // There are two inbuilt camera controllers in Keptech: `OrbitCameraController` and `FreeCameraController`. They take user input (as
     // seen in the `onEvent` function below) and update the camera's transform accordingly. Here we use an orbit camera controller, which
@@ -155,7 +158,7 @@ public:
   void onUpdate(kt::Timestep ts) final {
     orbitController.update(ts);
 
-    auto& lightComp = lightEntity.getComponents<kt::components::PointLight>();
+    auto& lightComp = lightEntity.get<kt::components::PointLight>();
     if (ImGui::Begin("Light Controls")) {
       ImGui::ColorEdit3("Light Color", &lightComp.color[0]);
       ImGui::SliderFloat("Light Intensity", &lightComp.intensity, 0.0f, 10.0f);
@@ -187,5 +190,5 @@ private:
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};
   kt::DebugPass debugPass{};
-  kt::ecs::Entity lightEntity;
+  kt::Entity lightEntity;
 };

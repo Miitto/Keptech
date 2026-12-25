@@ -6,17 +6,17 @@
 
 namespace kt::gltf {
   namespace {
-    void addNodeToEcsScene(const Scene::Node& node, kt::Scene& scene, const Vec<Mesh>& meshes, ecs::EntityHandle parent) {
-      auto entity = scene.createEntity(node.name);
-      auto& transformComp = entity.addComponent<components::Transform>();
+    void addNodeToEcsScene(const Scene::Node& node, kt::Registry& scene, const Vec<Mesh>& meshes, EntityHandle parent) {
+      auto entity = scene.create(node.name);
+      auto& transformComp = entity.emplace<components::Transform>();
       transformComp.getLocalMut().setPosition(node.transform.pos()).setRotation(node.transform.rot()).setScale(node.transform.scale());
 
-      if (parent != ecs::INVALID_ENTITY_HANDLE) {
-        transformComp.setParent(entity, {parent, scene.getEcs()});
+      if (parent != INVALID_ENTITY_HANDLE) {
+        transformComp.setParent(entity, {scene, parent});
       }
 
       if (node.meshIndex != ~0u) {
-        entity.addComponent<Mesh>(meshes[node.meshIndex]);
+        entity.emplace<Mesh>(meshes[node.meshIndex]);
 
         Vec<Material> materials;
         auto& mesh = meshes[node.meshIndex];
@@ -25,11 +25,11 @@ namespace kt::gltf {
           materials.push_back(submesh.defaultMaterial);
         }
 
-        entity.addComponent<components::Material>(std::move(materials));
+        entity.emplace<components::Material>(std::move(materials));
       }
 
       for (auto& child : node.children) {
-        addNodeToEcsScene(child, scene, meshes, entity.getHandle());
+        addNodeToEcsScene(child, scene, meshes, entity);
       }
     }
 
@@ -55,13 +55,13 @@ namespace kt::gltf {
     }
   }
 
-  void Scene::addToEcsScene(kt::Scene& scene, ecs::EntityHandle parent) const {
+  void Scene::addToEcsScene(kt::Registry& scene, EntityHandle parent) const {
     KT_DEBUG("Adding glTF scene to ECS scene with {} roots", roots.size());
 
-    if (parent != ecs::INVALID_ENTITY_HANDLE) {
-      ecs::Entity entity = {parent, scene.getEcs()};
-      if (!entity.hasAllComponents<components::Transform>()) {
-        entity.addComponent<components::Transform>();
+    if (parent != INVALID_ENTITY_HANDLE) {
+      Entity entity = {scene, parent};
+      if (!entity.all_of<components::Transform>()) {
+        entity.emplace<components::Transform>();
       }
     }
 

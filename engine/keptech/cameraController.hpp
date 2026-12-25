@@ -5,8 +5,6 @@
 #include <keptech/core/base.hpp>
 #include <keptech/core/events/event.hpp>
 #include <keptech/ecs/entity.hpp>
-#include <keptech/scene.hpp>
-
 
 namespace kt {
   class CameraController {
@@ -18,19 +16,19 @@ namespace kt {
     CameraController& operator=(CameraController&&) = delete;
     virtual ~CameraController() = default;
 
-    CameraController(ecs::Entity entity) { attachTo(entity); }
+    CameraController(Entity entity) { attachTo(entity); }
 
     [[nodiscard]] bool isValid() const {
-      if (!cameraEntity.isValid())
+      if (!cameraEntity)
         return false;
 
-      return cameraEntity.hasAllComponents<components::Transform, components::Camera>();
+      return cameraEntity.all_of<components::Transform, components::Camera>();
     }
 
-    bool attachTo(ecs::Entity entity) {
-      if (!entity.isValid())
+    bool attachTo(Entity entity) {
+      if (!entity)
         return false;
-      if (!entity.hasAllComponents<components::Transform, components::Camera>())
+      if (!entity.all_of<components::Transform, components::Camera>())
         return false;
       this->cameraEntity = entity;
       return true;
@@ -42,11 +40,11 @@ namespace kt {
     void onViewportResize(glm::uvec2 newSize, bool syncWindowAspect = true) {
       if (!isValid())
         return;
-      auto& cam = cameraEntity.getComponents<components::Camera>();
+      auto& cam = cameraEntity.get<components::Camera>();
       cam.sizeToWindowSize(newSize, syncWindowAspect);
     }
 
   protected:
-    ecs::Entity cameraEntity{};
+    Entity cameraEntity{};
   };
 } // namespace kt

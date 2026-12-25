@@ -9,7 +9,6 @@
 #include "keptech/rhi/imageRef.hpp"
 #include "keptech/rhi/profile.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "keptech/scene.hpp"
 #include "passInterface.hpp"
 #include <imgui/imgui.h>
 #include <string>
@@ -39,7 +38,7 @@ namespace kt {
 
     buffersToDrop[frameIndex].clear();
 
-    components::Transform::recalcAllTransforms(Scene::active().getEcs());
+    components::Transform::recalcAllTransforms(Registry::getActive());
 
     debugUi(dt);
 
@@ -179,8 +178,6 @@ namespace kt {
     KT_PROFILE_FUNCTION
 
     auto& rhi = RHI::get();
-
-    auto camera = Scene::active().getActiveCamera();
     static bool showAliasGraph = false;
 
     auto formatSize = [](size_t size) -> std::string {
@@ -213,15 +210,6 @@ namespace kt {
       ImGui::BeginTabBar("#DebugViewTabs");
 
       if (ImGui::BeginTabItem("Stats")) {
-        if (camera.isValid()) {
-
-          auto& camT = camera.getComponents<components::Transform>();
-          auto camPos = camT.getGlobal()[3];
-
-          ImGui::Text("Camera Position: %.2f, %.2f, %.2f", static_cast<double>(camPos.x), static_cast<double>(camPos.y),
-                      static_cast<double>(camPos.z));
-        }
-
         static uint32_t framesPer = 0;
         static float timeAcc = 0.f;
 

@@ -13,7 +13,6 @@
 #include "keptech/rhi/cmdBuf.hpp"
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/pipelineBuilder.hpp"
-#include "keptech/scene.hpp"
 #include "shaders/keptech/pointLight.hpp"
 
 namespace kt {
@@ -110,13 +109,13 @@ namespace kt {
 
     Vec<GpuPointLight> lights;
 
-    auto view = Scene::active().view<components::PointLight, components::Transform>();
+    auto view = Registry::getActive().view<components::PointLight, components::Transform>();
 
     for (const auto& [entity, pointLight, transform] : view.each()) {
       glm::vec3 position = transform.getGlobal()[3];
       if (frustum.intersects(Sphere{.center = position, .radius = pointLight.radius}) != IntersectionType::eNone) {
-        const auto e = kt::ecs::Entity{entity, Scene::active().getEcs()};
-        const auto castsShadows = e.tryGetComponents<kt::components::CastsShadows>();
+        const auto e = kt::Entity{Registry::getActive(), entity};
+        const auto castsShadows = e.try_get<kt::components::CastsShadows>();
         lights.push_back({.position = position,
                           .radius = pointLight.radius,
                           .color = pointLight.color * pointLight.intensity,

@@ -20,6 +20,7 @@ Texture2D<float4> lightingTex;
 
 uniform float2 invViewportSize;
 uniform Texture2D<float2>.Handle integratedBrdf;
+uniform float ambientIntensity;
 
 [shader("pixel")]
 float4 frag(kt::PosUv input) : SV_Target {
@@ -42,7 +43,7 @@ float4 frag(kt::PosUv input) : SV_Target {
     return float4(lightingSample.rgb, 1.0);
   } else if (AMBIENT_CONFIG == 1) {
     let albedo = srgbToLinear(albedoSample.rgb);
-    return float4(lightingSample.rgb + ((albedo * 0.1) * ssao), 1.0);
+    return float4(lightingSample.rgb + ((albedo * ambientIntensity) * ssao), 1.0);
   } else {
     float3 world = camera.depthToWorldPosition(depth, uv);
 
@@ -58,7 +59,8 @@ float4 frag(kt::PosUv input) : SV_Target {
     float roughness = materialSample.g;
     float occlusion = materialSample.a;
 
-    let ambient = kt::computeIbl(albedo, normal, metallic, roughness, viewDir, camera, integratedBrdf).rgb * ssao * occlusion;
+    let ambient =
+        kt::computeIbl(albedo, normal, metallic, roughness, viewDir, camera, integratedBrdf).rgb * ssao * occlusion * ambientIntensity;
 
     float3 lit = ambient + lightingSample.rgb;
     return float4(lit, 1.0);

@@ -8,26 +8,22 @@
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
 #include "keptech/core/window.hpp"
+#include "keptech/ecs/context.hpp"
 #include "keptech/envMap.hpp"
 #include "keptech/gltf/data.hpp"
 #include "keptech/gltf/scene.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/passes/colorGrade.hpp"
 #include "keptech/passes/debug.hpp"
+#include "keptech/passes/defaultDeferred.hpp"
 #include "keptech/passes/fxaa.hpp"
-#include "keptech/passes/geometry.hpp"
-#include "keptech/passes/lightCombine.hpp"
-#include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
-#include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
-#include "keptech/scene.hpp"
-
 
 class SponzaLayer : public kt::Layer {
 public:
   SponzaLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Sponza") {
-    auto& scene = kt::Scene::active();
+    auto& scene = kt::Registry::getActive();
 
     KT_DEBUG("Loading Sponza mesh to memory");
     auto sponzaDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/Sponza.glb");
@@ -49,31 +45,28 @@ public:
     rhi.waitCopyIdle();
     rhi.waitGraphicsIdle();
 
-    auto sponzaEntity = scene.createEntity("Sponza");
+    auto sponzaEntity = scene.create("Sponza");
     sponzaUpload.scene.addToEcsScene(scene, sponzaEntity);
 
-    sponzaEntity.getComponents<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
+    sponzaEntity.get<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
 
-    dataPass.setEnvironmentMap(envMap);
+    defaultDeferredPasses.data.setEnvironmentMap(envMap);
 
-    auto camera = scene.createEntity("Camera");
-    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(11.5f, 55.f, -5.f));
+    auto camera = scene.create("Camera");
+    camera.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(11.5f, 55.f, -5.f));
 
     auto& camComp =
-        camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
-                                                    kt::components::Camera::Params::Perspective{
-                                                        .fovY = glm::radians(60.f),
-                                                    });
+        camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
+                                               kt::components::Camera::Params::Perspective{
+                                                   .fovY = glm::radians(60.f),
+                                               });
     camComp.sizeToWindowSize(window.getRenderSize());
 
-    scene.useCamera(camera);
+    using kt::ecs::literals::operator""_hs;
+    scene.ctx().emplace_as<kt::Entity>("activeCamera"_hs, camera);
     freeController = kt::cameras::FreeCameraController(camera, 3, true);
 
-    dataPass.addToGraph(builder);
-    geomPass.addToGraph(builder);
-    lightPass.addToGraph(builder);
-    ssaoPass.addToGraph(builder);
-    lightCombinePass.addToGraph(builder);
+    defaultDeferredPasses.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
 
@@ -106,11 +99,7 @@ public:
 
 private:
   kt::cameras::FreeCameraController freeController{};
-  kt::DataPass dataPass{};
-  kt::GeometryPass geomPass{};
-  kt::LightPass lightPass{};
-  kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::IBL};
+  kt::DefaultDeferredPasses defaultDeferredPasses{};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};

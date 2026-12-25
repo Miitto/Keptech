@@ -7,26 +7,23 @@
 #include "keptech/core/events/window.hpp"
 #include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
-#include "keptech/scene.hpp"
 #include "keptech/core/window.hpp"
+#include "keptech/ecs/context.hpp"
 #include "keptech/envMap.hpp"
 #include "keptech/gltf/data.hpp"
 #include "keptech/gltf/scene.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/passes/colorGrade.hpp"
 #include "keptech/passes/debug.hpp"
+#include "keptech/passes/defaultDeferred.hpp"
 #include "keptech/passes/fxaa.hpp"
-#include "keptech/passes/geometry.hpp"
-#include "keptech/passes/lightCombine.hpp"
-#include "keptech/passes/lights.hpp"
 #include "keptech/passes/skybox.hpp"
-#include "keptech/passes/ssao.hpp"
 #include "keptech/rhi/rhi.hpp"
 
 class HelmetLayer : public kt::Layer {
 public:
   HelmetLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example helmet") {
-    auto& scene = kt::Scene::active();
+    auto& scene = kt::Registry::getActive();
 
     auto helmetDataRes = kt::gltf::Data::fromFile(ASSET_DIR "meshes/Helmet.glb");
     KT_REQUIRE(helmetDataRes, "Failed to load helmet mesh: {}", helmetDataRes.error());
@@ -45,29 +42,26 @@ public:
     rhi.waitCopyIdle();
     rhi.waitGraphicsIdle();
 
-    auto helmetEntity = scene.createEntity("Helmet");
+    auto helmetEntity = scene.create("Helmet");
     helmetUpload.scene.addToEcsScene(scene, helmetEntity);
 
-    dataPass.setEnvironmentMap(envMap);
+    defaultDeferredPass.data.setEnvironmentMap(envMap);
 
-    auto camera = scene.createEntity("Camera");
-    camera.addComponent<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 5.f, -5.f));
+    auto camera = scene.create("Camera");
+    camera.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 5.f, -5.f));
 
     auto& camComp =
-        camera.addComponent<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
-                                                    kt::components::Camera::Params::Perspective{
-                                                        .fovY = glm::radians(60.f),
-                                                    });
+        camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
+                                               kt::components::Camera::Params::Perspective{
+                                                   .fovY = glm::radians(60.f),
+                                               });
     camComp.sizeToWindowSize(window.getRenderSize());
 
-    scene.useCamera(camera);
+    using kt::ecs::literals::operator""_hs;
+    scene.ctx().emplace_as<kt::Entity>("activeCamera"_hs, camera);
     orbitController = kt::cameras::OrbitCameraController(camera, 3, true);
 
-    dataPass.addToGraph(builder);
-    geomPass.addToGraph(builder);
-    lightPass.addToGraph(builder);
-    ssaoPass.addToGraph(builder);
-    lightCombinePass.addToGraph(builder);
+    defaultDeferredPass.addToGraph(builder);
     skyboxPass.addToGraph(builder, "kt::lit");
     colorGradePass.addToGraph(builder, "kt::skybox");
 
@@ -100,11 +94,7 @@ public:
 
 private:
   kt::cameras::OrbitCameraController orbitController{};
-  kt::DataPass dataPass{};
-  kt::GeometryPass geomPass{};
-  kt::LightPass lightPass{};
-  kt::SsaoPass ssaoPass{};
-  kt::LightCombinePass lightCombinePass{kt::LightCombinePass::Mode::IBL};
+  kt::DefaultDeferredPasses defaultDeferredPass{};
   kt::SkyboxPass skyboxPass{};
   kt::ColorGradePass colorGradePass{};
   kt::FxaaPass fxaaPass{};

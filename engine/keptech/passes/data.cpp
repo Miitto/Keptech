@@ -4,9 +4,9 @@
 #include "keptech/components/camera.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/profile.hpp"
+#include "keptech/ecs/context.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/mesh.hpp"
-#include "keptech/scene.hpp"
 
 namespace kt {
 
@@ -48,7 +48,7 @@ namespace kt {
 
     calcJitter();
 
-    auto& scene = Scene::active();
+    auto& scene = Registry::getActive();
     auto view = scene.view<Mesh, components::Material, components::Transform>();
     objects.clear();
     Vec<GpuObject> gpuObjects;
@@ -68,8 +68,13 @@ namespace kt {
     }
     // std::cout << "Jitter x: " << jitter.x << ", Jitter y: " << jitter.y << std::endl;
     components::Camera::Uniforms camUniforms{};
-    auto cam = scene.getActiveCamera();
-    auto [camT, camC] = cam.getComponents<components::Transform, components::Camera>();
+    using kt::ecs::literals::operator""_hs;
+    auto cam = scene.ctx().get_or_emplace_as<Entity>("activeCamera"_hs, {});
+
+    auto& camT = cam.get_or_emplace<components::Transform>();
+    auto& camC = cam.get_or_emplace<components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
+                                                        kt::components::Camera::Params::Perspective{}, graph.getRenderResolution());
+
     camUniforms.invViewMatrix = camT.getGlobal();
     camUniforms.viewMatrix = glm::inverse(camUniforms.invViewMatrix);
     camC.recalculateProjectionMatrix();

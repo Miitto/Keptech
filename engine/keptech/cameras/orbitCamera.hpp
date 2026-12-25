@@ -9,7 +9,7 @@ namespace kt::cameras {
   class OrbitCameraController : public CameraController {
   public:
     OrbitCameraController() = default;
-    OrbitCameraController(ecs::Entity entity, int panButton = 2, bool sizeToWindow = false, bool syncWindowAspect = true)
+    OrbitCameraController(Entity entity, int panButton = 2, bool sizeToWindow = false, bool syncWindowAspect = true)
         : CameraController(entity), panButton(panButton), sizeToWindow(sizeToWindow), syncWindowAspect(syncWindowAspect) {}
 
     float& getSensitivity() { return sens; }
@@ -76,7 +76,7 @@ namespace kt::cameras {
             zoom = std::max(zoom, 1.f);
             return Propagation::None;
           })) {
-        auto& camTransform = cameraEntity.getComponents<kt::components::Transform>();
+        auto& camTransform = cameraEntity.get<kt::components::Transform>();
 
         auto& transform = camTransform.getLocalMut();
 

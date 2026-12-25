@@ -2,7 +2,7 @@
 #include "imgui.h"
 #include "keptech/core/gui.h"
 #include "keptech/core/profile.hpp"
-#include "keptech/scene.hpp"
+#include "keptech/ecs/context.hpp"
 
 namespace kt::components {
   namespace {
@@ -16,19 +16,19 @@ namespace kt::components {
 
   void Transform::markDirty() {
     flags.set(Flags::TransformDirty);
-    Scene::active().getEcs().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
+    Registry::getActive().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
   }
 
   void Transform::markDepthDirty() {
-    Scene::active().getEcs().ctx().insert_or_assign<TransformDepthSortState>(TransformDepthSortState{.needsDepthSort = true});
-    Scene::active().getEcs().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
+    Registry::getActive().ctx().insert_or_assign<TransformDepthSortState>(TransformDepthSortState{.needsDepthSort = true});
+    Registry::getActive().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
   }
 
   void Transform::recalculateDepth() {
     KT_PROFILE_FUNCTION
     bool depthChanged = false;
     for (auto& child : children) {
-      auto& childTransform = child.getComponents<Transform>();
+      auto& childTransform = child.get<Transform>();
       if (childTransform.depth != depth + 1) {
         depthChanged = true;
       }
@@ -50,18 +50,18 @@ namespace kt::components {
       global = local.toMatrix();
 
       for (auto& child : children) {
-        auto& childTransform = child.getComponents<Transform>();
+        auto& childTransform = child.get<Transform>();
         childTransform.flags.set(Flags::TransformDirty);
       }
 
-      if (parent.isValid()) {
-        auto& parentTransform = parent.getComponents<Transform>();
+      if (parent) {
+        auto& parentTransform = parent.get<Transform>();
         global = parentTransform.getGlobal() * global;
       }
     }
   }
 
-  void Transform::recalcAllTransforms(ecs::Ecs& ecs) {
+  void Transform::recalcAllTransforms(Registry& ecs) {
     KT_PROFILE_FUNCTION
 
     auto* depthSortState = ecs.ctx().find<TransformDepthSortState>();
@@ -83,7 +83,7 @@ namespace kt::components {
     ecs.ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = false});
   }
 
-  void Transform::setParent(const ecs::Entity self, const ecs::Entity newParent) {
+  void Transform::setParent(const Entity self, const Entity newParent) {
     if (parent == newParent) {
       return;
     }
@@ -91,16 +91,16 @@ namespace kt::components {
     auto oldDepth = depth;
 
     markDirty();
-    if (parent.isValid() && parent.hasAllComponents<Transform>()) {
-      auto& p = parent.getComponents<Transform>();
+    if (parent && parent.all_of<Transform>()) {
+      auto& p = parent.get<Transform>();
       p.removeChild(self);
       depth = p.depth + 1;
     } else {
       depth = 1;
     }
     parent = newParent;
-    if (newParent.isValid() && newParent.hasAllComponents<Transform>()) {
-      auto& p = newParent.getComponents<Transform>();
+    if (newParent && newParent.all_of<Transform>()) {
+      auto& p = newParent.get<Transform>();
       p.children.push_back(self);
     }
 
@@ -124,7 +124,7 @@ namespace kt::components {
     return local;
   }
 
-  [[nodiscard]] ecs::Entity Transform::getParent() const { return parent; }
+  [[nodiscard]] Entity Transform::getParent() const { return parent; }
   void Transform::inspectorUi(kt::gui::Frame& frame, bool readOnly) {
     frame.separatorText("Transform");
 
@@ -145,8 +145,6 @@ namespace kt::components {
     }
   }
 
-  void Transform::removeChild(const ecs::Entity child) {
-    children.erase(std::remove(children.begin(), children.end(), child), children.end());
-  }
+  void Transform::removeChild(const Entity child) { children.erase(std::remove(children.begin(), children.end(), child), children.end()); }
 
 } // namespace kt::components

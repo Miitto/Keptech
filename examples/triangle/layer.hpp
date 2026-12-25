@@ -1,9 +1,6 @@
 #pragma once
 
-#include "keptech/components/transform.hpp"
-#include "keptech/core/kt-logger.hpp"
 #include "keptech/core/layers/layer.hpp"
-#include "keptech/scene.hpp"
 #include "keptech/core/window.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/rhi/rhi.hpp"
@@ -12,8 +9,6 @@
 class ExampleLayer : public kt::Layer {
 public:
   ExampleLayer(kt::Window& window, kt::RenderGraph& builder, kt::rhi::RHI& rhi) : kt::Layer("Example Mesh Shader") {
-    auto& scene = kt::Scene::active();
-
     auto& pass = builder.addPass("Triangle");
     pass.setInterface(&trianglePass);
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "keptech/std/uint2.hpp"
 #ifdef near
 #undef near
 #endif
@@ -64,9 +65,8 @@ namespace kt::components {
       };
     };
 
-    Camera(PerspectiveType perspectiveType, Params::Common common, Params::Perspective perspective, Viewport viewport = {},
-           Rect2D<uint32_t, uint32_t> scissor = {})
-        : projectionType(static_cast<ProjectionType>(perspectiveType)), viewport(viewport), scissor(scissor),
+    Camera(PerspectiveType perspectiveType, Params::Common common, Params::Perspective perspective, uint2 resolution = {1920, 1080})
+        : projectionType(static_cast<ProjectionType>(perspectiveType)), resolution(resolution),
           params({.common = common, .perspective = perspective}) {}
 
     void recalculateProjectionMatrix();
@@ -74,10 +74,8 @@ namespace kt::components {
     void sizeToWindowSize(glm::ivec2 size, bool correctAspectRatio = true) {
       if (correctAspectRatio)
         params.common.aspectRatio = static_cast<float>(size.x) / static_cast<float>(size.y);
-      viewport.width = static_cast<float>(size.x);
-      viewport.height = static_cast<float>(size.y);
-      scissor.width = static_cast<uint32_t>(size.x);
-      scissor.height = static_cast<uint32_t>(size.y);
+
+      resolution = {static_cast<uint32_t>(size.x), static_cast<uint32_t>(size.y)};
       dirty = true;
     }
 
@@ -112,17 +110,19 @@ namespace kt::components {
       return *this;
     }
 
-    Viewport& getViewport() { return viewport; }
-    Rect2D<uint32_t, uint32_t>& getScissor() { return scissor; }
-    [[nodiscard]] const Viewport& getViewport() const { return viewport; }
-    [[nodiscard]] const Rect2D<uint32_t, uint32_t>& getScissor() const { return scissor; }
+    uint2 getResolution() const { return resolution; }
+    void setResolution(uint2 res) {
+      resolution = res;
+      dirty = true;
+    }
+
+    [[nodiscard]] bool isDirty() const { return dirty; }
 
   private:
     glm::mat4 projectionMatrix{1.0f};
     ProjectionType projectionType{ProjectionType::Perspective};
 
-    Viewport viewport{};
-    Rect2D<uint32_t, uint32_t> scissor{};
+    uint2 resolution{1920, 1080};
 
     Params params{};
     bool dirty = true;
