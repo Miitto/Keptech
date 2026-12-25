@@ -9,7 +9,10 @@ namespace kt::gltf {
     void addNodeToEcsScene(const Scene::Node& node, kt::Registry& scene, const Vec<Mesh>& meshes, EntityHandle parent) {
       auto entity = scene.create(node.name);
       auto& transformComp = entity.emplace<components::Transform>();
-      transformComp.getLocalMut().setPosition(node.transform.pos()).setRotation(node.transform.rot()).setScale(node.transform.scale());
+      transformComp.getLocalMut(entity)
+          .setPosition(node.transform.pos())
+          .setRotation(node.transform.rot())
+          .setScale(node.transform.scale());
 
       if (parent != INVALID_ENTITY_HANDLE) {
         transformComp.setParent(entity, {scene, parent});

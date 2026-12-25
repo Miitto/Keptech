@@ -4,6 +4,7 @@
 #include "keptech/rhi/imageFormat.hpp"
 #include "keptech/rhi/textureHandle.hpp"
 #include "keptech/std/result.hpp"
+#include "keptech/std/uint3.hpp"
 
 #ifndef KT_DISABLE_STATS
 #include "keptech/std/slotmap.hpp"
@@ -20,7 +21,7 @@ namespace kt::rhi {
     ImageDim dim() const;
     uint32_t mips() const;
     uint32_t layers() const;
-    glm::uvec3 getExtent() const;
+    uint3 getExtent() const;
     const std::string& getName() const;
     Bitflag<ImageUsage> getUsage() const;
     void setTextureIndex(TextureHandle index);
@@ -40,7 +41,7 @@ namespace kt::rhi {
     operator ImageRef(this const Image& self);
 
     static Result<Image, ImageCreateError> create(const ImageCreateInfo& info);
-    kt::Result<Image, ImageCreateError> resize(this const Image& self, const glm::uvec3& newExtent);
+    kt::Result<Image, ImageCreateError> resize(this const Image& self, const uint3& newExtent);
 
     ImageBase() = default;
     ImageBase(const ImageBase&) = delete;
@@ -54,15 +55,15 @@ namespace kt::rhi {
         : name(info.getName()), _dim(info.getImageDim()), _format(info.getFormat()), extent(info.getExtent()), usage(info.getUsage()),
           _mips(info.getMipLevels()), _layers(info.getArrayLayers()), _flags(info.getFlags()) {}
 
-    ImageBase(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips,
-              uint32_t layers, Bitflag<ImageCreateFlags> flags)
+    ImageBase(std::string name, ImageDim dim, ImageFormat format, uint3 extent, Bitflag<ImageUsage> usage, uint32_t mips, uint32_t layers,
+              Bitflag<ImageCreateFlags> flags)
         : name(std::move(name)), _dim(dim), _format(format), extent(extent), usage(usage), _mips(mips), _layers(layers), _flags(flags) {}
 
   private:
     std::string name{};
     ImageDim _dim = ImageDim::e2D;
     ImageFormat _format = ImageFormat::Undefined;
-    glm::uvec3 extent{};
+    uint3 extent{};
     Bitflag<ImageUsage> usage{};
     uint32_t _mips = 1;
     uint32_t _layers = 1;

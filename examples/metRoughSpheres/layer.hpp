@@ -45,12 +45,12 @@ public:
     auto spheresEntity = scene.create("Spheres");
     spheresUpload.scene.addToEcsScene(scene, spheresEntity);
 
-    spheresEntity.get<kt::components::Transform>().getLocalMut().resize(glm::vec3(5.f));
+    spheresEntity.get<kt::components::Transform>().getLocalMut(spheresEntity).resize(glm::vec3(5.f));
 
     defaultDeferredPasses.data.setEnvironmentMap(envMap);
 
     auto camera = scene.create("Camera");
-    camera.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 1.8f, 28.f)).lookAt(glm::vec3(0.f, 1.8f, 0.f));
+    camera.emplace<kt::components::Transform>().getLocalMut(camera).translate(glm::vec3(0.f, 1.8f, 28.f)).lookAt(glm::vec3(0.f, 1.8f, 0.f));
 
     auto& camComp =
         camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},

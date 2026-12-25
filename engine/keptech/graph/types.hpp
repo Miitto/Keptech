@@ -15,6 +15,8 @@
 #include "keptech/rhi/image.hpp"
 #include "keptech/rhi/imageLayout.hpp"
 #include "keptech/rhi/pipelineStageFlags.hpp"
+#include "keptech/std/float3.hpp"
+#include "keptech/std/uint3.hpp"
 #include "keptech/std/vec.hpp"
 #include <array>
 #include <cstdint>
@@ -196,8 +198,8 @@ namespace kt {
     rhi::ImageFormat format = rhi::ImageFormat::Undefined;
     BufferInfo bufferInfo{};
     AttachmentSize sizeType = AttachmentSize::ResolutionRelative;
-    glm::vec3 ratioSize{1.f, 1.f, 1.f};
-    glm::uvec3 size{0, 0, 1};
+    float3 ratioSize{1.f, 1.f, 1.f};
+    uint3 size{0, 0, 1};
     uint32_t layers = 1;
     uint32_t mipLevels = 1;
     uint32_t samples = 1;

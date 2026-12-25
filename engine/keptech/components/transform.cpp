@@ -14,8 +14,8 @@ namespace kt::components {
     };
   } // namespace
 
-  void Transform::markDirty() {
-    flags.set(Flags::TransformDirty);
+  void Transform::markDirty(Entity self) {
+    self.emplace_or_replace<TransformDirtyTag>();
     Registry::getActive().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
   }
 
@@ -24,7 +24,7 @@ namespace kt::components {
     Registry::getActive().ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = true});
   }
 
-  void Transform::recalculateDepth() {
+  void Transform::recalculateDepth(Entity self) {
     KT_PROFILE_FUNCTION
     bool depthChanged = false;
     for (auto& child : children) {
@@ -33,8 +33,8 @@ namespace kt::components {
         depthChanged = true;
       }
       childTransform.depth = depth + 1;
-      childTransform.markDirty();
-      childTransform.recalculateDepth();
+      childTransform.markDirty(self);
+      childTransform.recalculateDepth(self);
     }
 
     if (depthChanged) {
@@ -42,16 +42,16 @@ namespace kt::components {
     }
   }
 
-  void Transform::recalculateGlobalTransform() {
+  void Transform::recalculateGlobalTransform(Entity self, bool batch) {
     KT_PROFILE_FUNCTION
     prevGlobal = global;
-    if (flags.has(Flags::TransformDirty)) {
-      flags.clear(Flags::TransformDirty);
+    if (batch || self.all_of<TransformDirtyTag>()) {
+      if (!batch)
+        self.remove<TransformDirtyTag>();
       global = local.toMatrix();
 
       for (auto& child : children) {
-        auto& childTransform = child.get<Transform>();
-        childTransform.flags.set(Flags::TransformDirty);
+        child.emplace_or_replace<TransformDirtyTag>();
       }
 
       if (parent) {
@@ -75,10 +75,12 @@ namespace kt::components {
       return;
     }
 
-    auto view = ecs.view<Transform>();
-    for (auto [entity, transform] : view.each()) {
-      transform.recalculateGlobalTransform();
+    auto view = ecs.view<Transform, TransformDirtyTag>();
+    for (const auto& [entity, transform] : view.each()) {
+      transform.recalculateGlobalTransform({ecs, entity}, true);
     }
+
+    ecs.clear<TransformDirtyTag>();
 
     ecs.ctx().insert_or_assign<TransformRecalcState>(TransformRecalcState{.needsRecalc = false});
   }
@@ -90,7 +92,7 @@ namespace kt::components {
 
     auto oldDepth = depth;
 
-    markDirty();
+    markDirty(self);
     if (parent && parent.all_of<Transform>()) {
       auto& p = parent.get<Transform>();
       p.removeChild(self);
@@ -105,11 +107,11 @@ namespace kt::components {
     }
 
     if (depth != oldDepth) {
-      recalculateDepth();
+      recalculateDepth(self);
       markDepthDirty();
     }
 
-    recalculateDepth();
+    recalculateDepth(self);
   }
   [[nodiscard]] uint32_t Transform::getDepth() const { return depth; }
 
@@ -119,8 +121,8 @@ namespace kt::components {
 
   glm::vec3 Transform::getGlobalPosition() const { return glm::vec3(global[3]); }
 
-  maths::Transform& Transform::getLocalMut() {
-    markDirty();
+  maths::Transform& Transform::getLocalMut(Entity self) {
+    markDirty(self);
     return local;
   }
 

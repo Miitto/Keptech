@@ -42,7 +42,7 @@ namespace kt::cameras {
           if (!moving)
             return Propagation::Bubble;
 
-          auto& rot = camTransform.getLocalMut().rot();
+          auto& rot = camTransform.getLocalMut(cameraEntity).rot();
 
           auto euler = glm::degrees(glm::eulerAngles(rot));
 
@@ -118,7 +118,7 @@ namespace kt::cameras {
 
       movement *= mul;
 
-      camTransform.getLocalMut().translate(movement);
+      camTransform.getLocalMut(cameraEntity).translate(movement);
     }
 
     [[nodiscard]] bool moving() const { return Input::get().isMouseButtonDown(controlButton); }

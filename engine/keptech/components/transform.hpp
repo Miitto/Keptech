@@ -15,15 +15,12 @@ namespace kt {
 }
 
 namespace kt::components {
+
+  struct TransformDirtyTag {};
   class Transform {
   public:
-    enum class Flags : uint8_t {
-      None = 0,
-      TransformDirty = BIT(0),
-    };
-
-    void recalculateDepth();
-    void recalculateGlobalTransform();
+    void recalculateDepth(Entity self);
+    void recalculateGlobalTransform(Entity self, bool batch = false);
 
     static void recalcAllTransforms(Registry& ecs);
 
@@ -35,13 +32,13 @@ namespace kt::components {
     [[nodiscard]] const glm::mat4& getPrevGlobal() const;
     glm::vec3 getGlobalPosition() const;
 
-    maths::Transform& getLocalMut();
+    maths::Transform& getLocalMut(Entity self);
 
     [[nodiscard]] Entity getParent() const;
 
     void inspectorUi(kt::gui::Frame& frame, bool readOnly = false);
 
-    void markDirty();
+    void markDirty(Entity self);
     void markDepthDirty();
 
   private:
@@ -53,6 +50,5 @@ namespace kt::components {
     Entity parent = Entity{};
     Vec<Entity> children{};
     uint32_t depth = 0;
-    Bitflag<Flags> flags = Flags::TransformDirty;
   };
 } // namespace kt::components

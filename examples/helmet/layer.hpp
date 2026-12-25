@@ -48,7 +48,7 @@ public:
     defaultDeferredPass.data.setEnvironmentMap(envMap);
 
     auto camera = scene.create("Camera");
-    camera.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.f, 5.f, -5.f));
+    camera.emplace<kt::components::Transform>().getLocalMut(camera).translate(glm::vec3(0.f, 5.f, -5.f));
 
     auto& camComp =
         camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},

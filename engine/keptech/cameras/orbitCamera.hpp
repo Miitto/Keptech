@@ -78,7 +78,7 @@ namespace kt::cameras {
           })) {
         auto& camTransform = cameraEntity.get<kt::components::Transform>();
 
-        auto& transform = camTransform.getLocalMut();
+        auto& transform = camTransform.getLocalMut(cameraEntity);
 
         glm::quat rot{glm::vec3(glm::radians(pitch), glm::radians(yaw), 0.f)};
         glm::vec3 dir = rot * kt::FORWARD;

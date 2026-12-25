@@ -59,7 +59,7 @@ public:
 
     auto createSphere = [&](std::string name, glm::vec3 position, const kt::Material& material) {
       auto entity = scene.create(name);
-      entity.emplace<kt::components::Transform>().getLocalMut().setPosition(position);
+      entity.emplace<kt::components::Transform>().getLocalMut(entity).setPosition(position);
       entity.emplace<kt::Mesh>(sphereMesh);
       kt::Vec<kt::Material> materialVec{material};
       entity.emplace<kt::components::Material>(materialVec);
@@ -90,7 +90,7 @@ public:
     // Create an entity for a point light.
     lightEntity = scene.create("Point Light");
     // Add a transform to the light and move it up 4 units.
-    lightEntity.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(0.0f, 4.0f, 0.0f));
+    lightEntity.emplace<kt::components::Transform>().getLocalMut(lightEntity).translate(glm::vec3(0.0f, 4.0f, 0.0f));
     // Add the point light component to the light entity. This is a simple point light with a blueish color, intensity of 1, and radius
     // of 10.
     lightEntity.emplace<kt::components::PointLight>(glm::vec3{.5f, .5f, .7f}, 1.f, 10.f);
@@ -100,7 +100,7 @@ public:
     auto camera = scene.create("Camera");
     // Add a transform to the camera.
     camera.emplace<kt::components::Transform>()
-        .getLocalMut()
+        .getLocalMut(camera)
         .translate(glm::vec3(12.0f, 4.0f, 4.0f))
         .lookAt(glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 

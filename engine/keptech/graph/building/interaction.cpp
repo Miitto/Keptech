@@ -103,7 +103,7 @@ namespace kt {
         .format = info.format,
         .sizeType = info.sizeType,
         .ratioSize = info.size,
-        .size = {info.size.x, info.size.y, 1},
+        .size = {static_cast<u32>(info.size.x), static_cast<u32>(info.size.y), 1},
         .layers = info.layers,
         .mipLevels = info.mipLevels,
         .samples = info.samples,

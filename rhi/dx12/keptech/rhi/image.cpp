@@ -104,7 +104,7 @@ namespace kt::rhi {
     return std::move(i);
   }
 
-  kt::Result<Image, ImageCreateError> ImageBase::resize(this const Image& self, const glm::uvec3& newExtent) {
+  kt::Result<Image, ImageCreateError> ImageBase::resize(this const Image& self, const uint3& newExtent) {
     if (!self.allocation) {
       return {ImageCreateError::AllocationFailed};
     }
@@ -202,8 +202,8 @@ namespace kt::rhi {
       RHI::get().dxRegisterSampledImage(*this);
     }
   }
-  Image::Image(std::string name, ImageDim dim, ImageFormat format, glm::uvec3 extent, Bitflag<ImageUsage> usage, uint32_t mips,
-               uint32_t layers, Bitflag<ImageCreateFlags> flags, Allocation allocation)
+  Image::Image(std::string name, ImageDim dim, ImageFormat format, uint3 extent, Bitflag<ImageUsage> usage, uint32_t mips, uint32_t layers,
+               Bitflag<ImageCreateFlags> flags, Allocation allocation)
       : ImageBase(std::move(name), dim, format, extent, usage, mips, layers, flags), allocation(allocation),
         resource(allocation->GetResource()) {
     resource->AddRef();

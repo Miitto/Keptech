@@ -48,12 +48,12 @@ public:
     auto sponzaEntity = scene.create("Sponza");
     sponzaUpload.scene.addToEcsScene(scene, sponzaEntity);
 
-    sponzaEntity.get<kt::components::Transform>().getLocalMut().resize(glm::vec3(25.f));
+    sponzaEntity.get<kt::components::Transform>().getLocalMut(sponzaEntity).resize(glm::vec3(25.f));
 
     defaultDeferredPasses.data.setEnvironmentMap(envMap);
 
     auto camera = scene.create("Camera");
-    camera.emplace<kt::components::Transform>().getLocalMut().translate(glm::vec3(11.5f, 55.f, -5.f));
+    camera.emplace<kt::components::Transform>().getLocalMut(camera).translate(glm::vec3(11.5f, 55.f, -5.f));
 
     auto& camComp =
         camera.emplace<kt::components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
