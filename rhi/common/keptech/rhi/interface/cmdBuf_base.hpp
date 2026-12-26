@@ -28,6 +28,8 @@ namespace kt::rhi {
 
     CommandBuffer& clearColorImage(this CommandBuffer& self, const rhi::ImageRef& image, const std::array<float, 4>& clearColor);
     CommandBuffer& clearDepthStencilImage(this CommandBuffer& self, const rhi::ImageRef& image, float clearDepth, uint8_t clearStencil);
+    CommandBuffer& clearDepthStencilImage(this CommandBuffer& self, const rhi::ImageRef& image, float clearDepth, uint8_t clearStencil,
+                                          const std::span<const Rect2D<float, float>>& rects);
 
     CommandBuffer& setViewport(this CommandBuffer& self, const Viewport& viewport);
     CommandBuffer& setScissor(this CommandBuffer& self, const Rect2D<uint32_t, uint32_t>& rect);

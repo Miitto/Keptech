@@ -1,9 +1,12 @@
+#include "components/castsShadows.hpp"
+#include "components/pointLight.hpp"
 #include "keptech/app.hpp"
 
 #include "keptech/buffers.hpp"
 #include "keptech/components/transform.hpp"
 #include "keptech/core/gui.h"
 #include "keptech/core/layers/layerStack.hpp"
+#include "keptech/ecs/literals.hpp"
 #include "keptech/graph/graph.hpp"
 #include "keptech/input.hpp"
 #include "keptech/physics/system.hpp"
@@ -59,9 +62,10 @@ int main() {
       return -1;
     }
 
-    mainRegistry.runOnNewRegistryCallbacks();
+    auto renderGroupCallback = [](Registry& registry) { registry.group<components::Transform, components::TransformDirtyTag>(); };
+    mainRegistry.registerOnNewRegistryCallback(renderGroupCallback);
 
-    mainRegistry.sort<kt::components::Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
+    mainRegistry.runOnNewRegistryCallbacks();
 
     rg.build();
 

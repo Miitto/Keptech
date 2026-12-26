@@ -19,10 +19,16 @@ namespace kt {
     Submesh submesh;
   };
 
+  struct CameraData {
+    Frustum frustum;
+    float3 position;
+  };
+
   class DataPass : public RenderPassInterface {
   public:
-    static constexpr const char* CAMERA_FRUSTUM_KEY = "kt::data::cameraFrustum";
-    static constexpr const char* OBJECTS_KEY = "kt::data::objects";
+    static constexpr const char* CAMERA_DATA_KEY = "kt::data::cameraData";
+    static constexpr const char* STATIC_OBJECTS_KEY = "kt::data::staticObjects";
+    static constexpr const char* DYNAMIC_OBJECTS_KEY = "kt::data::dynamicObjects";
     static constexpr const char* JITTER_KEY = "kt::data::jitter";
 
     DataPass() = default;
@@ -42,8 +48,9 @@ namespace kt {
   private:
     size_t camIndex = 0;
     size_t objectsIndex = 0;
-    Vec<Object> objects{};
-    Frustum cameraFrustum{};
+    Vec<Object> staticObjects{};
+    Vec<Object> dynamicObjects{};
+    CameraData cameraData{};
     EnvMap envMap{};
     glm::vec2 jitter{}; // Jitter[0] = x, Jitter[1] = y
     glm::uvec2 screenSize{};

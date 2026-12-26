@@ -1,8 +1,10 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
+#include "keptech/passes/data.hpp"
 #include "keptech/rhi/image.hpp"
 #include "keptech/rhi/pipeline.hpp"
+#include <unordered_set>
 
 namespace kt {
   struct Frustum;
@@ -27,14 +29,18 @@ namespace kt {
       size_t drawCount;
       glm::vec3 lightPosition;
       float radius;
+      size_t copyFrom = -1ull;
     };
 
-    std::vector<DrawData> drawData;
-    std::vector<glm::mat4> shadowMatrices;
+    Vec<DrawData> drawData;
+    size_t staticDrawDataCount = 0;
+    Vec<glm::mat4> shadowMatrices;
     size_t initialLightCount = 6;
-    const Frustum* cameraFrustum = nullptr;
-    std::vector<rhi::Image> shadowAtlases;
+    const CameraData* cameraData = nullptr;
+    Vec<rhi::Image> shadowAtlases;
     rhi::Pipeline pipeline;
+
+    std::unordered_set<size_t> newAtlases;
 
     size_t matsIndex = 0;
     size_t drawCommandIndex = 0;

@@ -83,33 +83,57 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    writtenObjects = graph.getUserData<Vec<Object>>(DataPass::OBJECTS_KEY);
-    cameraFrustum = graph.getUserData<Frustum>(DataPass::CAMERA_FRUSTUM_KEY);
+    staticObjects = graph.getUserData<Vec<Object>>(DataPass::STATIC_OBJECTS_KEY);
+    dynamicObjects = graph.getUserData<Vec<Object>>(DataPass::DYNAMIC_OBJECTS_KEY);
+    cameraData = graph.getUserData<CameraData>(DataPass::CAMERA_DATA_KEY);
     // jitter = graph.getUserData<glm::vec2>("kt::data::jitter");
 
-    KT_ASSERT(writtenObjects != nullptr,
-              "Geometry pass requires a pointer to a vector of objects. Make sure that the DataPass is added "
-              "to the render graph before the GeometryPass, or that \"kt::data::writtenObjects\" is set in the render graph user data "
-              "before the GeometryPass was set up.");
-
-    KT_ASSERT(cameraFrustum != nullptr, "Geometry pass requires a pointer to a camera frustum. Make sure that the DataPass is added "
-                                        "to the render graph before the GeometryPass, or that \"kt::data::cameraFrustum\" is set in the "
-                                        "render graph user data before the GeometryPass was set up.");
+    KT_ASSERT(cameraData != nullptr, "Geometry pass requires a pointer to a camera data. Make sure that the DataPass is added "
+                                     "to the render graph before the GeometryPass, or that \"kt::data::cameraData\" is set in the "
+                                     "render graph user data before the GeometryPass was set up.");
   }
 
   void GeometryPass::prepare(RenderGraph& graph) {
     KT_PROFILE_FUNCTION
 
-    auto frustum = *cameraFrustum;
+    auto frustum = cameraData->frustum;
+    auto camPos = cameraData->position;
 
-    Vec<kt::rhi::DrawIndexedCommand> drawCommands;
-    drawCommands.reserve(writtenObjects->size());
-    for (uint32_t i = 0; i < writtenObjects->size(); ++i) {
-      auto& obj = (*writtenObjects)[i];
+    struct Cmd {
+      kt::rhi::DrawIndexedCommand cmd;
+      float distance;
+    };
+
+    Vec<Cmd> cmds;
+    cmds.reserve(staticObjects->size() + dynamicObjects->size());
+    for (uint32_t i = 0; i < staticObjects->size(); ++i) {
+      auto& obj = (*staticObjects)[i];
       if (frustum.intersects(obj.submesh.boundingSphere) != IntersectionType::eNone) {
-        drawCommands.emplace_back(obj.submesh.indexCount, 1, obj.submesh.indexOffset, obj.submesh.vertexOffset, i);
+        auto diff = glm::vec3(obj.modelMatrix[3]) - camPos;
+        float distance = glm::dot(diff, diff);
+
+        cmds.emplace_back(rhi::DrawIndexedCommand{obj.submesh.indexCount, 1, obj.submesh.indexOffset, obj.submesh.vertexOffset, i},
+                          distance);
       }
     }
+
+    for (uint32_t i = 0; i < dynamicObjects->size(); ++i) {
+      auto& obj = (*dynamicObjects)[i];
+      if (frustum.intersects(obj.submesh.boundingSphere) != IntersectionType::eNone) {
+        auto diff = glm::vec3(obj.modelMatrix[3]) - camPos;
+        float distance = glm::dot(diff, diff);
+
+        cmds.emplace_back(rhi::DrawIndexedCommand{obj.submesh.indexCount, 1, obj.submesh.indexOffset, obj.submesh.vertexOffset,
+                                                  static_cast<uint32_t>(staticObjects->size() + i)},
+                          distance);
+      }
+    }
+
+    std::sort(cmds.begin(), cmds.end(), [](const Cmd& a, const Cmd& b) { return a.distance < b.distance; });
+
+    Vec<kt::rhi::DrawIndexedCommand> drawCommands;
+    drawCommands.reserve(cmds.size());
+    std::transform(cmds.begin(), cmds.end(), std::back_inserter(drawCommands), [](const Cmd& c) { return c.cmd; });
 
     size_t drawCommandsBufferSize = drawCommands.size() * sizeof(kt::rhi::DrawIndexedCommand);
     {

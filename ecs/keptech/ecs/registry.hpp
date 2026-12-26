@@ -31,9 +31,9 @@ namespace kt {
     ecs::Ctx& ctx(); // NOLINT. Intended shadowing of entt::registry::ctx() to return kt::ecs::Ctx instead of entt::registry::context.
     [[nodiscard]] const ecs::Ctx& ctx() const; // NOLINT. Intended shadowing
 
-    SlotmapHandle registerOnNewRegistryCallback(std::function<void(Registry&)> callback);
+    static SlotmapHandle registerOnNewRegistryCallback(std::function<void(Registry&)> callback);
 
-    void unregisterOnNewRegistryCallback(SlotmapHandle handle);
+    static void unregisterOnNewRegistryCallback(SlotmapHandle handle);
 
     void runOnNewRegistryCallbacks();
 

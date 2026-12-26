@@ -1,13 +1,10 @@
 #pragma once
 
+#include "keptech/ecs/literals.hpp"
 #include <entt/entity/helper.hpp>
 #include <entt/entity/registry.hpp>
 
 namespace kt::ecs {
-  namespace literals {
-    using namespace entt::literals;
-  }
-
   class Ctx : public entt::registry::context {
   public:
     template <typename T> T& get_or_emplace(const T& value) {

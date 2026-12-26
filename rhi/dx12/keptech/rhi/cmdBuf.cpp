@@ -86,6 +86,36 @@ namespace kt::rhi {
 
     return self;
   }
+
+  CommandBuffer& CommandBufferBase::clearDepthStencilImage(this CommandBuffer& self, const rhi::ImageRef& image, float clearDepth,
+                                                           uint8_t clearStencil, const std::span<const Rect2D<float, float>>& rects) {
+    D3D12_CLEAR_FLAGS clearFlags = static_cast<D3D12_CLEAR_FLAGS>(0);
+    switch (image.format()) {
+    // TODO: Other depth formats
+    case ImageFormat::D16_UNORM:
+    case ImageFormat::D32_FLOAT:
+      clearFlags |= D3D12_CLEAR_FLAG_DEPTH;
+      break;
+    default:
+      break;
+    }
+
+    Vec<D3D12_RECT> d3dRects;
+    d3dRects.reserve(rects.size());
+    for (const auto& rect : rects) {
+      d3dRects.push_back(D3D12_RECT{
+          .left = static_cast<LONG>(rect.x),
+          .top = static_cast<LONG>(rect.y),
+          .right = static_cast<LONG>(rect.x + rect.width),
+          .bottom = static_cast<LONG>(rect.y + rect.height),
+      });
+    }
+
+    self.cmdList->ClearDepthStencilView(image.dxGetRtvDsvHandle(), clearFlags, clearDepth, clearStencil, static_cast<UINT>(d3dRects.size()),
+                                        d3dRects.data());
+
+    return self;
+  }
 #pragma endregion
 
 #pragma region Rendering

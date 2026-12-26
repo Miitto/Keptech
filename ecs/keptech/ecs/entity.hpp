@@ -11,5 +11,6 @@ namespace kt {
   public:
     Entity() = default;
     Entity(Registry& registry, EntityHandle handle) : entt::handle(registry, handle) {}
+    Entity(entt::registry& registry, EntityHandle handle) : entt::handle(registry, handle) {}
   };
 } // namespace kt

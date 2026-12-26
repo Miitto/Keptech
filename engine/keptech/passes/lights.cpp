@@ -94,18 +94,17 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    cameraFrustum = graph.getUserData<Frustum>("kt::data::cameraFrustum");
+    cameraData = graph.getUserData<CameraData>(DataPass::CAMERA_DATA_KEY);
 
-    KT_ASSERT(cameraFrustum != nullptr,
-              "Deferred lighting pass requires a pointer to a camera frustum. Make sure that the DataPass is added "
-              "to the render graph before the LightPass, or that \"kt::data::cameraFrustum\" is set in the "
-              "render graph user data before the LightPass was set up.");
+    KT_ASSERT(cameraData != nullptr, "Deferred lighting pass requires a pointer to camera data. Make sure that the DataPass is added "
+                                     "to the render graph before the LightPass, or that \"kt::data::cameraData\" is set in the "
+                                     "render graph user data before the LightPass was set up.");
   }
 
   void LightPass::prepare(RenderGraph& graph) {
     KT_PROFILE_FUNCTION
 
-    auto frustum = *cameraFrustum;
+    auto frustum = cameraData->frustum;
 
     Vec<GpuPointLight> lights;
 
@@ -116,11 +115,24 @@ namespace kt {
       if (frustum.intersects(Sphere{.center = position, .radius = pointLight.radius}) != IntersectionType::eNone) {
         const auto e = kt::Entity{Registry::getActive(), entity};
         const auto castsShadows = e.try_get<kt::components::CastsShadows>();
+
+        u32 shadowMapIndex = -1u;
+        u32 flags = 0;
+        if (castsShadows) {
+          if (castsShadows->shadowMapIndex != -1u) {
+            shadowMapIndex = castsShadows->shadowMapIndex;
+            flags = castsShadows->flags & 0b111111;
+          } else if (castsShadows->staticShadowMapIndex != -1u) {
+            shadowMapIndex = castsShadows->staticShadowMapIndex;
+            flags = (castsShadows->flags >> 6) & 0b111111;
+          }
+        }
+
         lights.push_back({.position = position,
                           .radius = pointLight.radius,
                           .color = pointLight.color * pointLight.intensity,
-                          .shadowMapIndex = castsShadows ? castsShadows->shadowMapIndex : -1u,
-                          .usedFaceMask = castsShadows ? castsShadows->flags : 0});
+                          .shadowMapIndex = shadowMapIndex,
+                          .usedFaceMask = flags});
       }
     }
 

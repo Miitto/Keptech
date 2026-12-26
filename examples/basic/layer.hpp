@@ -60,6 +60,7 @@ public:
     auto createSphere = [&](std::string name, glm::vec3 position, const kt::Material& material) {
       auto entity = scene.create(name);
       entity.emplace<kt::components::Transform>().getLocalMut(entity).setPosition(position);
+      entity.emplace<kt::components::TransformStaticTag>();
       entity.emplace<kt::Mesh>(sphereMesh);
       kt::Vec<kt::Material> materialVec{material};
       entity.emplace<kt::components::Material>(materialVec);
@@ -95,13 +96,14 @@ public:
     // of 10.
     lightEntity.emplace<kt::components::PointLight>(glm::vec3{.5f, .5f, .7f}, 1.f, 10.f);
     lightEntity.emplace<kt::components::CastsShadows>();
+    lightEntity.emplace<kt::components::TransformStaticTag>();
 
     // Create an entity for a camera.
     auto camera = scene.create("Camera");
     // Add a transform to the camera.
     camera.emplace<kt::components::Transform>()
         .getLocalMut(camera)
-        .translate(glm::vec3(12.0f, 4.0f, 4.0f))
+        .translate(glm::vec3(0.0f, 0.0f, 5.0f))
         .lookAt(glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
     // Add the camera component to the camera entity. This is a perspective camera with a 90 degree field of view.

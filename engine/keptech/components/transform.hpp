@@ -17,8 +17,16 @@ namespace kt {
 namespace kt::components {
 
   struct TransformDirtyTag {};
+  struct TransformWasDirtyTag {};
 
-  struct TransformStaticTag {};
+  struct TransformStaticTag {
+    static void on_construct(entt::registry& registry, const entt::entity entity);
+
+    static void on_destroy(entt::registry& registry, const entt::entity entity);
+  };
+
+  struct TransformStaticDirtyTag {};
+  struct TransformStaticWasDirtyTag {};
 
   class Transform {
   public:
@@ -42,7 +50,14 @@ namespace kt::components {
     void inspectorUi(kt::gui::Frame& frame, bool readOnly = false);
 
     void markDirty(Entity self);
-    void markDepthDirty();
+    void markDepthDirty(Entity self);
+
+    static bool wasDirty(Registry& ecs);
+    static bool wasStaticDirty(Registry& ecs);
+
+    static void on_construct(entt::registry& registry, const entt::entity entity);
+    static void on_update(entt::registry& registry, const entt::entity entity);
+    static void on_destroy(entt::registry& registry, const entt::entity entity);
 
   private:
     void removeChild(const Entity child);

@@ -31,8 +31,9 @@ namespace kt {
     size_t objectsIndex = 0;
     size_t cameraIndex = 0;
 
-    const Vec<Object>* writtenObjects = nullptr;
-    const Frustum* cameraFrustum = nullptr;
+    const Vec<Object>* staticObjects = nullptr;
+    const Vec<Object>* dynamicObjects = nullptr;
+    const CameraData* cameraData = nullptr;
     // const glm::vec2* jitter = nullptr;
     uint32_t drawCommandCount = 0;
 

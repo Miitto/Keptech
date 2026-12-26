@@ -19,8 +19,9 @@ namespace kt {
     camIndex = graph.getBufferIndex("kt::camera");
     objectsIndex = graph.getBufferIndex("kt::objects");
 
-    graph.setUserData(OBJECTS_KEY, &objects);
-    graph.setUserData(CAMERA_FRUSTUM_KEY, &cameraFrustum);
+    graph.setUserData(STATIC_OBJECTS_KEY, &staticObjects);
+    graph.setUserData(DYNAMIC_OBJECTS_KEY, &dynamicObjects);
+    graph.setUserData(CAMERA_DATA_KEY, &cameraData);
     graph.setUserData(JITTER_KEY, &jitter);
     screenSize = graph.getSwapchainSize();
   }
@@ -49,12 +50,15 @@ namespace kt {
     calcJitter();
 
     auto& scene = Registry::getActive();
-    auto view = scene.view<Mesh, components::Material, components::Transform>();
-    objects.clear();
+    auto staticObjectsView = scene.view<Mesh, components::Material, components::Transform, components::TransformStaticTag>();
+    auto dynamicObjectsView = scene.view<Mesh, components::Material, components::Transform>(entt::exclude<components::TransformStaticTag>);
+    staticObjects.clear();
+    dynamicObjects.clear();
     Vec<GpuObject> gpuObjects;
-    gpuObjects.reserve(view.size_hint());
-    objects.reserve(view.size_hint());
-    for (const auto& [entity, mesh, material, transform] : view.each()) {
+    gpuObjects.reserve(staticObjectsView.size_hint() + dynamicObjectsView.size_hint());
+    staticObjects.reserve(staticObjectsView.size_hint());
+    dynamicObjects.reserve(dynamicObjectsView.size_hint());
+    for (const auto& [entity, mesh, material, transform] : staticObjectsView.each()) {
       for (auto [idxI, submesh] : mesh.getSubmeshes() | std::views::enumerate) {
         size_t idx = static_cast<size_t>(idxI);
         gpuObjects.push_back({.modelMatrix = transform.getGlobal(),
@@ -63,10 +67,23 @@ namespace kt {
                               .materialIndex = material.size() > idx ? material[idx].id : submesh.defaultMaterial.id});
         auto s = submesh;
         s.boundingSphere = s.boundingSphere.apply(transform.getGlobal());
-        objects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
+        staticObjects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
       }
     }
-    // std::cout << "Jitter x: " << jitter.x << ", Jitter y: " << jitter.y << std::endl;
+
+    for (const auto& [entity, mesh, material, transform] : dynamicObjectsView.each()) {
+      for (auto [idxI, submesh] : mesh.getSubmeshes() | std::views::enumerate) {
+        size_t idx = static_cast<size_t>(idxI);
+        gpuObjects.push_back({.modelMatrix = transform.getGlobal(),
+                              .prevModelMatrix = transform.getPrevGlobal(),
+                              .meshIndex = submesh.id,
+                              .materialIndex = material.size() > idx ? material[idx].id : submesh.defaultMaterial.id});
+        auto s = submesh;
+        s.boundingSphere = s.boundingSphere.apply(transform.getGlobal());
+        dynamicObjects.push_back({.modelMatrix = transform.getGlobal(), .submesh = s});
+      }
+    }
+
     components::Camera::Uniforms camUniforms{};
     using kt::ecs::literals::operator""_hs;
     auto cam = scene.ctx().get_or_emplace_as<Entity>("activeCamera"_hs, {});
@@ -90,7 +107,7 @@ namespace kt {
     camUniforms.jitter = jitter;
     camUniforms.frustum = Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
 
-    cameraFrustum = camUniforms.frustum;
+    cameraData = {camUniforms.frustum, glm::vec3(camUniforms.invViewMatrix[3])};
 
     auto& camBuffer = graph.getFrameBuffer(camIndex);
     memcpy(camBuffer.mapping(), &camUniforms, sizeof(components::Camera::Uniforms));

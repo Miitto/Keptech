@@ -1,8 +1,9 @@
 #pragma once
 
 #include "keptech/graph/passInterface.hpp"
-#include "keptech/maths/frustum.hpp"
+#include "keptech/passes/data.hpp"
 #include "keptech/rhi/pipeline.hpp"
+
 
 namespace kt {
   class LightPass : public RenderPassInterface {
@@ -32,7 +33,7 @@ namespace kt {
 
     size_t lightCount = 0;
 
-    const Frustum* cameraFrustum = nullptr;
+    const CameraData* cameraData = nullptr;
     rhi::Pipeline pipeline;
   };
 } // namespace kt

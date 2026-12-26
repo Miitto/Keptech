@@ -30,8 +30,6 @@ namespace kt {
       build();
     }
 
-    updateDescriptors();
-
     auto& rhi = RHI::get();
 
     uint8_t frameIndex = rhi.getFrameIndex();
@@ -50,6 +48,9 @@ namespace kt {
         pass->prepare();
       }
     }
+
+    // Needs to run after prepare because buffers may have been reallocated.
+    updateDescriptors();
 
     auto graphicsCmds = rhi.allocateGraphicsCommandBuffers(static_cast<uint32_t>(graphicsQueuePassCount) + 1);
     auto computeCmds = rhi.allocateComputeCommandBuffers(static_cast<uint32_t>(computeQueuePassCount));
