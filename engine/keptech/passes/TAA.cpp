@@ -9,8 +9,8 @@
 #include "keptech/rhi/pipelineBuilder.hpp"
 #include "shaders/keptech/TAA.h"
 
-
-void TAAPass::setupDependencies(RenderPass& self, RenderGraph&) {
+namespace kt {
+	void TAAPass::setupDependencies(RenderPass& self, RenderGraph&) {
   //self.addTextureInput(srcTexName);
   //self.addTextureInput("kt::depth");
   self.addTextureInput("kt::historyImage");
@@ -51,3 +51,4 @@ void TAAPass::addToGraph(RenderGraph& graph, std::string src) {
   pass.setInterface(this);
   srcTexName = std::move(src);
 }
+} // namespace kt
