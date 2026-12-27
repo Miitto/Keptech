@@ -132,7 +132,6 @@ namespace kt {
     auto& emissive = graph.getImage(emissiveIndex);
     auto& motion = graph.getImage(motionIndex);
     auto& depth = graph.getImage(depthIndex);
-    auto& motion = graph.getImage(motionIndex);
 
     if (drawCommandCount == 0) {
       cmd.clearColorImage(albedo, {0, 0, 0, 1});
