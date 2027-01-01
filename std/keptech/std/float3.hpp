@@ -1,9 +1,10 @@
 #pragma once
 
-#include "float2.hpp"
 #include <glm/vec3.hpp>
+#include <spdlog/fmt/bundled/format.h>
 
 namespace kt {
+  struct float4;
   struct float3;
   struct float2;
 } // namespace kt
@@ -17,14 +18,19 @@ namespace glm {
 namespace kt {
   struct float3 : public glm::vec3 {
     float3() = default;
-    float3(float x, float y, float z) : glm::vec3(x, y, z) {}
-    float3(const float2& v, float z) : glm::vec3(v.x, v.y, z) {}
-    float3(const glm::vec3& v) : glm::vec3(v) {}
-    float3(float scalar) : glm::vec3(scalar, scalar, scalar) {}
+    float3(float scalar);
+    float3(float x, float y, float z);
+    float3(const glm::vec3& v);
+    float3(const float2& v, float z);
+    float3(const float4& v);
 
-    float lengthSq() const { return this->dot(*this); }
-    float length() const { return glm::length(*this); }
-    float dot(const float3& other) const { return glm::dot(*this, other); }
+    float lengthSq() const;
+    float length() const;
+    float dot(const float3& other) const;
     float3 cross(const float3& other) const;
   };
 } // namespace kt
+
+template <> struct fmt::formatter<kt::float3> : fmt::formatter<std::string_view> {
+  fmt::format_context::iterator format(const kt::float3& v, fmt::format_context& ctx) const;
+};
