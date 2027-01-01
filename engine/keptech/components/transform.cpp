@@ -76,7 +76,6 @@ namespace kt::components {
     bool needsDepthSort = ecs.ctx().find<TransformDepthSortState>() != nullptr;
     if (needsDepthSort) {
       g.sort<0>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
-      ecs.sort<Transform>([](const auto& a, const auto& b) { return a.getDepth() < b.getDepth(); });
       ecs.ctx().erase<TransformDepthSortState>();
     }
 
