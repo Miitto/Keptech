@@ -1,9 +1,10 @@
 #pragma once
 
-#include "glm/ext/vector_float3.hpp"
-#include "glm/ext/vector_float4.hpp"
 #include "keptech/material.hpp"
 #include "keptech/maths/sphere.hpp"
+#include "keptech/std/float2.hpp"
+#include "keptech/std/float3.hpp"
+#include "keptech/std/float4.hpp"
 #include "keptech/std/vec.hpp"
 
 namespace kt {
@@ -13,18 +14,18 @@ namespace kt {
   } // namespace constants
 
   struct VertexAttribs {
-    glm::vec4 tangent;
-    glm::vec3 normal;
+    float4 tangent;
+    float3 normal;
     uint32_t packedUv;
 
-    glm::vec2 uv() const { return glm::unpackHalf2x16(packedUv); }
-    VertexAttribs& setUv(glm::vec2 uv) {
+    float2 uv() const { return glm::unpackHalf2x16(packedUv); }
+    VertexAttribs& setUv(float2 uv) {
       packedUv = glm::packHalf2x16(uv);
       return *this;
     }
 
     VertexAttribs() = default;
-    VertexAttribs(glm::vec3 normal, glm::vec2 uv, glm::vec4 tangent) : tangent(tangent), normal(normal), packedUv(glm::packHalf2x16(uv)) {}
+    VertexAttribs(float3 normal, float2 uv, glm::vec4 tangent) : tangent(tangent), normal(normal), packedUv(glm::packHalf2x16(uv)) {}
   };
 
   struct Meshlet {
