@@ -496,7 +496,7 @@ namespace kt::gltf {
           .srcAccess = rhi::AccessFlags::TransferWrite,
           .dstStage = rhi::PipelineStageFlags::FragmentShader,
           .dstAccess = rhi::AccessFlags::ShaderSampledRead,
-          .oldLayout = rhi::ImageLayout::TransferDst,
+          .oldLayout = rhi::ImageLayout::General,
           .newLayout = rhi::ImageLayout::ShaderReadOnly,
           .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
       });
@@ -1062,7 +1062,7 @@ namespace kt::gltf {
             .dstStage = rhi::PipelineStageFlags::Transfer,
             .dstAccess = rhi::AccessFlags::TransferWrite,
             .oldLayout = rhi::ImageLayout::Undefined,
-            .newLayout = rhi::ImageLayout::TransferDst,
+            .newLayout = rhi::ImageLayout::General,
             .subresourceRange = rhi::CommandBuffer::SubresourceRange::all(),
         });
       }
