@@ -237,10 +237,11 @@ namespace kt {
         return builtResources.buffers[getBufferIndex(name) + offset];
       };
 
+      uint32_t binding = 0;
+
       auto addBufferWrites = [&](rhi::BufferUsage usage, rhi::DescriptorType descriptorType) {
         for (const auto& buffer : pass->getGenericBufferInputs()) {
           if (buffer.buffer && buffer.buffer->getPhysicalId().used() && buffer.buffer->getBufferUsage().has(usage)) {
-            uint32_t binding = static_cast<uint32_t>(writes.size());
             KT_TRACE("Pass '{}' has {} buffer input '{}' at binding {}", pass->getName(),
                      buffer.buffer->getBufferUsage().has(rhi::BufferUsage::Uniform) ? "uniform" : "storage", buffer.buffer->getName(),
                      binding);
@@ -277,6 +278,8 @@ namespace kt {
                 .binding = binding,
                 .count = 1,
             });
+
+            ++binding;
           }
         }
       };
@@ -286,13 +289,20 @@ namespace kt {
 
       for (const auto& texture : pass->getGenericTextureInputs()) {
         if (texture.texture && texture.texture->getPhysicalId().used()) {
-          uint32_t binding = static_cast<uint32_t>(writes.size());
           KT_TRACE("Pass '{}' has texture input '{}' at binding {}", pass->getName(), texture.texture->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
               .arrayIndex = 0,
               .type = rhi::DescriptorType::SampledImage,
               .image = getImage(texture.texture->getName()),
+              .imageInfo =
+                  {
+                      .mipLevel = 0,
+                      .mipCount = texture.texture->getAttachmentInfo().mipLevels,
+                      .layer = 0,
+                      .layerCount = texture.texture->getAttachmentInfo().layers,
+                      .cubeToArray = false,
+                  },
           });
 
           if (physicalImageHasHistory[static_cast<size_t>(texture.texture->getPhysicalId())]) {
@@ -311,18 +321,27 @@ namespace kt {
               .binding = binding,
               .count = 1,
           });
+
+          ++binding;
         }
       }
 
       for (const auto texture : pass->getHistoryInputs()) {
         if (texture && texture->getPhysicalId().used()) {
-          uint32_t binding = static_cast<uint32_t>(writes.size());
           KT_TRACE("Pass '{}' has history texture input '{}' at binding {}", pass->getName(), texture->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
               .arrayIndex = 0,
               .type = rhi::DescriptorType::SampledImage,
               .image = getImage(texture->getName(), 1),
+              .imageInfo =
+                  {
+                      .mipLevel = 0,
+                      .mipCount = texture->getAttachmentInfo().mipLevels,
+                      .layer = 0,
+                      .layerCount = texture->getAttachmentInfo().layers,
+                      .cubeToArray = false,
+                  },
           });
 
           historyImageWrites.push_back(
@@ -341,12 +360,12 @@ namespace kt {
               .binding = binding,
               .count = 1,
           });
+          ++binding;
         }
       }
 
       for (const auto& buffer : pass->getStorageOutputs()) {
         if (buffer && buffer->getPhysicalId().used()) {
-          uint32_t binding = static_cast<uint32_t>(writes.size());
           KT_TRACE("Pass '{}' has storage buffer output '{}' at binding {}", pass->getName(), buffer->getName(), binding);
           writes.push_back(rhi::DescriptorWriteInfo{
               .binding = binding,
@@ -372,20 +391,31 @@ namespace kt {
               .binding = binding,
               .count = 1,
           });
+
+          ++binding;
         }
       }
 
       for (const auto& image : pass->getStorageImageOutputs()) {
         if (image && image->getPhysicalId().used()) {
-          uint32_t binding = static_cast<uint32_t>(writes.size());
           KT_TRACE("Pass '{}' has storage image output '{}' at binding {}", pass->getName(), image->getName(), binding);
 
-          writes.push_back(rhi::DescriptorWriteInfo{
-              .binding = binding,
-              .arrayIndex = 0,
-              .type = rhi::DescriptorType::StorageImage,
-              .image = getImage(image->getName()),
-          });
+          for (u32 mip = 0; mip < image->getAttachmentInfo().mipLevels; ++mip) {
+            writes.push_back(rhi::DescriptorWriteInfo{
+                .binding = binding,
+                .arrayIndex = mip,
+                .type = rhi::DescriptorType::StorageImage,
+                .image = getImage(image->getName()),
+                .imageInfo =
+                    {
+                        .mipLevel = mip,
+                        .mipCount = 1u,
+                        .layer = 0,
+                        .layerCount = image->getAttachmentInfo().layers,
+                        .cubeToArray = true,
+                    },
+            });
+          }
 
           if (physicalImageHasHistory[static_cast<size_t>(image->getPhysicalId())]) {
             historyImageWrites.push_back(PerFrameWrite{.writeIndex = writes.size() - 1, .bufferId = getImageIndex(image->getName())});
@@ -397,8 +427,10 @@ namespace kt {
           infos.push_back(rhi::DescriptorInfo{
               .type = rhi::DescriptorType::StorageImage,
               .binding = binding,
-              .count = 1,
+              .count = image->getAttachmentInfo().mipLevels,
           });
+
+          ++binding;
         }
       }
 
