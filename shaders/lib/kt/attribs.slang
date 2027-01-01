@@ -24,6 +24,17 @@ public enum class CullMode : uint8_t {
   Front,
   Back,
 };
+
+public enum class DepthFunc : uint8_t {
+  Never,
+  Less,
+  Equal,
+  LessEqual,
+  Greater,
+  NotEqual,
+  GreaterEqual,
+  Always,
+}
 }
 
 [__AttributeUsage(_AttributeTargets.Function)]
@@ -45,6 +56,11 @@ struct cullAttribute {
 [__AttributeUsage(_AttributeTargets.Function)]
 struct depthWriteAttribute {
   bool value;
+};
+
+[__AttributeUsage(_AttributeTargets.Function)]
+struct depthFuncAttribute {
+  kt::DepthFunc value;
 };
 
 [__AttributeUsage(_AttributeTargets.Param)]

@@ -311,6 +311,34 @@ namespace kt::rhi {
       if (depthAttachmentFormat == ImageFormat::Undefined) {
         depthStencil.DepthEnable = FALSE;
       }
+
+      switch (shader->info.fragment.depthFunc) {
+      case DepthFunc::Never:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_NEVER;
+        break;
+      case DepthFunc::Less:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS;
+        break;
+      case DepthFunc::Equal:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_EQUAL;
+        break;
+      case DepthFunc::LessEqual:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+        break;
+      case DepthFunc::Greater:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
+        break;
+      case DepthFunc::NotEqual:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_NOT_EQUAL;
+        break;
+      case DepthFunc::GreaterEqual:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+        break;
+      case DepthFunc::Always:
+        depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        break;
+      }
+
       i = depthStencil;
     };
 

@@ -73,7 +73,9 @@ void writeFragment(std::ofstream& file, const kt::ShaderFragmentInfo& fragment) 
        << static_cast<uint32_t>(fragment.srcColorBlendFactor) << "),\n"
        << "        .dstColorBlendFactor = static_cast<::kt::BlendFactor>(" << std::dec
        << static_cast<uint32_t>(fragment.dstColorBlendFactor) << "),\n"
-       << "        .depthWrite = " << (fragment.depthWrite ? "true" : "false") << ",\n    },\n";
+       << "        .depthWrite = " << (fragment.depthWrite ? "true" : "false") << ",\n"
+       << "        .depthFunc = static_cast<::kt::DepthFunc>(" << std::dec << static_cast<uint32_t>(fragment.depthFunc) << "),\n"
+       << "    },\n";
 }
 
 void writeResources(std::ofstream& file, const kt::ShaderResources& resources) {

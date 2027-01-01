@@ -83,6 +83,9 @@ namespace kt::shader_processor {
 #elif defined(KT_DX12)
     target.format = SLANG_DXIL;
     target.profile = globalSession->findProfile("sm_6_8");
+    if (!target.profile) {
+      throw std::runtime_error("Failed to find target profile sm_6_8");
+    }
     std::vector<slang::CompilerOptionEntry> compilerOptions{
         slang::CompilerOptionEntry{
             .name = slang::CompilerOptionName::DiagnosticColor,
@@ -364,6 +367,14 @@ namespace kt::shader_processor {
           int value = 0;
           attribute->getArgumentValueInt(0, &value);
           f.depthWrite = value != 0;
+        } else if (strcmp(attributeName, "depthFunc") == 0) {
+          auto argCount = attribute->getArgumentCount();
+          if (argCount != 1) {
+            return std::unexpected<std::string>("Invalid number of arguments for depthFunc attribute");
+          }
+          int value = 0;
+          attribute->getArgumentValueInt(0, &value);
+          f.depthFunc = static_cast<DepthFunc>(value);
         }
       }
       return {};
