@@ -76,6 +76,7 @@ VertexOutput vert(float3 position: POSITION, [vertexBuffer(1)] kt::VertexAttribs
 }
 
 [shader("pixel")]
+[depthFunc(kt::DepthFunc::Greater)]
 kt::DeferredOutput frag(VertexOutput input) {
   kt::DeferredOutput output;
 

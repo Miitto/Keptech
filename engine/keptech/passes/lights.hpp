@@ -4,7 +4,6 @@
 #include "keptech/passes/data.hpp"
 #include "keptech/rhi/pipeline.hpp"
 
-
 namespace kt {
   class LightPass : public RenderPassInterface {
   public:
@@ -33,7 +32,7 @@ namespace kt {
 
     size_t lightCount = 0;
 
-    const CameraData* cameraData = nullptr;
+    const components::Camera::Uniforms* cameraData = nullptr;
     rhi::Pipeline pipeline;
   };
 } // namespace kt

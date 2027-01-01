@@ -33,7 +33,7 @@ namespace kt {
 
     const Vec<Object>* staticObjects = nullptr;
     const Vec<Object>* dynamicObjects = nullptr;
-    const CameraData* cameraData = nullptr;
+    const components::Camera::Uniforms* cameraData = nullptr;
     // const glm::vec2* jitter = nullptr;
     uint32_t drawCommandCount = 0;
 

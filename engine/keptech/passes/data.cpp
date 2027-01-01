@@ -8,6 +8,14 @@
 #include "keptech/graph/graph.hpp"
 #include "keptech/mesh.hpp"
 
+#ifdef near
+#undef near
+#endif
+
+#ifdef far
+#undef far
+#endif
+
 namespace kt {
 
   void DataPass::setupDependencies(RenderPass& self, RenderGraph&) {
@@ -84,7 +92,6 @@ namespace kt {
       }
     }
 
-    components::Camera::Uniforms camUniforms{};
     using kt::ecs::literals::operator""_hs;
     auto cam = scene.ctx().get_or_emplace_as<Entity>("activeCamera"_hs, {});
 
@@ -92,25 +99,25 @@ namespace kt {
     auto& camC = cam.get_or_emplace<components::Camera>(kt::components::PerspectiveType::Standard, kt::components::Camera::Params::Common{},
                                                         kt::components::Camera::Params::Perspective{}, graph.getRenderResolution());
 
-    camUniforms.invViewMatrix = camT.getGlobal();
-    camUniforms.viewMatrix = glm::inverse(camUniforms.invViewMatrix);
+    cameraData.invViewMatrix = camT.getGlobal();
+    cameraData.viewMatrix = glm::inverse(cameraData.invViewMatrix);
     camC.recalculateProjectionMatrix();
-    camUniforms.projectionMatrix = camC.getProjectionMatrix();
-    // camUniforms.projectionMatrix[2][0] += jitter.x; // Jitter projection matrix for TAA
-    // camUniforms.projectionMatrix[2][1] += jitter.y;
-    camUniforms.invProjectionMatrix = glm::inverse(camUniforms.projectionMatrix);
-    camUniforms.viewProjectionMatrix = camUniforms.projectionMatrix * camUniforms.viewMatrix;
-    camUniforms.invViewProjectionMatrix = glm::inverse(camUniforms.viewProjectionMatrix);
-    camUniforms.envMapIndex = envMap.getEnvMap().getTextureHandle();
-    camUniforms.envMapIrrIndex = envMap.getEnvMapIrr().getTextureHandle();
-    camUniforms.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureHandle();
-    camUniforms.jitter = jitter;
-    camUniforms.frustum = Frustum::fromViewProjectionMatrix(camUniforms.viewProjectionMatrix);
-
-    cameraData = {camUniforms.frustum, glm::vec3(camUniforms.invViewMatrix[3])};
+    cameraData.projectionMatrix = camC.getProjectionMatrix();
+    // cameraData.projectionMatrix[2][0] += jitter.x; // Jitter projection matrix for TAA
+    // cameraData.projectionMatrix[2][1] += jitter.y;
+    cameraData.invProjectionMatrix = glm::inverse(cameraData.projectionMatrix);
+    cameraData.viewProjectionMatrix = cameraData.projectionMatrix * cameraData.viewMatrix;
+    cameraData.invViewProjectionMatrix = glm::inverse(cameraData.viewProjectionMatrix);
+    cameraData.envMapIndex = envMap.getEnvMap().getTextureHandle().textureIndex();
+    cameraData.envMapIrrIndex = envMap.getEnvMapIrr().getTextureHandle().textureIndex();
+    cameraData.envMapPreFilterIndex = envMap.getEnvMapPreFilter().getTextureHandle().textureIndex();
+    cameraData.nearPlane = camC.getParams().common.planes.near;
+    cameraData.farPlane = camC.getParams().common.planes.far;
+    cameraData.jitter = jitter;
+    cameraData.frustum = Frustum::fromViewProjectionMatrix(cameraData.viewProjectionMatrix);
 
     auto& camBuffer = graph.getFrameBuffer(camIndex);
-    memcpy(camBuffer.mapping(), &camUniforms, sizeof(components::Camera::Uniforms));
+    memcpy(camBuffer.mapping(), &cameraData, sizeof(components::Camera::Uniforms));
 
     size_t objectBufferSize = gpuObjects.size() * sizeof(GpuObject);
     {

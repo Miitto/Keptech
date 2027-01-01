@@ -1,10 +1,11 @@
 #pragma once
 
+#include "keptech/components/camera.hpp"
 #include "keptech/envMap.hpp"
 #include "keptech/graph/passInterface.hpp"
-#include "keptech/maths/frustum.hpp"
 #include "keptech/mesh.hpp"
 #include "keptech/std/vec.hpp"
+
 
 namespace kt {
   struct GpuObject {
@@ -17,11 +18,6 @@ namespace kt {
   struct Object {
     glm::mat4 modelMatrix{};
     Submesh submesh;
-  };
-
-  struct CameraData {
-    Frustum frustum;
-    float3 position;
   };
 
   class DataPass : public RenderPassInterface {
@@ -50,7 +46,7 @@ namespace kt {
     size_t objectsIndex = 0;
     Vec<Object> staticObjects{};
     Vec<Object> dynamicObjects{};
-    CameraData cameraData{};
+    components::Camera::Uniforms cameraData{};
     EnvMap envMap{};
     glm::vec2 jitter{}; // Jitter[0] = x, Jitter[1] = y
     glm::uvec2 screenSize{};

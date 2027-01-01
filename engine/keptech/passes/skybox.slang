@@ -34,7 +34,7 @@ float4 frag(v2f input) : SV_Target {
 
   float3 direction = normalize(input.direction);
 
-  if (depth < 1.0) {
+  if (camera.hasDepthWrite(depth)) {
     return srcColor;
   } else {
     return camera.envMap.Sample(sampler, direction);

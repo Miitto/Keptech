@@ -18,7 +18,7 @@ namespace kt::components {
       float near = params.common.planes.near;
       float far = params.common.planes.far;
 
-      projectionMatrix = glm::ortho(left, right, bottom, top, near, far);
+      projectionMatrix = glm::ortho(left, right, bottom, top, far, near);
       break;
     }
     case ProjectionType::Perspective: {
@@ -26,7 +26,7 @@ namespace kt::components {
       float aspect = params.common.aspectRatio;
       float near = params.common.planes.near;
       float far = params.common.planes.far;
-      projectionMatrix = glm::perspectiveLH_ZO(fovY, aspect, near, far);
+      projectionMatrix = glm::perspectiveLH_ZO(fovY, aspect, far, near);
       break;
     }
     case ProjectionType::PerspectiveInfinite: {

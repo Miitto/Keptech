@@ -94,7 +94,7 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    cameraData = graph.getUserData<CameraData>(DataPass::CAMERA_DATA_KEY);
+    cameraData = graph.getUserData<components::Camera::Uniforms>(DataPass::CAMERA_DATA_KEY);
 
     KT_ASSERT(cameraData != nullptr, "Deferred lighting pass requires a pointer to camera data. Make sure that the DataPass is added "
                                      "to the render graph before the LightPass, or that \"kt::data::cameraData\" is set in the "

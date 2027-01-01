@@ -36,7 +36,7 @@ namespace kt {
     size_t staticDrawDataCount = 0;
     Vec<glm::mat4> shadowMatrices;
     size_t initialLightCount = 6;
-    const CameraData* cameraData = nullptr;
+    const components::Camera::Uniforms* cameraData = nullptr;
     Vec<rhi::Image> shadowAtlases;
     rhi::Pipeline pipeline;
 

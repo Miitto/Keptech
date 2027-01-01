@@ -85,7 +85,7 @@ namespace kt {
 
     staticObjects = graph.getUserData<Vec<Object>>(DataPass::STATIC_OBJECTS_KEY);
     dynamicObjects = graph.getUserData<Vec<Object>>(DataPass::DYNAMIC_OBJECTS_KEY);
-    cameraData = graph.getUserData<CameraData>(DataPass::CAMERA_DATA_KEY);
+    cameraData = graph.getUserData<components::Camera::Uniforms>(DataPass::CAMERA_DATA_KEY);
     // jitter = graph.getUserData<glm::vec2>("kt::data::jitter");
 
     KT_ASSERT(cameraData != nullptr, "Geometry pass requires a pointer to a camera data. Make sure that the DataPass is added "
@@ -97,7 +97,7 @@ namespace kt {
     KT_PROFILE_FUNCTION
 
     auto frustum = cameraData->frustum;
-    auto camPos = cameraData->position;
+    glm::vec3 camPos = cameraData->invViewMatrix[3];
 
     struct Cmd {
       kt::rhi::DrawIndexedCommand cmd;
@@ -164,7 +164,7 @@ namespace kt {
       cmd.clearColorImage(material, {0, 0, 0, 1});
       cmd.clearColorImage(emissive, {0, 0, 0, 1});
       cmd.clearColorImage(motion, {0, 0, 0, 1});
-      cmd.clearDepthStencilImage(depth, 1.0f, 0);
+      cmd.clearDepthStencilImage(depth, 0.0f, 0);
       return;
     }
 
@@ -185,7 +185,7 @@ namespace kt {
         rhi::CommandBuffer::ColorAttachmentDesc{.imageRef = motion, .loadOp = rhi::LoadOp::Clear, .clearColor = {0.0f, 0.0f, 0.0f, 1.0f}},
     };
     cmd.beginRendering(colorAttachments, rhi::CommandBuffer::DepthStencilAttachmentDesc{
-                                             .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 1.0f, .clearStencil = 0});
+                                             .imageRef = depth, .loadOp = rhi::LoadOp::Clear, .clearDepth = 0.0f, .clearStencil = 0});
 
     std::array<rhi::CommandBuffer::VertexBufferBinding, 2> vertexBindings = {
         rhi::CommandBuffer::VertexBufferBinding{.buffer = buffers.positions, .stride = sizeof(glm::vec3), .offset = 0},

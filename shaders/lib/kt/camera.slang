@@ -12,10 +12,12 @@ public struct Camera {
   float4x4 inverseViewMatrix;
   float4x4 inverseViewProjectionMatrix;
   Frustum _frustum;
-  TextureCube.Handle environmentMap;
-  TextureCube.Handle environmentMapIrradiance;
-  TextureCube.Handle environmentMapPreFilter;
   float2 jitter;
+  float nearPlane;
+  float farPlane;
+  uint environmentMap;
+  uint environmentMapIrradiance;
+  uint environmentMapPreFilter;
 
   public float4 worldToView(float4 worldPosition) { return mul(worldPosition, viewMatrix); }
   public float3 worldToViewRot(float3 worldDirection) { return mul(worldDirection, (float3x3)viewMatrix); }
@@ -65,20 +67,28 @@ public struct Camera {
     return worldPos.xyz / max(worldPos.w, 1e-5f);
   }
 
+  public bool hasDepthWrite(float depth) {
+    if (isReverseZ) {
+      return depth > 0.0;
+    } else {
+      return depth < 1.0;
+    }
+  }
+
   public property float3 position {
     get { return inverseViewMatrix[3].xyz; }
   }
 
   public property TextureCube.Handle envMap {
-    get { return environmentMap; }
+    get { return TextureCube.Handle(uint2(environmentMap, -1u)); }
   }
 
   public property TextureCube.Handle envMapIrradiance {
-    get { return environmentMapIrradiance; }
+    get { return TextureCube.Handle(uint2(environmentMapIrradiance, -1u)); }
   }
 
   public property TextureCube.Handle envMapPreFilter {
-    get { return environmentMapPreFilter; }
+    get { return TextureCube.Handle(uint2(environmentMapPreFilter, -1u)); }
   }
 
   public property float4x4 projection {
@@ -110,7 +120,9 @@ public struct Camera {
   }
 
   public property bool isReverseZ {
-    get { return projectionMatrix[2][3] < 0.f; }
+    get {
+        return projectionMatrix[2][2] < 0.0;
+    }
   }
 
   public bool canSee(Sphere sphere) { return _frustum.intersects(sphere); }

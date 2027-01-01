@@ -68,7 +68,7 @@ namespace kt {
       pipeline = pipeline_res.value();
     }
 
-    cameraData = graph.getUserData<CameraData>(DataPass::CAMERA_DATA_KEY);
+    cameraData = graph.getUserData<components::Camera::Uniforms>(DataPass::CAMERA_DATA_KEY);
 
     // Need to copy the handles back over after a rebuild.
     if (!shadowAtlases.empty()) {

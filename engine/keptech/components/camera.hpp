@@ -10,7 +10,6 @@
 #endif
 
 #include "keptech/maths/frustum.hpp"
-#include "keptech/maths/sizes.hpp"
 
 namespace kt::components {
   enum class ProjectionType : uint8_t {
@@ -34,11 +33,14 @@ namespace kt::components {
       glm::mat4 invProjectionMatrix{};
       glm::mat4 invViewMatrix{};
       glm::mat4 invViewProjectionMatrix{};
+
       Frustum frustum{};
-      glm::uvec2 envMapIndex = {-1u, -1u};
-      glm::uvec2 envMapIrrIndex = {-1u, -1u};
-      glm::uvec2 envMapPreFilterIndex = {-1u, -1u};
       glm::vec2 jitter{};
+      float nearPlane = 0.1f;
+      float farPlane = 1000.f;
+      u32 envMapIndex = -1u;
+      u32 envMapIrrIndex = -1u;
+      u32 envMapPreFilterIndex = -1u;
     };
 
     struct Params {
