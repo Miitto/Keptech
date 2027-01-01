@@ -76,9 +76,9 @@ namespace kt {
       break;
     }
 
-    if (srcImage.getName() == "kt::normal") {
+    if (srcImage.getName().contains("normal")) {
       mode = Mode::Normal;
-    } else if (srcImage.getName() == "kt::depth") {
+    } else if (srcImage.getName().contains("depth")) {
       mode = Mode::Depth;
     }
 

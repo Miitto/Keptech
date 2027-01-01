@@ -594,6 +594,9 @@ namespace kt {
     Vec<Vec<size_t>> aliasedIndices;
     Vec<Vec<std::variant<rhi::BufferCreateInfo, rhi::ImageCreateInfo>>> aliasedResourceInfos;
 
+    std::vector<std::string> names{};
+    names.reserve(physicalResourceInfos.size());
+
     for (const auto& [idx, res] : physicalResourceInfos | std::views::enumerate) {
       if (res.isBufferLike()) {
         if (res.allocInfo.alloc == ~0ull) {
@@ -635,8 +638,15 @@ namespace kt {
         }
 
         if (res.allocInfo.alloc == ~0ull) {
-          auto result =
-              rhi::Image::create({rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, name.c_str()});
+          auto result = rhi::Image::create({
+              rhi::ImageDim::e2D,
+              res.format,
+              res.size,
+              res.imageUsage,
+              res.mipLevels,
+              res.layers,
+              name.c_str(),
+          });
           KT_REQUIRE(result.isOk(), "Failed to create image for resource '{}': {}", res.name, result.error());
           auto& img = result.value();
           images.push_back(std::move(img));
@@ -646,11 +656,23 @@ namespace kt {
             aliasedResourceInfos.resize(res.allocInfo.alloc + 1);
           }
 
+          names.push_back(std::move(name));
+
           aliasedIndices[res.allocInfo.alloc].push_back(images.size());
           images.push_back(rhi::Image{}); // Dummy to be filled in later with the aliased image.
           aliasedResourceInfos[res.allocInfo.alloc].push_back(rhi::ImageCreateInfo{
-              rhi::ImageDim::e2D, res.format, res.size, res.imageUsage, res.mipLevels, res.layers, name.c_str(), {}, res.allocInfo.offset});
+              rhi::ImageDim::e2D,
+              res.format,
+              res.size,
+              res.imageUsage,
+              res.mipLevels,
+              res.layers,
+              names.back().c_str(),
+              {},
+              res.allocInfo.offset,
+          });
         }
+
         if (idx > 0 &&
             physicalImageHasHistory[static_cast<size_t>(idx - 1)]) { // History images can't be aliased, so we're safe to directly access.
           imageHistory.push_back(true);
@@ -701,6 +723,7 @@ namespace kt {
         } else {
           imageHistory.push_back(false);
         }
+
         if (!nameToImage.contains(res.name))
           nameToImage[res.name] = images.size() - 1;
 
