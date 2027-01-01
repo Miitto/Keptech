@@ -46,7 +46,11 @@ namespace kt {
         auto& historyInfo = physicalResourceInfos[static_cast<size_t>(id) + 1];
         historyInfo.queues |= queues;
         historyInfo.imageUsage |= usage;
+
+        historyInfo.lifetime.blocked = true;
       }
+
+      info.lifetime.blocked |= history || info.persistent;
     };
 
     auto updateBuffer = [&](PhysResourceId id, Bitflag<QueueType> queues, Bitflag<rhi::BufferUsage> usage, const BufferInfo& info) {

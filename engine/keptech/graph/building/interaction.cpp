@@ -113,6 +113,10 @@ namespace kt {
         .lifetime = {},
     };
 
+    if (resInfo.persistent) {
+      resInfo.lifetime.blocked = true; // Persistent images should not get combined.
+    }
+
     switch (info.sizeType) {
     case AttachmentSize::Absolute:
       resInfo.size.x = std::max(1u, static_cast<uint32_t>(info.size.x));
@@ -152,7 +156,7 @@ namespace kt {
         .persistent = true, // TODO: Support transient buffers.
     };
 
-    resInfo.lifetime.blocked = info.isHostAccessible(); // Mapped buffers should not get combined.
+    resInfo.lifetime.blocked = info.isHostAccessible() || resInfo.persistent; // Mapped and persistent buffers should not get combined.
 
     resInfo.bufferInfo.usage |= resource.getBufferUsage();
 

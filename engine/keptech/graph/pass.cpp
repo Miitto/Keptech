@@ -115,7 +115,10 @@ namespace kt {
     LOG("Adding generated image '{}' to pass '{}'", name, this->name);
     auto& res = graph->getTextureResource(n);
 
-    res.setAttachmentInfo(info).addImageUsage(rhi::ImageUsage::TransferDst).writtenInPass(id);
+    auto i = info;
+    i.persistent = true;
+
+    res.setAttachmentInfo(i).addImageUsage(rhi::ImageUsage::TransferDst).writtenInPass(id);
 
     generatedImages.push_back(&res);
 
@@ -126,7 +129,10 @@ namespace kt {
     LOG("Adding generated buffer '{}' to pass '{}'", name, this->name);
     auto& res = graph->getBufferResource(n);
 
-    res.setBufferInfo(info).addBufferUsage(rhi::BufferUsage::TransferDst).writtenInPass(id);
+    auto i = info;
+    i.persistent = true;
+
+    res.setBufferInfo(i).addBufferUsage(rhi::BufferUsage::TransferDst).writtenInPass(id);
 
     generatedBuffers.push_back(&res);
 
